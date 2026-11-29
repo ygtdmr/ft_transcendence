@@ -1,0 +1,12 @@
+# Used only by `make concurrency-test`, on top of docker-compose.yml. A load test is one client
+# address, and Auth limits registration (5 per 10 minutes) and login (10 per minute) per address, which
+# is right for production and would stop sixteen users from existing. This relaxes just those three
+# limits for the run; `make concurrency-test` puts the normal values back when it ends. Nothing else
+# changes: the ingress limits (50 requests per second with a burst of 100, 20 sockets per address) and
+# every other service's limits stay as they are, and they are the ceiling the test is measured under.
+services:
+  auth-service:
+    environment:
+      REGISTER_CLIENT_RATE_LIMIT: 1000/1m
+      LOGIN_CLIENT_RATE_LIMIT: 1000/1m
+      LOGIN_EMAIL_RATE_LIMIT: 1000/1m

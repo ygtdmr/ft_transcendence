@@ -131,6 +131,21 @@ migration that loses or breaks existing rows fails it; I checked by planting one
 start a database from an older build of a service or use rows written by the services' own code. It needs only Docker
 and runs in `make release-check`.
 
+`make concurrency-test` (issue #199) makes sixteen users act at the same moment against the running stack, behind a
+start barrier so the requests overlap, and checks the invariants only concurrency can break: four registrations racing
+for one e-mail address leave exactly one account and three clean `409`s; sixteen registrations at once give sixteen
+distinct ids; fourteen users each trying to join two rooms that have three free seats at the same moment fill every seat
+exactly once (6 seats, none twice, each user in at most one room, each room at exactly its capacity, `active_room_id`
+agreeing with the room); every seated user can hold a room socket and a notification socket together; eight pairs
+sending each other a friend request at the same moment end with one request and one friendship each; and over the whole
+run no request is answered with a 5xx, no container stops and no panic is logged. It reports the number of requests,
+their latency percentiles per phase and the stack's own limits, and sets no performance target. The run needs Auth's
+per-address registration and login limits relaxed (one client address would exhaust them at once), which
+`docker-compose.load.yml` does for the run only: `make concurrency-test` puts the normal values back when it ends. The
+ingress limits (50 requests per second with a burst of 100, 20 sockets per address) stay, and sixteen users with two
+sockets each is the most one address can hold. A phase that deletes four seated accounts at the same moment is
+written but off, because of the defect in the Known gaps table below; `CONCURRENCY_DELETION=1` turns it on.
+
 `make security-test` runs 128 checks against the running stack: TLS versions and headers, cookie attributes,
 CSRF/CORS/WebSocket origin, private listeners unreachable from the ingress, credentials and scopes, injection and
 oversized input, rate limits, profile IDOR, container and database least privilege, and no secret in any log or
@@ -169,6 +184,7 @@ from it. Google sign-in is off until `GOOGLE_CLIENT_ID` is set in `.env` and the
 | RabbitMQ topology and event names (#189, #171, #141) | `deploy/rabbitmq/definitions.json` holds only the queue Stats consumes (`stats.game-events`), so Stats' consumer connects, but nothing publishes or binds to it: no event flows, and room events never reach the room socket. The file is a placeholder for the real topology: replace it, nothing else in the stack changes. Importing only adds: changing the arguments of a queue that already exists needs `make clean` or deleting that queue. The file must not contain users (the account is generated), and the broker's `load_definitions` setting must not replace the import: on a fresh volume it skips creating that account. | zehraxaa |
 | Game Session trusts `X-User-Id` on its public listener, with no service credential (decision on #304, option A) | Isolation holds the line: only the Web BFF can connect (`PUBLIC_HOST` on `game-rest`, see Networks), and `make security-test` checks it. What it does not cover is the Web BFF itself: a compromised BFF could act as any user in the room routes. If that is not acceptable later, the BFF sends a credential and Game Session checks it with its existing `RequireScope`. `PUBLIC_HOST` is a Game Session change that the stack depends on. | ygtdmr (BFF), BercemES (Game Session) |
 | The Web BFF does not serve `GET /api/v2/rooms/{room_id}/presence` yet | The route is answered 404 until the BFF composes Game Session members with User Service presence; its `web-bff` to `user-service` pair is added then. | ygtdmr |
+| A user who holds a seat in a room cannot delete their account (found by `make concurrency-test`, 2026-11-29) | `DELETE /api/v1/users/me` answers `503 Account deletion has started` and the deletion stays `in_progress`. Auth begins the deletion, so User Service answers `409` for that user's profile; Game Session's account cleanup builds the room view with every member's profile, treats the `409` as "profile not found" and answers `500`; User Service retries with a growing delay and never finishes. Meanwhile every snapshot of that room (`GET /api/v2/rooms/{id}`) answers `500` for all its members, and Game Session's grace worker logs `deadline failed` on every tick. A user with no seat deletes normally. Not caused by concurrency: one user, one seat reproduces it. Removing the room lets the deletion finish. | BercemES (Game Session), with ygtdmr (User Service's `409`) |
 | REST services have not adopted the shared origin guard (#2) | The ingress enforces the contract's cross-site rule; the services behind it do not. | service owners |
 | `DATABASE_URL` and `RABBITMQ_URL` come from the environment (#157 F4) | Visible to anyone who can run `docker inspect` on the host. Auth's signing key and Google secret are files since #303; User, Stats and Game Session have no `_FILE` form for the database URL yet. | service owners |
 | One instance of each service | The Game Gateway contract assumes a single instance. | contract |
