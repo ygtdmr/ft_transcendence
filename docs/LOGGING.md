@@ -42,11 +42,17 @@ no session or refresh cookie value appears in any container log after a full run
 | Gap | Effect | Fix | Owner |
 | --- | --- | --- | --- |
 | Game Session does not use the shared logger | Its records have no `service`, `environment` or `request_id`, no redaction, and it ignores `LOG_FORMAT` and `LOG_LEVEL`. | Build its logger with `shared/logging` (it does not import `shared` today). | BercemES |
-| Time-based retention is not enforced | Docker rotates by size (about 30 MB per container), not by age; the 14 days proposed on #161 would need a separate cleanup. | Decide on #161: keep the size bound, or add an age limit. | #161 |
+| The 14-day operational-log limit is not enforced | Docker rotates by size (3 files of 10 MB per container), not by age, so a quiet service keeps its logs for longer than 14 days. | Decide how to enforce an age limit (a scheduled prune of the Docker logs), or accept the size bound for this release. | not assigned |
 | Request-id propagation to asynchronous messages | The header is carried by `shared/rabbitmq` (#297); no service publishes or consumes yet. | Adoption with #189/#171. | zehraxaa |
 
 ## Retention
 
-Not decided. #161 proposes at most 14 days for operational logs, never shipped to a central store, and 90 days for
-audit records; nothing in this document or the stack implements either number until that issue is approved. What
-exists today is the size bound above.
+Approved on #161 (ygtdmr 2026-11-28, BercemES 2026-11-29):
+
+- **Operational logs** (this document): at most 14 days. They are Docker-rotated stdout and are never shipped to a
+  central store.
+- **Audit records** (a separate trail, implemented by #6): 90 days, deleted by a daily cleanup in the audit service.
+  When an account deletion completes, the deleted user's ids in audit rows become a keyed pseudonym.
+
+What the stack enforces today is only the size bound (3 files of 10 MB per container, `json-file`), not the 14 days;
+see the gap above. Nothing in this repository implements the audit trail yet.
