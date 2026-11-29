@@ -3,7 +3,7 @@
 
 COMPOSE ?= docker compose
 
-.PHONY: up down restart build logs ps config secrets cert security-test integration-test rotation-drill release-check prune-logs upgrade-test clean help
+.PHONY: up down restart build logs ps config secrets cert security-test integration-test rotation-drill release-check concurrency-test prune-logs upgrade-test clean help
 
 up: secrets cert ## Build and start the whole stack, then wait until it is ready
 	$(COMPOSE) up -d --build
@@ -46,6 +46,12 @@ integration-test: ## Prove gateway and Auth admission and revocation on the runn
 	$(COMPOSE) restart auth-service
 	@COMPOSE="$(COMPOSE)" sh scripts/wait-ready.sh
 	cd tests/integration/gateway-auth && GOWORK=off go test -count=1 -v ./...
+
+concurrency-test: ## Sixteen users act at the same moment: seats, friend requests, deletions (relaxes Auth's per-address limits for the run only)
+	@trap '$(COMPOSE) up -d auth-service >/dev/null 2>&1 && COMPOSE="$(COMPOSE)" sh scripts/wait-ready.sh' EXIT; \
+	$(COMPOSE) -f docker-compose.yml -f docker-compose.load.yml up -d auth-service && \
+	COMPOSE="$(COMPOSE)" sh scripts/wait-ready.sh && \
+	( cd tests/integration/gateway-auth && CONCURRENCY_TEST=1 GOWORK=off go test -count=1 -v -run '^TestConcurrentUsers$$' ./... )
 
 rotation-drill: ## Prove a service credential rotates with no downtime (temporary files only)
 	@COMPOSE="$(COMPOSE)" sh scripts/rotation-drill.sh
