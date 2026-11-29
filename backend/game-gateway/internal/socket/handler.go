@@ -82,8 +82,13 @@ type Options struct {
 type Handler struct {
 	opts     Options
 	upgrader websocket.Upgrader
-	wg       sync.WaitGroup
 	open     atomic.Bool
+
+	// wg counts the socket goroutines. A WaitGroup's first Add must happen before
+	// Wait, so track and Wait take mu: once Wait has started, no goroutine is added.
+	mu      sync.Mutex
+	wg      sync.WaitGroup
+	waiting bool
 }
 
 // New returns the socket handler. It refuses every handshake with 503 until
@@ -118,6 +123,9 @@ func (h *Handler) RegisterRoutes(routes gin.IRoutes) {
 // Wait blocks until every socket goroutine has finished, or until done is
 // closed. It reports whether all of them finished.
 func (h *Handler) Wait(done <-chan struct{}) bool {
+	h.mu.Lock()
+	h.waiting = true
+	h.mu.Unlock()
 	finished := make(chan struct{})
 	go func() {
 		h.wg.Wait()
@@ -129,6 +137,19 @@ func (h *Handler) Wait(done <-chan struct{}) bool {
 	case <-done:
 		return false
 	}
+}
+
+// track counts one more socket goroutine. It reports false once Wait has started:
+// that goroutine would not be waited for, so the caller closes the socket instead.
+func (h *Handler) track() bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.waiting {
+		return false
+	}
+	h.wg.Add(1)
+
+	return true
 }
 
 func requireUpgrade(c *gin.Context) {
@@ -197,7 +218,13 @@ func (h *Handler) accept(c *gin.Context) {
 
 		return
 	}
-	h.wg.Add(1)
+	if !h.track() {
+		// The gateway is shutting down and already waits for the other sockets.
+		closeNow(conn, socketregistry.Closure{Code: CloseGoingAway, Reason: "GOING_AWAY"})
+		h.release(roomID, id.UserID)
+
+		return
+	}
 	go func() {
 		defer h.wg.Done()
 		defer h.release(roomID, id.UserID)
