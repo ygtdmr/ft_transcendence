@@ -121,6 +121,16 @@ It does not cover a second gateway instance, nor slow-client queue bounds (those
 test suite). The run registers one account more than the gateway tests, five in all, which is Auth's registration
 limit per client (five per ten minutes); `make integration-test` restarts Auth first to reset it.
 
+`make upgrade-test` (issue #190) proves that an upgrade keeps the data. For Auth, User, Stats and Game Session it
+brings a throwaway PostgreSQL to an old migration version (Auth 1, User 2 then 5, Stats 1, Game Session 3), writes rows
+with that version's schema, applies every newer migration with golang-migrate and the stack's own files, and checks
+that each row is still there, that the documented effects of the later migrations reached them (Auth accounts become
+`ACTIVE`, Stats participants can be anonymised, User's fingerprint is backfilled and its outbox rows get an
+`event_id`), that the final version is the newest file and not dirty, and that a second `up` changes nothing. A
+migration that loses or breaks existing rows fails it; I checked by planting one that deletes an account. It does not
+start a database from an older build of a service or use rows written by the services' own code. It needs only Docker
+and runs in `make release-check`.
+
 `make security-test` runs 128 checks against the running stack: TLS versions and headers, cookie attributes,
 CSRF/CORS/WebSocket origin, private listeners unreachable from the ingress, credentials and scopes, injection and
 oversized input, rate limits, profile IDOR, container and database least privilege, and no secret in any log or
