@@ -87,7 +87,10 @@ docker network create "$NET" >/dev/null || { echo "cannot create a Docker networ
 docker run -d --name "$PG" --network "$NET" -e POSTGRES_USER=svc -e POSTGRES_PASSWORD=itest-pass \
 	-e POSTGRES_DB=postgres "$PG_IMAGE" >/dev/null || { echo "cannot start PostgreSQL"; exit 2; }
 i=0
-until within 10 docker exec "$PG" pg_isready -U svc -d postgres -q 2>/dev/null; do
+# The image starts a temporary server to initialise itself, stops it, then starts the real one, and
+# pg_isready already answers during the temporary one: wait for the second "ready" line.
+until [ "$(docker logs "$PG" 2>&1 | grep -c 'database system is ready to accept connections')" -ge 2 ] &&
+	within 10 docker exec "$PG" pg_isready -U svc -d postgres -q 2>/dev/null; do
 	i=$((i + 1))
 	[ "$i" -lt 60 ] || { echo "PostgreSQL did not become ready"; exit 2; }
 	sleep 1
