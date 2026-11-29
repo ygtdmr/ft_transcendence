@@ -19,6 +19,11 @@ name: ft-transcendence
 
 x-hardened: &hardened
   restart: unless-stopped
+  # Every service gives in-flight requests 10 s to finish when it is stopped (SHUTDOWN_TIMEOUT, Auth's
+  # and Game Session's own 10 s), and Docker's default grace before SIGKILL is also 10 s, so a request
+  # that never finishes left no margin (measured: a stuck request made Game Session exit 10.3 to
+  # 11.2 s after the stop, only just before the kill). 20 s lets the service close itself first.
+  stop_grace_period: 20s
   read_only: true
   cap_drop: [ALL]
   security_opt: ["no-new-privileges:true"]
