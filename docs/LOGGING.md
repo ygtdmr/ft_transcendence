@@ -42,7 +42,7 @@ no session or refresh cookie value appears in any container log after a full run
 | Gap | Effect | Fix | Owner |
 | --- | --- | --- | --- |
 | Game Session does not use the shared logger | Its records have no `service`, `environment` or `request_id`, no redaction, and it ignores `LOG_FORMAT` and `LOG_LEVEL`. | Build its logger with `shared/logging` (it does not import `shared` today). | BercemES |
-| The 14-day operational-log limit is not enforced | Docker rotates by size (3 files of 10 MB per container), not by age, so a quiet service keeps its logs for longer than 14 days. | Decide how to enforce an age limit (a scheduled prune of the Docker logs), or accept the size bound for this release. | not assigned |
+| The 14-day limit holds only while `make prune-logs` is scheduled | Nothing runs it by itself. If nobody does, a quiet service keeps its logs until its container is next recreated, and only the size bound (3 files of 10 MB per container) applies. | Run it daily from cron or a systemd timer (example below). | whoever operates the stack |
 | Request-id propagation to asynchronous messages | The header is carried by `shared/rabbitmq` (#297); no service publishes or consumes yet. | Adoption with #189/#171. | zehraxaa |
 
 ## Retention
@@ -54,5 +54,17 @@ Approved on #161 (ygtdmr 2026-11-28, BercemES 2026-11-29):
 - **Audit records** (a separate trail, implemented by #6): 90 days, deleted by a daily cleanup in the audit service.
   When an account deletion completes, the deleted user's ids in audit rows become a keyed pseudonym.
 
-What the stack enforces today is only the size bound (3 files of 10 MB per container, `json-file`), not the 14 days;
-see the gap above. Nothing in this repository implements the audit trail yet.
+### How the 14 days are enforced
+
+Docker's `json-file` driver rotates a log by size (3 files of 10 MB per container) and never by age, and a log belongs
+to its container. The services keep no state in their containers (the data is in volumes), so `make prune-logs`
+(`scripts/prune-logs.sh`) recreates any service container that has lived longer than `LOG_MAX_AGE_DAYS` (default 13),
+and its log goes with it. Run once a day, no log is older than 14 days.
+
+- It covers the ingress and the seven services, whose stdout is the operational log. PostgreSQL and RabbitMQ are
+  infrastructure; their logs stay bounded by size only.
+- `scripts/prune-logs.sh --dry-run` shows each container's age and what it would recreate, and changes nothing.
+- A recreate restarts those services for a few seconds: sockets drop and clients reconnect, as after `make restart`.
+- It is not scheduled for you. For example, in cron: `17 3 * * * cd /path/to/ft_transcendence && make prune-logs`.
+
+Nothing in this repository implements the audit trail yet.
