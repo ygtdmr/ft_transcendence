@@ -49,14 +49,29 @@ trap cleanup EXIT
 # dialing a dead one.
 free_port() { python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])'; }
 
+# within <seconds> <command...>: runs the command and gives up (non-zero) after that many seconds. A
+# `docker exec` against a busy daemon can hang for good, and one hung probe must not hang the whole run
+# (it did once: 41 minutes in the dependency wait). timeout is not on macOS, so perl's alarm is the fallback.
+within() {
+	secs=$1
+	shift
+	if command -v timeout >/dev/null 2>&1; then
+		timeout "$secs" "$@"
+	elif command -v perl >/dev/null 2>&1; then
+		perl -e 'alarm shift; exec @ARGV' "$secs" "$@"
+	else
+		"$@"
+	fi
+}
+
 wait_dependencies() {
 	i=0
-	until docker exec "$PG" pg_isready -U svc -d app -q 2>/dev/null &&
-		docker exec "$MQ" rabbitmq-diagnostics -q ping >/dev/null 2>&1 &&
-		docker exec "$RD" redis-cli -a itest-pass ping 2>/dev/null | grep -q PONG &&
-		docker exec "$RP" redis-cli ping 2>/dev/null | grep -q PONG; do
+	until within 10 docker exec "$PG" pg_isready -U svc -d app -q 2>/dev/null &&
+		within 10 docker exec "$MQ" rabbitmq-diagnostics -q ping >/dev/null 2>&1 &&
+		within 10 docker exec "$RD" redis-cli -a itest-pass ping 2>/dev/null | grep -q PONG &&
+		within 10 docker exec "$RP" redis-cli ping 2>/dev/null | grep -q PONG; do
 		i=$((i + 1))
-		[ "$i" -lt 90 ] || return 1
+		[ "$i" -lt 60 ] || return 1
 		sleep 1
 	done
 }
@@ -75,9 +90,9 @@ start_dependencies() {
 	wait_dependencies || return 1
 
 	# Game Session's database tests expect the schema to exist; they reset the tables themselves.
-	docker exec "$PG" psql -q -U svc -d app -c 'CREATE DATABASE gs' >/dev/null || return 1
+	within 60 docker exec "$PG" psql -q -U svc -d app -c 'CREATE DATABASE gs' >/dev/null || return 1
 	for file in $(ls backend/game-session/migrations/*.up.sql | sort); do
-		docker exec -i "$PG" psql -q -v ON_ERROR_STOP=1 -U svc -d gs <"$file" >/dev/null || return 1
+		within 60 docker exec -i "$PG" psql -q -v ON_ERROR_STOP=1 -U svc -d gs <"$file" >/dev/null || return 1
 	done
 
 	export POSTGRES_TEST_DATABASE_URL="postgres://svc:itest-pass@127.0.0.1:$PGP/app?sslmode=disable"
