@@ -1,6 +1,7 @@
 package rest
 
 import (
+	"log/slog"
 	"net/http"
 	"time"
 
@@ -10,6 +11,7 @@ import (
 	"game-session/websocketprotocol"
 
 	"github.com/gin-gonic/gin"
+	"github.com/melmut-42/ft_transcendence/backend/shared/ginhttp"
 )
 
 type Store interface {
@@ -22,15 +24,17 @@ type Handler struct {
 	actions  *roomaction.Handler
 	commands *websocketprotocol.CommandHandler
 	store    Store
+	log      *slog.Logger
 	now      func() time.Time
 }
 
-func NewHandler(svc *service.RoomService, actions *roomaction.Handler, commands *websocketprotocol.CommandHandler, store Store) *Handler {
+func NewHandler(svc *service.RoomService, actions *roomaction.Handler, commands *websocketprotocol.CommandHandler, store Store, log *slog.Logger) *Handler {
 	return &Handler{
 		svc:      svc,
 		actions:  actions,
 		commands: commands,
 		store:    store,
+		log:      log,
 		now: func() time.Time {
 			return time.Now().UTC()
 		},
@@ -39,7 +43,7 @@ func NewHandler(svc *service.RoomService, actions *roomaction.Handler, commands 
 
 func (h *Handler) Routes() http.Handler {
 	router := gin.New()
-	router.Use(gin.Recovery())
+	router.Use(ginhttp.Trace(), ginhttp.AccessLog(h.log), gin.Recovery())
 	router.GET("/healthz", h.health)
 	router.GET("/readyz", h.ready)
 	router.POST("/api/v2/rooms", h.createRoom)
@@ -52,7 +56,7 @@ func (h *Handler) Routes() http.Handler {
 
 func (h *Handler) InternalRoutes(access *ServiceAccessCheck) http.Handler {
 	router := gin.New()
-	router.Use(gin.Recovery())
+	router.Use(ginhttp.Trace(), ginhttp.AccessLog(h.log), gin.Recovery())
 	router.GET("/internal/v1/memberships/:user_id", access.RequireScope("membership.read"), h.membership)
 	router.PUT("/internal/v1/account-cleanups/:operation_id", access.RequireScope("account.cleanup"), h.accountCleanup)
 	router.PUT("/internal/v1/session-departures/:session_id", access.RequireScope("session.departure"), h.sessionDeparture)

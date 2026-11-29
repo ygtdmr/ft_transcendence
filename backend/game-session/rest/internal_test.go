@@ -2,6 +2,8 @@ package rest_test
 
 import (
 	"encoding/json"
+	"io"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -30,7 +32,7 @@ func newInternalServers(t *testing.T) (public *httptest.Server, internal *httpte
 	}
 	svc := service.NewRoomService(placeholderProfiles{}, nil)
 	actions := roomaction.New(svc, placeholderProfiles{})
-	handler := rest.NewHandler(svc, actions, websocketprotocol.NewCommandHandler(actions, store), store)
+	handler := rest.NewHandler(svc, actions, websocketprotocol.NewCommandHandler(actions, store), store, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	access := rest.NewServiceAccessCheck(
 		map[string]string{"user-service": "secret", "auth-service": "auth-secret", "game-gateway": "gateway-secret"},
 		map[string][]string{"user-service": {"account.cleanup"}, "auth-service": {"session.departure"}, "game-gateway": {"room.socket"}},

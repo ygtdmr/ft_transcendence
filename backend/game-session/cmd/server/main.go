@@ -18,6 +18,7 @@ import (
 	"game-session/userclient"
 	"game-session/websocketprotocol"
 	"game-session/worker"
+	"github.com/melmut-42/ft_transcendence/backend/shared/logging"
 )
 
 func createServers(cfg config.Config, handler *rest.Handler, log *slog.Logger) (*http.Server, *http.Server) {
@@ -80,7 +81,11 @@ func shutdown(server, internalServer *http.Server, workerDone <-chan struct{}, l
 }
 
 func main() {
-	log := slog.New(slog.NewJSONHandler(os.Stdout, nil))
+	log, err := logging.New(logging.Config{Service: "game-session", Format: "json"}, os.Stdout)
+	if err != nil {
+		slog.Error("logger configuration failed", "err", err)
+		os.Exit(1)
+	}
 	slog.SetDefault(log)
 
 	cfg, err := config.Load()
@@ -102,7 +107,7 @@ func main() {
 	svc := service.NewRoomService(profiles, cfg.Penalty)
 	actions := roomaction.New(svc, profiles)
 	commands := websocketprotocol.NewCommandHandler(actions, store)
-	handler := rest.NewHandler(svc, actions, commands, store)
+	handler := rest.NewHandler(svc, actions, commands, store, log)
 	deadlines := worker.New(store, svc, actions, log)
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
