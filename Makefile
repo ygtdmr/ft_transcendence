@@ -3,7 +3,7 @@
 
 COMPOSE ?= docker compose
 
-.PHONY: up down restart build logs ps config secrets cert security-test integration-test rotation-drill release-check prune-logs clean help
+.PHONY: up down restart build logs ps config secrets cert security-test integration-test rotation-drill release-check prune-logs upgrade-test clean help
 
 up: secrets cert ## Build and start the whole stack, then wait until it is ready
 	$(COMPOSE) up -d --build
@@ -52,6 +52,9 @@ rotation-drill: ## Prove a service credential rotates with no downtime (temporar
 
 release-check: ## Run every module's tests against real dependencies, and the stack suites, and write the evidence report (release-evidence/)
 	@COMPOSE="$(COMPOSE)" bash scripts/release-check.sh --stack
+
+upgrade-test: ## Prove each database keeps its data when migrated from an old version to the newest (throwaway PostgreSQL, needs only Docker)
+	@bash tests/upgrade/upgrade-test.sh
 
 prune-logs: ## Recreate service containers older than 13 days so no operational log outlives 14 days (run it daily; --dry-run via scripts/prune-logs.sh)
 	@COMPOSE="$(COMPOSE)" sh scripts/prune-logs.sh

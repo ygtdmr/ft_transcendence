@@ -151,6 +151,15 @@ if [ "$SKIPS" != 0 ]; then
 fi
 cleanup
 
+# --- Upgrade from older migrations -------------------------------------------------------------
+say "## Upgrade from older migrations"
+say ""
+say "| Step | Result |"
+say "| --- | --- |"
+if bash tests/upgrade/upgrade-test.sh >"$LOGS/upgrade-test.log" 2>&1; then r=ok; else r=FAILED; fail; fi
+say "| \`tests/upgrade/upgrade-test.sh\` | $r: $(grep -E '[0-9]+ passed, [0-9]+ failed' "$LOGS/upgrade-test.log" | tail -1) |"
+say ""
+
 # --- The running stack -------------------------------------------------------------------------
 if [ "$WITH_STACK" = 1 ]; then
 	say "## The stack"
