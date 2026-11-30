@@ -69,12 +69,18 @@ This revision runs as a single Game Gateway instance (contract, folder `09`).
 ## Not done yet
 
 - **Room events from Game Session's outbox** (`room.state` after a connect,
-  game events, `socket.close` for kicks and leaves) arrive over RabbitMQ.
-  That needs the topology and message format (#189, #171, zehraxaa). The
-  registry already delivers per room and per member
-  (`socketregistry.Registry.SendToUserIn`, `CloseUserIn`).
-- **Game Session doesn't serve the `room.socket` routes yet.** The tests use a
-  stub that implements the contract.
+  game events, `socket.close` for kicks and leaves) are not consumed yet, so a
+  room socket is admitted but receives nothing. The rows exist in Game Session's
+  `outbox_events` (those with a `recipient_user_id`); nothing publishes them
+  (#171) and the exchange is not in the topology (#189, #330). The message
+  format is proposed on #89. The registry already delivers per room and per
+  member (`socketregistry.Registry.SendToUserIn`, `CloseUserIn`).
+
+Game Session serves the `room.socket` routes (`PUT`/`DELETE
+/internal/v1/rooms/{room_id}/connections/{user_id}`, `DELETE
+/internal/v1/room-connections`, `POST /internal/v1/rooms/{room_id}/commands`).
+This module's tests use a stub that implements the contract; `make
+integration-test` runs the gateway against the real service.
 
 ## Build and test
 
