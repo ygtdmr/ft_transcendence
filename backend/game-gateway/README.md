@@ -66,15 +66,39 @@ This revision runs as a single Game Gateway instance (contract, folder `09`).
 | `GET /internal/v1/connections?user_id=…` | `connections.read`, user-service | Which of the 1–100 requested users hold an open room socket here, ascending |
 | `PUT /internal/v1/session-revocations/{session_id}` | `session.revocation.notify`, auth-service | Body `{user_id, cause}`. The session's sockets get the `UNAUTHORIZED` error, then a `4401` close with the cause as reason. Other sessions stay open. Always `204`. For 15 minutes the session can't register a new socket here. |
 
+## Room events from RabbitMQ
+
+Game Session writes every room-socket event to its outbox with the recipient (`outbox_events`, rows with a
+`recipient_user_id`). Its relay (#171) publishes them to the topic exchange `room.events`
+(`ROOM_EVENTS_EXCHANGE`), routing key = event type, as
+
+```
+{"event_id", "event_type", "occurred_at", "room_id", "room_version", "event_sequence", "recipient_user_id", "payload"}
+```
+
+The gateway turns each into the contract's frame `{"type", "event_id", "room_id", "sent_at", "payload"}` with
+`event_id` = `evt_<event_sequence>` and delivers it to every socket of the recipient **for that room**
+(`internal/events`). The first `room.state` after a connect arrives this way.
+
+- **`socket.close`** is not a frame: it closes the recipient's sockets for the room with the `code` and
+  `reason` of its payload. Only 4000 to 4999 is accepted, the rule the gateway already applies to the
+  closures Game Session returns with a command.
+- **One queue per instance.** Each connection declares its own queue (unnamed, exclusive, auto-delete) bound
+  with `#`; the exchange carries only room-socket traffic. Nothing is replayed: after a reconnect the next
+  `room.state` is authoritative (contract). An event for a user with no socket here is acknowledged and
+  dropped.
+- **Acknowledgement.** After the event was offered to the sockets, or when its `event_id` was already
+  delivered (the last 8192 ids are remembered). A message that cannot be projected (not JSON, bad shape,
+  a close code outside 4000 to 4999) is rejected without requeue, goes to `ROOM_EVENTS_DEAD_LETTER_EXCHANGE`
+  (`room.events.dlx`) when the topology has one, and the next messages are processed.
+- **Failures.** The consumer reconnects with backoff (1 s to 30 s). It does not affect `/readyz`.
+
+The message format is **proposed, not agreed**: see the comment on #89.
+
 ## Not done yet
 
-- **Room events from Game Session's outbox** (`room.state` after a connect,
-  game events, `socket.close` for kicks and leaves) are not consumed yet, so a
-  room socket is admitted but receives nothing. The rows exist in Game Session's
-  `outbox_events` (those with a `recipient_user_id`); nothing publishes them
-  (#171) and the exchange is not in the topology (#189, #330). The message
-  format is proposed on #89. The registry already delivers per room and per
-  member (`socketregistry.Registry.SendToUserIn`, `CloseUserIn`).
+- **Publisher.** Nothing publishes to `room.events` yet: the relay is #171 and the exchange is #189 (#330).
+  Until both exist a room socket is admitted but receives nothing.
 
 Game Session serves the `room.socket` routes (`PUT`/`DELETE
 /internal/v1/rooms/{room_id}/connections/{user_id}`, `DELETE

@@ -13,8 +13,8 @@
 #   secrets/db/<service>.password          one PostgreSQL password per service role
 #   secrets/credentials/<caller>-to-<receiver>
 #                                          one service credential per caller/receiver pair
-#   secrets/env/<service>.env              DATABASE_URL (and RABBITMQ_URL for Stats); the Notification
-#                                          Gateway has no database, its file holds only RABBITMQ_URL
+#   secrets/env/<service>.env              DATABASE_URL (and RABBITMQ_URL for Stats); the two gateways
+#                                          have no database, their files hold only RABBITMQ_URL
 #   secrets/jwt_secret                     Auth's signing key, mounted as JWT_SECRET_FILE
 #   secrets/google_client_secret           Auth's Google client secret (empty: Google sign-in off)
 #   secrets/postgres_superuser, secrets/rabbitmq_password, secrets/rabbitmq.conf
@@ -114,12 +114,14 @@ write_env user-service users
 write_env stats-service stats "RABBITMQ_URL=amqp://ft:$(cat "$dir/rabbitmq_password")@rabbitmq:5672/"
 write_env game-session gamesession
 
-# The Notification Gateway has no database: its environment file is the broker URL.
-if [ ! -s "$dir/env/notification-gateway.env" ]; then
-	printf 'RABBITMQ_URL=amqp://ft:%s@rabbitmq:5672/\n' "$(cat "$dir/rabbitmq_password")" >"$dir/env/notification-gateway.env"
-	chmod 0600 "$dir/env/notification-gateway.env"
-	echo "created $dir/env/notification-gateway.env"
-fi
+# The gateways have no database: their environment file is the broker URL.
+for gateway in notification-gateway game-gateway; do
+	if [ ! -s "$dir/env/$gateway.env" ]; then
+		printf 'RABBITMQ_URL=amqp://ft:%s@rabbitmq:5672/\n' "$(cat "$dir/rabbitmq_password")" >"$dir/env/$gateway.env"
+		chmod 0600 "$dir/env/$gateway.env"
+		echo "created $dir/env/$gateway.env"
+	fi
+done
 
 # RabbitMQ 4 reads its default account from a config file (the image's *_FILE
 # variables are deprecated). The file is only mounted read-only into the broker.

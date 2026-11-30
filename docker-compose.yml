@@ -348,6 +348,7 @@ services:
     <<: *hardened
     build: {context: ./backend, dockerfile: game-gateway/Dockerfile}
     image: ft-transcendence/game-gateway:local
+    env_file: [secrets/env/game-gateway.env]
     environment:
       APP_ENV: production
       PORT: "8080"
@@ -361,6 +362,10 @@ services:
       GAME_INTERNAL_URL: http://game-session.private:8081
       GAME_SERVICE_OUTBOUND_CREDENTIAL_FILE: /run/secrets/game-gateway-to-game-session
       GAME_INTERNAL_TIMEOUT: 3s
+      # RABBITMQ_URL is in the env file. The gateway declares its own exclusive queue and
+      # binds it to room.events (#89); until that exchange exists it logs and reconnects
+      # with backoff, and its sockets keep working.
+      ROOM_EVENTS_EXCHANGE: ${ROOM_EVENTS_EXCHANGE:-room.events}
       USER_SERVICE_CREDENTIAL_FILE: /run/secrets/user-service-to-game-gateway
       AUTH_SERVICE_CREDENTIAL_FILE: /run/secrets/auth-service-to-game-gateway
     secrets:

@@ -13,6 +13,7 @@ import (
 	"github.com/melmut-42/ft_transcendence/backend/shared/lifecycle"
 	"github.com/melmut-42/ft_transcendence/backend/shared/originguard"
 	"github.com/melmut-42/ft_transcendence/backend/shared/privateclient"
+	"github.com/melmut-42/ft_transcendence/backend/shared/rabbitmq"
 	"github.com/melmut-42/ft_transcendence/backend/shared/serviceauth"
 )
 
@@ -66,6 +67,15 @@ type Config struct {
 	Lifecycle lifecycle.Options
 	// Socket bounds every room socket.
 	Socket SocketConfig
+	// Broker is the RabbitMQ connection the room-event consumer uses
+	// (RABBITMQ_URL, RABBITMQ_CONNECT_TIMEOUT, RABBITMQ_HEARTBEAT).
+	Broker rabbitmq.Config
+	// RoomEventsExchange is the topic exchange Game Session's per-recipient
+	// events are published to (ROOM_EVENTS_EXCHANGE, default room.events).
+	RoomEventsExchange string
+	// RoomEventsDeadLetterExchange receives events the gateway rejects
+	// (ROOM_EVENTS_DEAD_LETTER_EXCHANGE, default room.events.dlx).
+	RoomEventsDeadLetterExchange string
 }
 
 // SocketConfig bounds every room socket.
@@ -106,6 +116,9 @@ func Load(lookup sharedconfig.LookupFunc) (Config, error) {
 		"GAME_INTERNAL_TIMEOUT")
 	cfg.Callers = serviceauth.LoadCredentials(r, callerFiles)
 	cfg.Lifecycle = lifecycle.OptionsFromEnv(r)
+	cfg.Broker = rabbitmq.ConfigFromEnv(r, ServiceName)
+	cfg.RoomEventsExchange = r.String("ROOM_EVENTS_EXCHANGE", "room.events")
+	cfg.RoomEventsDeadLetterExchange = r.String("ROOM_EVENTS_DEAD_LETTER_EXCHANGE", "room.events.dlx")
 
 	cfg.Socket = SocketConfig{
 		SendQueue:    r.Int("SOCKET_SEND_QUEUE", 64, 1, 4096),
