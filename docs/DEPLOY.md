@@ -98,10 +98,11 @@ standard input, so it never shows in a process list); the operator account (`rab
 - **The Notification Gateway** may declare its own server-named exclusive queue, bind it from `user.events` and name
   `user.events.dlx` as its dead-letter exchange; it cannot publish to any exchange, so a compromised gateway cannot
   forge a `match.finalized` or a friend event, delete the topology or read another queue.
-- The tests in `backend/stats-service` and `backend/notification-gateway` log in with exactly the account the file
+- The tests in `backend/stats-service`, `backend/notification-gateway` and `backend/game-gateway` log in with exactly the account the file
   describes and prove both halves: the consumer works, and every other operation is refused with `403`.
-- The Game Gateway gets its row when its consumer is merged (#335); User Service and Game Session get theirs with
-  their relays (#141, #171): until then they do not connect to the broker.
+- **The Game Gateway** has the same kind of account for `room.events` and `room.events.dlx`.
+- User Service and Game Session get theirs with their relays (#141, #171): until then they do not connect to the
+  broker.
 - **Rotation:** change `secrets/rabbitmq/<service>.password` (and the service's `env/<service>.env`) and
   `make restart`. An existing stack's environment files that still name the operator account are moved to the
   service's own account by the next `make up`.

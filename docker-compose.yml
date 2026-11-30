@@ -85,6 +85,7 @@ services:
     secrets:
       - rabbitmq-account-stats-service
       - rabbitmq-account-notification-gateway
+      - rabbitmq-account-game-gateway
     # The definitions are imported once the broker is up, on every start (an import
     # only adds and is repeatable), then the service accounts are created or brought up
     # to date (create-accounts.sh, repeatable too). The broker's own load_definitions
@@ -474,6 +475,7 @@ secrets:
   tls_key:                   {file: ./certs/server.key}
   rabbitmq-account-stats-service:          {file: ./secrets/rabbitmq/stats-service.password}
   rabbitmq-account-notification-gateway:   {file: ./secrets/rabbitmq/notification-gateway.password}
+  rabbitmq-account-game-gateway:           {file: ./secrets/rabbitmq/game-gateway.password}
   jwt_secret:                {file: ./secrets/jwt_secret}
   google_client_secret:      {file: ./secrets/google_client_secret}
   web-bff-to-auth-service:                {file: ./secrets/credentials/web-bff-to-auth-service}
