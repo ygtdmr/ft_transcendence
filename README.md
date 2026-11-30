@@ -15,6 +15,41 @@ This is the `backend` development branch, based on `main` and periodically synch
 - `bruno` — REST and WebSocket API contract (Bruno collection); treat it as the source of truth for endpoints, payloads and events.
 - `ui-design` — visual design system and reference assets.
 
+## Run it
+
+On this branch the eight Go services build and run as one stack. You need Docker (Compose v2) and `openssl`:
+
+```
+make up                # creates secrets and a local TLS certificate, builds, starts, waits until ready
+make security-test     # negative and least-privilege checks against the running stack
+make integration-test  # gateway and Auth admission and revocation, with a real WebSocket client
+make rotation-drill    # a service credential rotates with no downtime
+make upgrade-test      # each database keeps its data when migrated from an older version
+make concurrency-test  # sixteen users act at the same moment
+make release-check     # every module's tests with the race detector against real PostgreSQL, RabbitMQ and
+                       # Redis, then the stack suites; writes the evidence report to release-evidence/
+make down              # stop, keeping the data
+```
+
+The backend answers on `https://localhost:8443` with a self-signed certificate. `make help` lists every target.
+
+- **`docs/DEPLOY.md`**: services and who owns them, networks, secrets and how a credential rotates, what each
+  verification suite proves and does not prove, and the **known gaps** table.
+- **`docs/SCHEMA.md`**: every table of the four databases, generated from the migrations
+  (`make schema-doc`; `make release-check` fails when it is stale).
+- **`docs/LOGGING.md`**: what is logged, the retention limits and how the 14-day limit is enforced.
+- **`backend/<service>/README.md`**: each service's routes, configuration and tests.
+
 ## Status
 
-This `backend` checkout is an integration placeholder. Implementation exists on subsystem branches, including `game` and `auth-service`; inspect their current commits and PR targets before assessing completion. Their source does not establish complete deployed services or end-to-end integration.
+The services build, start and pass the suites above on one machine. That is not "complete":
+
+- **Events do not flow end to end yet.** The RabbitMQ topology (#189), the publishers of User Service's and Game
+  Session's outbox events (#141, #171) and their consumers are being built; until they land, room sockets are
+  admitted but receive no room events and the notification socket receives no social events.
+- **The frontend is not served by the stack.**
+- **Account deletion** does not finish for a user who holds a seat in a room (#332).
+- The remaining gaps are in the *Known gaps* table of `docs/DEPLOY.md`, each with its owner.
+
+What a given run proved, with the commit, the host and the counts, is in the report `make release-check` writes
+and, for pull requests, in the `backend-check` workflow (when it is enabled).
