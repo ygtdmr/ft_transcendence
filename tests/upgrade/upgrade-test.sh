@@ -20,7 +20,7 @@
 set -u
 
 cd "$(dirname "$0")/../.."
-PG_IMAGE=postgres:17.11-alpine
+PG_IMAGE=postgres:17.12-alpine
 MIGRATE_IMAGE=migrate/migrate:v4.19.1
 NET=upg-net-$$
 PG=upg-pg-$$
@@ -82,7 +82,7 @@ upgrade() { # upgrade <dir> <db>: apply everything newer, then prove a repeat is
 }
 
 # --- Throwaway database --------------------------------------------------------------------------
-section "Starting a throwaway PostgreSQL 17.11 on a private network"
+section "Starting a throwaway PostgreSQL 17.12 on a private network"
 docker network create "$NET" >/dev/null || { echo "cannot create a Docker network"; exit 2; }
 docker run -d --name "$PG" --network "$NET" -e POSTGRES_USER=svc -e POSTGRES_PASSWORD=itest-pass \
 	-e POSTGRES_DB=postgres "$PG_IMAGE" >/dev/null || { echo "cannot start PostgreSQL"; exit 2; }
