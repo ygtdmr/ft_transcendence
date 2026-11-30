@@ -24,7 +24,8 @@ The backend answers on `https://localhost:8443` (`INGRESS_PORT` in `.env` change
 | `auth-migrate`, `game-migrate` | `migrate/migrate` | One-shot: apply each service's `migrations/` before it starts. |
 
 User Service and Stats apply their embedded migrations when they start (`MIGRATE_ON_START`). Redis is
-left out: it is optional and never holds durable state.
+left out: it is optional and never holds durable state. The tables, columns and keys of the four databases are in
+`docs/SCHEMA.md`, generated from the migrations by `make schema-doc` (`make schema-doc-check` fails when it is stale, and `make release-check` runs that check, so a migration without a regenerated document fails the release check).
 
 The frontend is not served yet: it is not on an integration branch. When it lands, its static root and the
 `try_files` fallback go into `deploy/ingress/nginx.conf`.

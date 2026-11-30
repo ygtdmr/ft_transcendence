@@ -173,6 +173,8 @@ say "| Step | Result |"
 say "| --- | --- |"
 if bash tests/upgrade/upgrade-test.sh >"$LOGS/upgrade-test.log" 2>&1; then r=ok; else r=FAILED; fail; fi
 say "| \`tests/upgrade/upgrade-test.sh\` | $r: $(grep -E '[0-9]+ passed, [0-9]+ failed' "$LOGS/upgrade-test.log" | tail -1) |"
+if bash scripts/gen-schema-doc.sh --check >"$LOGS/schema-doc.log" 2>&1; then r=ok; else r=FAILED; fail; fi
+say "| \`scripts/gen-schema-doc.sh --check\` (docs/SCHEMA.md is what the migrations produce) | $r: $(tail -1 "$LOGS/schema-doc.log") |"
 say ""
 
 # --- The running stack -------------------------------------------------------------------------
