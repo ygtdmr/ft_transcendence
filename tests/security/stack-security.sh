@@ -259,7 +259,28 @@ for pair in auth:auth-service users:user-service stats:stats-service gamesession
 done
 check "each database role reaches only its own database" " own denied denied denied denied own denied denied denied denied own denied denied denied denied own" "$db_matrix"
 users=$($COMPOSE exec -T rabbitmq rabbitmqctl list_users --silent 2>/dev/null | awk '{print $1}' | sort | tr '\n' ' ')
-check "RabbitMQ has the generated account only (no guest)" "ft " "$users"
+accounts_file=deploy/rabbitmq/accounts.tsv
+expected_users=$( (echo ft; awk -F'\t' '!/^#/ && NF==4 {print $1}' "$accounts_file") | sort | tr '\n' ' ')
+check "RabbitMQ has the operator account and one account per service, no guest" "$expected_users" "$users"
+tags=$($COMPOSE exec -T rabbitmq rabbitmqctl list_users --silent 2>/dev/null | awk '$1!="ft"{print $2}' | sort -u | tr -d '\n\r')
+check "no service account has an administrator or management tag" "[]" "$tags"
+perm_drift=0
+while IFS=$'\t' read -r account configure write read; do
+	case "$account" in '' | '#'*) continue ;; esac
+	granted=$($COMPOSE exec -T rabbitmq rabbitmqctl list_user_permissions "$account" --silent 2>/dev/null | tr -d '\r' | awk -F'\t' '{print $2 "|" $3 "|" $4}')
+	[ "$granted" = "$configure|$write|$read" ] || { perm_drift=$((perm_drift + 1)); echo "        $account has: $granted"; }
+done <"$accounts_file"
+check "each service account has exactly the permissions of deploy/rabbitmq/accounts.tsv" "0" "$perm_drift"
+# A service that connects does so with its own account, never the operator's. Stats
+# consumes a queue the topology declares, so it is connected once its account exists.
+connected_as=""
+for _ in $(seq 1 30); do
+	connected_as=$($COMPOSE exec -T rabbitmq rabbitmqctl list_connections user --silent 2>/dev/null | tr -d '\r' | sort -u | tr '\n' ' ')
+	case "$connected_as" in *stats-service*) break ;; esac
+	sleep 2
+done
+case "$connected_as" in *stats-service*) ok "Stats is connected to the broker with its own account" ;; *) bad "Stats is connected to the broker with its own account (connections: $connected_as)" ;; esac
+case " $connected_as" in *" ft "*) bad "no service connects with the operator account" ;; *) ok "no service connects with the operator account" ;; esac
 
 # ==================================================================================
 section "9. No secret in a log or in the repository"
