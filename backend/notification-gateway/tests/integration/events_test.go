@@ -327,10 +327,12 @@ func TestConsumerReconnectsAfterTheBrokerRestarts(t *testing.T) {
 	// A read that times out corrupts a websocket connection, so one goroutine
 	// owns the reads and the loop below only publishes and waits.
 	received := make(chan string, 16)
+	readErr := make(chan error, 1)
 	go func() {
 		for {
 			_, data, err := conn.ReadMessage()
 			if err != nil {
+				readErr <- err
 				return
 			}
 			received <- string(data)
@@ -339,10 +341,21 @@ func TestConsumerReconnectsAfterTheBrokerRestarts(t *testing.T) {
 	// The consumer retries with a backoff that reaches 30 s, and a slow restart can leave it
 	// in its longest sleep when the broker is back: wait longer than that.
 	deadline := time.After(75 * time.Second)
+	// What the failure message needs: whether the exchange routed the events at all, and whether
+	// the consumer held a bound queue when they were published.
+	published, routedCount, connectedCount := 0, 0, 0
 	for sent := 0; ; sent++ {
 		// Events published before the new queue is bound are unroutable and
 		// dropped, which is why the loop publishes again.
-		top.publish(t, "friend.removed", event(fmt.Sprintf("evt-after-%d", sent), "friend.removed", removed4245))
+		connected := h.gateway.Events.Connected()
+		routed := top.publish(t, "friend.removed", event(fmt.Sprintf("evt-after-%d", sent), "friend.removed", removed4245))
+		published++
+		if routed {
+			routedCount++
+		}
+		if connected {
+			connectedCount++
+		}
 		select {
 		case data := <-received:
 			if !strings.Contains(data, `"type":"friend.removed"`) {
@@ -350,9 +363,15 @@ func TestConsumerReconnectsAfterTheBrokerRestarts(t *testing.T) {
 			}
 
 			return
+		case err := <-readErr:
+			t.Fatalf("the test's own socket ended before any event reached it: %v (%d published, %d routed, "+
+				"%d while the consumer was connected, %d sockets left in the registry)", err, published, routedCount,
+				connectedCount, h.gateway.Registry.Len())
 		case <-time.After(500 * time.Millisecond):
 		case <-deadline:
-			t.Fatal("no event reached the socket within 75s of the broker restart")
+			t.Fatalf("no event reached the socket within 75s of the broker restart: %d published, %d routed by the exchange, "+
+				"%d published while the consumer was connected, %d sockets in the registry", published, routedCount,
+				connectedCount, h.gateway.Registry.Len())
 		}
 	}
 }

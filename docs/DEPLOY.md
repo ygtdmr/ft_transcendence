@@ -106,6 +106,22 @@ standard input, so it never shows in a process list); the operator account (`rab
   `make restart`. An existing stack's environment files that still name the operator account are moved to the
   service's own account by the next `make up`.
 
+**Changing a queue that already exists (#189).** The broker imports `deploy/rabbitmq/definitions.json` at every start,
+and an import only adds: it never changes the arguments of a queue (a dead-letter exchange, a type) that is already
+there, and it reports success either way. So after the file changes a queue's arguments, a stack that has run before keeps
+the old queue until that queue is deleted; a fresh volume gets the new one. Checked on a throwaway broker: a queue
+imported without `x-dead-letter-exchange` stays without it when a file that has one is imported over it, and has it after
+`rabbitmqctl delete_queue` and another import. For one queue:
+
+```
+docker compose exec rabbitmq rabbitmqctl delete_queue stats.game-events
+make restart
+```
+
+Deleting a queue deletes the messages in it, so do it when it is empty or the loss is acceptable (the consumer
+reconnects by itself and the queue comes back at the restart). `make clean` also fixes it, by deleting every volume,
+the databases included: not for this.
+
 Compose mounts these as plain bind mounts, so the files containers read are mode 0444 inside the 0700
 `secrets/` directory, which is what keeps other users of the host out. This relaxes the "0400 files" condition
 of the #157 decision: a container's unprivileged user cannot read a 0400 file owned by the host user on Linux,
