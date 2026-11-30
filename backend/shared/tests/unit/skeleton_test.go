@@ -170,6 +170,12 @@ func TestSkeletonStartsIndependentlyWithValidConfiguration(t *testing.T) {
 		resp.Body.Close()
 	}
 
+	// net/http's Shutdown waits for a connection that was accepted and never used for up to 5 s
+	// (it only counts it as idle after that), and the HTTP client can leave one in its pool: it
+	// dials a second connection while an idle one becomes free, and the spare is never used. With a
+	// 2 s shutdown timeout that made this test fail now and then on a slow runner ("shutdown timed
+	// out; remaining connections were closed"). Closing the client's idle connections first removes it.
+	http.DefaultClient.CloseIdleConnections()
 	if err := stop(); err != nil {
 		t.Fatalf("Main after shutdown: %v", err)
 	}
