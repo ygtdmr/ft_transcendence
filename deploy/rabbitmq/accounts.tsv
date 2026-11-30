@@ -1,0 +1,17 @@
+# One broker account per service that connects, and exactly what it may touch (issue #189).
+# Columns, tab separated: user, configure, write, read. Each is a regular expression over
+# the names of queues and exchanges, anchored; "^$" means nothing. The accounts are created
+# by the broker after it starts (docker-compose.yml), each with its own generated password
+# (scripts/make-secrets.sh); the tests in backend/*/tests read this file, so a permission
+# the services need and this file do not agree on fails there.
+#
+# configure = declare or delete, write = publish to an exchange or bind into a queue,
+# read = consume from a queue or bind from an exchange.
+#
+# stats-service            consumes the queue the topology declares; never declares, never publishes.
+# notification-gateway     declares its own unnamed (server-named amq.gen-*) exclusive queue, binds it
+#                          from user.events, and names user.events.dlx as that queue's dead-letter exchange.
+#
+# The Game Gateway gets the same kind of account, for room.events, when its consumer is merged (#335).
+stats-service	^$	^$	^stats\.game-events$
+notification-gateway	^amq\.gen-.*$	^(amq\.gen-.*|user\.events\.dlx)$	^(amq\.gen-.*|user\.events)$

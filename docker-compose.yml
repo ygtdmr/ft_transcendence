@@ -78,16 +78,26 @@ services:
       # Replacing deploy/rabbitmq/definitions.json is all #189 needs. It holds no
       # users: the account comes from the file above.
       - ./deploy/rabbitmq/definitions.json:/etc/rabbitmq/definitions.json:ro
+      # One account per service that connects, and what it may touch (#189). The
+      # operator account above is not used by any service.
+      - ./deploy/rabbitmq/accounts.tsv:/etc/rabbitmq/accounts.tsv:ro
+      - ./deploy/rabbitmq/create-accounts.sh:/usr/local/bin/create-accounts.sh:ro
+    secrets:
+      - rabbitmq-account-stats-service
+      - rabbitmq-account-notification-gateway
     # The definitions are imported once the broker is up, on every start (an import
-    # only adds and is repeatable). The broker's own load_definitions setting is not
-    # used: on a fresh volume it skips creating the default account, so the stack
-    # would start without any way to log in. A failed import is logged by the broker
-    # and does not stop it.
+    # only adds and is repeatable), then the service accounts are created or brought up
+    # to date (create-accounts.sh, repeatable too). The broker's own load_definitions
+    # setting is not used: on a fresh volume it skips creating the default account, so
+    # the stack would start without any way to log in. A failed import or account is
+    # logged and does not stop the broker; a service whose account is not there yet
+    # reconnects with backoff.
     entrypoint: ["/bin/sh", "-c"]
     command:
       - |
         ( until rabbitmqctl -q await_startup >/dev/null 2>&1; do sleep 2; done
-          rabbitmqctl import_definitions /etc/rabbitmq/definitions.json ) &
+          rabbitmqctl import_definitions /etc/rabbitmq/definitions.json
+          sh /usr/local/bin/create-accounts.sh /etc/rabbitmq/accounts.tsv ) &
         exec docker-entrypoint.sh rabbitmq-server
     healthcheck:
       test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
@@ -457,6 +467,8 @@ secrets:
   db_game_session:           {file: ./secrets/db/game-session.password}
   tls_certificate:           {file: ./certs/server.crt}
   tls_key:                   {file: ./certs/server.key}
+  rabbitmq-account-stats-service:          {file: ./secrets/rabbitmq/stats-service.password}
+  rabbitmq-account-notification-gateway:   {file: ./secrets/rabbitmq/notification-gateway.password}
   jwt_secret:                {file: ./secrets/jwt_secret}
   google_client_secret:      {file: ./secrets/google_client_secret}
   web-bff-to-auth-service:                {file: ./secrets/credentials/web-bff-to-auth-service}

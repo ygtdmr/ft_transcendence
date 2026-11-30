@@ -17,12 +17,13 @@
 #                                          Gateway has no database, its file holds only RABBITMQ_URL
 #   secrets/jwt_secret                     Auth's signing key, mounted as JWT_SECRET_FILE
 #   secrets/google_client_secret           Auth's Google client secret (empty: Google sign-in off)
-#   secrets/postgres_superuser, secrets/rabbitmq_password, secrets/rabbitmq.conf
+#   secrets/rabbitmq/<service>.password    the service's own broker account (deploy/rabbitmq/accounts.tsv)
+#   secrets/postgres_superuser, secrets/rabbitmq_password (the operator account), secrets/rabbitmq.conf
 set -eu
 umask 077
 
 dir=${SECRETS_DIR:-secrets}
-mkdir -p "$dir/db" "$dir/credentials" "$dir/env"
+mkdir -p "$dir/db" "$dir/credentials" "$dir/env" "$dir/rabbitmq"
 chmod 0700 "$dir"
 
 random_hex() { openssl rand -hex 32; }
@@ -38,6 +39,11 @@ create() { # create <file> <function that prints the value> [mode]
 
 create "$dir/postgres_superuser" random_hex
 create "$dir/rabbitmq_password" random_hex 0600
+# One broker account per service that connects, with its own password: the broker reads these files
+# (deploy/rabbitmq/create-accounts.sh), so a container's unprivileged user must be able to read them.
+for service in stats-service notification-gateway; do
+	create "$dir/rabbitmq/$service.password" random_hex
+done
 # Auth reads the signing key from this file (JWT_SECRET_FILE), so a container's
 # unprivileged user must be able to read it; the 0700 directory keeps the host's
 # other users out. It is set on every run so a file made with 0600 by an earlier
@@ -111,15 +117,32 @@ if grep -q '^JWT_SECRET=' "$dir/env/auth-service.env"; then
 	echo "updated $dir/env/auth-service.env (JWT_SECRET is a file now)"
 fi
 write_env user-service users
-write_env stats-service stats "RABBITMQ_URL=amqp://ft:$(cat "$dir/rabbitmq_password")@rabbitmq:5672/"
+broker_url() { # broker_url <service>: the URL that logs in as the service's own account
+	printf 'RABBITMQ_URL=amqp://%s:%s@rabbitmq:5672/' "$1" "$(cat "$dir/rabbitmq/$1.password")"
+}
+write_env stats-service stats "$(broker_url stats-service)"
 write_env game-session gamesession
 
 # The Notification Gateway has no database: its environment file is the broker URL.
 if [ ! -s "$dir/env/notification-gateway.env" ]; then
-	printf 'RABBITMQ_URL=amqp://ft:%s@rabbitmq:5672/\n' "$(cat "$dir/rabbitmq_password")" >"$dir/env/notification-gateway.env"
+	printf '%s\n' "$(broker_url notification-gateway)" >"$dir/env/notification-gateway.env"
 	chmod 0600 "$dir/env/notification-gateway.env"
 	echo "created $dir/env/notification-gateway.env"
 fi
+
+# An environment file made when every service shared the operator account (amqp://ft:...)
+# moves to the service's own account. Nothing else in the file changes.
+for service in stats-service notification-gateway; do
+	file="$dir/env/$service.env"
+	if grep -q '^RABBITMQ_URL=amqp://ft:' "$file"; then
+		# grep -v exits 1 when nothing is left (a gateway's file holds only this line).
+		grep -v '^RABBITMQ_URL=' "$file" >"$file.new" || true
+		printf '%s\n' "$(broker_url "$service")" >>"$file.new"
+		mv "$file.new" "$file"
+		chmod 0600 "$file"
+		echo "updated $file (the service has its own broker account now)"
+	fi
+done
 
 # RabbitMQ 4 reads its default account from a config file (the image's *_FILE
 # variables are deprecated). The file is only mounted read-only into the broker.

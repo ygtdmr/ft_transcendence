@@ -76,10 +76,11 @@ overwrites anything. Nothing secret is in an image, a Compose file or `VITE_*`.
 | --- | --- |
 | `credentials/<caller>-to-<receiver>` (15) | the caller's outbound credential and the receiver's inbound credential for that caller |
 | `db/<service>.password` (4), `postgres_superuser` | PostgreSQL roles |
-| `env/<service>.env` | `DATABASE_URL`, and `RABBITMQ_URL` for Stats; the Notification Gateway has no database, its file holds only `RABBITMQ_URL` |
+| `env/<service>.env` | `DATABASE_URL`, and `RABBITMQ_URL` (the service's own broker account) for Stats; the Notification Gateway has no database, its file holds only `RABBITMQ_URL` |
+| `rabbitmq/<service>.password` (2) | the service's broker account, read by the broker (below) |
 | `jwt_secret` | Auth's signing key, mounted as `JWT_SECRET_FILE` |
 | `google_client_secret` | Auth's Google client secret, mounted as `GOOGLE_CLIENT_SECRET_FILE` (empty: sign-in off) |
-| `rabbitmq.conf` | the broker account |
+| `rabbitmq_password`, `rabbitmq.conf` | the operator account of the broker, which no service uses |
 
 The 15 pairs: `auth-service` to `user-service`, `game-session`, `game-gateway`, `notification-gateway`;
 `user-service` to `auth-service`, `game-gateway`, `notification-gateway`, `stats-service`, `game-session`;
@@ -87,6 +88,23 @@ The 15 pairs: `auth-service` to `user-service`, `game-session`, `game-gateway`, 
 `auth-service`; `game-gateway` to `game-session`. A credential works for one receiver and the scopes that receiver
 grants that caller; there is no shared secret. The Web BFF holds one credential, for Auth's `session.validate`.
 Its `presence.read` call to User Service gets its pair when that route is added to the BFF.
+
+**Broker accounts (#189).** Each service that connects to RabbitMQ has its own account, and the account may touch
+only what the service needs. `deploy/rabbitmq/accounts.tsv` is the single source: for each service the three
+patterns (configure, write, read) over queue and exchange names. After the broker starts, `create-accounts.sh`
+creates or updates every account from that file and `secrets/rabbitmq/<service>.password` (the password goes in on
+standard input, so it never shows in a process list); the operator account (`rabbitmq.conf`) is used by nobody.
+- **Stats** may read the queue `stats.game-events` and nothing else: it cannot publish, declare or delete.
+- **The Notification Gateway** may declare its own server-named exclusive queue, bind it from `user.events` and name
+  `user.events.dlx` as its dead-letter exchange; it cannot publish to any exchange, so a compromised gateway cannot
+  forge a `match.finalized` or a friend event, delete the topology or read another queue.
+- The tests in `backend/stats-service` and `backend/notification-gateway` log in with exactly the account the file
+  describes and prove both halves: the consumer works, and every other operation is refused with `403`.
+- The Game Gateway gets its row when its consumer is merged (#335); User Service and Game Session get theirs with
+  their relays (#141, #171): until then they do not connect to the broker.
+- **Rotation:** change `secrets/rabbitmq/<service>.password` (and the service's `env/<service>.env`) and
+  `make restart`. An existing stack's environment files that still name the operator account are moved to the
+  service's own account by the next `make up`.
 
 Compose mounts these as plain bind mounts, so the files containers read are mode 0444 inside the 0700
 `secrets/` directory, which is what keeps other users of the host out. This relaxes the "0400 files" condition
@@ -147,9 +165,9 @@ ingress limits (50 requests per second with a burst of 100, 20 sockets per addre
 sockets each is the most one address can hold. A phase that deletes four seated accounts at the same moment is
 written but off, because of the defect in the Known gaps table below; `CONCURRENCY_DELETION=1` turns it on.
 
-`make security-test` runs 128 checks against the running stack: TLS versions and headers, cookie attributes,
+`make security-test` runs 132 checks against the running stack: TLS versions and headers, cookie attributes,
 CSRF/CORS/WebSocket origin, private listeners unreachable from the ingress, credentials and scopes, injection and
-oversized input, rate limits, profile IDOR, container and database least privilege, and no secret in any log or
+oversized input, rate limits, profile IDOR, container, database and broker least privilege, and no secret in any log or
 tracked file. It restarts Auth first because rate-limit counters live in memory.
 
 ## Release check
