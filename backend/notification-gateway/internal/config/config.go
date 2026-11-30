@@ -13,6 +13,7 @@ import (
 	"github.com/melmut-42/ft_transcendence/backend/shared/lifecycle"
 	"github.com/melmut-42/ft_transcendence/backend/shared/originguard"
 	"github.com/melmut-42/ft_transcendence/backend/shared/privateclient"
+	"github.com/melmut-42/ft_transcendence/backend/shared/rabbitmq"
 	"github.com/melmut-42/ft_transcendence/backend/shared/serviceauth"
 )
 
@@ -66,6 +67,15 @@ type Config struct {
 	Lifecycle lifecycle.Options
 	// Socket bounds every notification socket.
 	Socket SocketConfig
+	// Broker is the RabbitMQ connection the user-event consumer uses
+	// (RABBITMQ_URL, RABBITMQ_CONNECT_TIMEOUT, RABBITMQ_HEARTBEAT).
+	Broker rabbitmq.Config
+	// UserEventsExchange is the topic exchange User Service publishes to
+	// (USER_EVENTS_EXCHANGE, default user.events).
+	UserEventsExchange string
+	// UserEventsDeadLetterExchange receives events the gateway rejects
+	// (USER_EVENTS_DEAD_LETTER_EXCHANGE, default user.events.dlx).
+	UserEventsDeadLetterExchange string
 }
 
 // SocketConfig bounds every notification socket.
@@ -105,6 +115,9 @@ func Load(lookup sharedconfig.LookupFunc) (Config, error) {
 		"AUTH_INTERNAL_TIMEOUT")
 	cfg.Callers = serviceauth.LoadCredentials(r, callerFiles)
 	cfg.Lifecycle = lifecycle.OptionsFromEnv(r)
+	cfg.Broker = rabbitmq.ConfigFromEnv(r, ServiceName)
+	cfg.UserEventsExchange = r.String("USER_EVENTS_EXCHANGE", "user.events")
+	cfg.UserEventsDeadLetterExchange = r.String("USER_EVENTS_DEAD_LETTER_EXCHANGE", "user.events.dlx")
 
 	cfg.Socket = SocketConfig{
 		SendQueue:    r.Int("SOCKET_SEND_QUEUE", 64, 1, 4096),

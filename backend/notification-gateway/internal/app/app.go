@@ -13,6 +13,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/melmut-42/ft_transcendence/backend/notification-gateway/internal/config"
+	"github.com/melmut-42/ft_transcendence/backend/notification-gateway/internal/events"
 	"github.com/melmut-42/ft_transcendence/backend/notification-gateway/internal/internalapi"
 	"github.com/melmut-42/ft_transcendence/backend/notification-gateway/internal/socket"
 	"github.com/melmut-42/ft_transcendence/backend/shared/ginhttp"
@@ -53,6 +54,9 @@ type Gateway struct {
 	Registry *socketregistry.Registry
 	// Health reports liveness and readiness.
 	Health *lifecycle.Health
+	// Events delivers User Service's events from the broker to the sockets of
+	// this instance. Run starts it; it does not affect readiness.
+	Events *events.Consumer
 
 	cfg     config.Config
 	logger  *slog.Logger
@@ -102,9 +106,16 @@ func New(cfg config.Config, logger *slog.Logger, deps Dependencies) (*Gateway, e
 		Internal: newServer(cfg.InternalAddr, private),
 		Registry: registry,
 		Health:   health,
-		cfg:      cfg,
-		logger:   logger,
-		sockets:  sockets,
+		Events: events.New(events.Options{
+			Broker:             cfg.Broker,
+			Exchange:           cfg.UserEventsExchange,
+			DeadLetterExchange: cfg.UserEventsDeadLetterExchange,
+			Sender:             registry,
+			Logger:             logger,
+		}),
+		cfg:     cfg,
+		logger:  logger,
+		sockets: sockets,
 	}
 	// net/http does not track hijacked connections, so shutdown closes the
 	// sockets itself as soon as it starts.
@@ -124,7 +135,27 @@ func (g *Gateway) Run(ctx context.Context) error {
 	opts.Health = g.Health
 	opts.Logger = g.logger
 	publicOpts := opts
-	publicOpts.Components = []lifecycle.Component{{Name: "sockets", Close: g.CloseSockets}}
+	// Components close last registered first: the event consumer stops before
+	// the sockets it delivers to.
+	eventsCtx, stopEvents := context.WithCancel(runCtx)
+	defer stopEvents()
+	eventsDone := make(chan struct{})
+	go func() {
+		defer close(eventsDone)
+		g.Events.Run(eventsCtx)
+	}()
+	publicOpts.Components = []lifecycle.Component{
+		{Name: "sockets", Close: g.CloseSockets},
+		{Name: "events", Close: func(ctx context.Context) error {
+			stopEvents()
+			select {
+			case <-eventsDone:
+				return nil
+			case <-ctx.Done():
+				return ctx.Err()
+			}
+		}},
+	}
 
 	errs := make(chan error, 2)
 	go func() {
