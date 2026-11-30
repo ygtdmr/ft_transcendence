@@ -1,6 +1,6 @@
 module github.com/melmut-42/ft_transcendence/backend/stats-service
 
-go 1.27.1
+go 1.27.4
 
 require (
 	github.com/gin-gonic/gin v1.12.0
