@@ -73,15 +73,23 @@ func TestConsumerWorksWithItsLeastPrivilegeAccount(t *testing.T) {
 	configure, write, read := accountRow(t)
 
 	const password = "least-privilege-test-password"
+	// rabbitmqctl starts an Erlang VM and, on a loaded host, now and then does not return:
+	// each attempt is bounded and a hung one is tried again.
 	rabbitmqctl := func(stdin string, args ...string) {
 		t.Helper()
-		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-		defer cancel()
-		cmd := exec.CommandContext(ctx, "docker", append([]string{"exec", "-i", container, "rabbitmqctl", "-q"}, args...)...)
-		cmd.Stdin = strings.NewReader(stdin)
-		if out, err := cmd.CombinedOutput(); err != nil {
-			t.Fatalf("rabbitmqctl %s: %v: %s", args[0], err, out)
+		var out []byte
+		var err error
+		for attempt := 1; attempt <= 3; attempt++ {
+			ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
+			cmd := exec.CommandContext(ctx, "docker", append([]string{"exec", "-i", container, "rabbitmqctl", "-q"}, args...)...)
+			cmd.Stdin = strings.NewReader(stdin)
+			out, err = cmd.CombinedOutput()
+			cancel()
+			if err == nil {
+				return
+			}
 		}
+		t.Fatalf("rabbitmqctl %s: %v: %s", args[0], err, out)
 	}
 	rabbitmqctl("", "delete_user", "stats-service")
 	rabbitmqctl(password+"\n", "add_user", "stats-service")
