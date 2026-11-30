@@ -290,7 +290,9 @@ func TestConsumerReconnectsAfterTheBrokerRestarts(t *testing.T) {
 			received <- string(data)
 		}
 	}()
-	deadline := time.After(30 * time.Second)
+	// The consumer retries with a backoff that reaches 30 s, and a slow restart can leave it
+	// in its longest sleep when the broker is back: wait longer than that.
+	deadline := time.After(75 * time.Second)
 	for sent := int64(1); ; sent++ {
 		// Events published before the new queue is bound are unroutable and
 		// dropped, which is why the loop publishes again.
@@ -304,7 +306,7 @@ func TestConsumerReconnectsAfterTheBrokerRestarts(t *testing.T) {
 			return
 		case <-time.After(500 * time.Millisecond):
 		case <-deadline:
-			t.Fatal("no event reached the socket within 30s of the broker restart")
+			t.Fatal("no event reached the socket within 75s of the broker restart")
 		}
 	}
 }
