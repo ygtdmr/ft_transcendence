@@ -39,7 +39,7 @@ services:
   # --- Data stores -------------------------------------------------------------
   postgres:
     <<: *hardened
-    image: postgres:17.11-alpine
+    image: postgres:17.12-alpine
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD_FILE: /run/secrets/postgres_superuser
@@ -65,7 +65,7 @@ services:
 
   rabbitmq:
     <<: *hardened
-    image: rabbitmq:4.4.0-alpine
+    image: rabbitmq:4.4.1-alpine
     # The image's data directory belongs to this user; as root it would fail to
     # read its own Erlang cookie.
     user: rabbitmq

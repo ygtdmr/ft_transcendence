@@ -11,7 +11,7 @@
 set -u
 
 cd "$(dirname "$0")/.."
-PG_IMAGE=postgres:17.11-alpine
+PG_IMAGE=postgres:17.12-alpine
 MIGRATE_IMAGE=migrate/migrate:v4.19.1
 NET=schema-net-$$
 PG=schema-pg-$$
