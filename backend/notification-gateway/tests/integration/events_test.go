@@ -327,10 +327,12 @@ func TestConsumerReconnectsAfterTheBrokerRestarts(t *testing.T) {
 	// A read that times out corrupts a websocket connection, so one goroutine
 	// owns the reads and the loop below only publishes and waits.
 	received := make(chan string, 16)
+	readErr := make(chan error, 1)
 	go func() {
 		for {
 			_, data, err := conn.ReadMessage()
 			if err != nil {
+				readErr <- err
 				return
 			}
 			received <- string(data)
@@ -361,10 +363,15 @@ func TestConsumerReconnectsAfterTheBrokerRestarts(t *testing.T) {
 			}
 
 			return
+		case err := <-readErr:
+			t.Fatalf("the test's own socket ended before any event reached it: %v (%d published, %d routed, "+
+				"%d while the consumer was connected, %d sockets left in the registry)", err, published, routedCount,
+				connectedCount, h.gateway.Registry.Len())
 		case <-time.After(500 * time.Millisecond):
 		case <-deadline:
 			t.Fatalf("no event reached the socket within 75s of the broker restart: %d published, %d routed by the exchange, "+
-				"%d published while the consumer was connected", published, routedCount, connectedCount)
+				"%d published while the consumer was connected, %d sockets in the registry", published, routedCount,
+				connectedCount, h.gateway.Registry.Len())
 		}
 	}
 }
