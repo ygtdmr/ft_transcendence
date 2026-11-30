@@ -137,6 +137,9 @@ func env(t *testing.T, authURL string, overrides map[string]string) map[string]s
 		"AUTH_INTERNAL_TIMEOUT":                 "2s",
 		"USER_SERVICE_CREDENTIAL_FILE":          file("user-to-gateway", userToGateway),
 		"AUTH_SERVICE_CREDENTIAL_FILE":          file("auth-to-gateway", authToGateway),
+		// Nothing listens here: tests that need events override it with the
+		// broker of RABBITMQ_TEST_URL (events_test.go).
+		"RABBITMQ_URL": "amqp://guest:guest@127.0.0.1:1/",
 	}
 	for k, v := range overrides {
 		if v == "" {

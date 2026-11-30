@@ -378,6 +378,7 @@ services:
     <<: *hardened
     build: {context: ./backend, dockerfile: notification-gateway/Dockerfile}
     image: ft-transcendence/notification-gateway:local
+    env_file: [secrets/env/notification-gateway.env]
     environment:
       APP_ENV: production
       PORT: "8080"
@@ -389,6 +390,10 @@ services:
       AUTH_INTERNAL_TIMEOUT: 3s
       USER_SERVICE_CREDENTIAL_FILE: /run/secrets/user-service-to-notification-gateway
       AUTH_SERVICE_CREDENTIAL_FILE: /run/secrets/auth-service-to-notification-gateway
+      # RABBITMQ_URL is in the env file. The gateway declares its own exclusive queue and
+      # binds it to user.events (#276); until that exchange exists it logs and reconnects
+      # with backoff, and its sockets keep working.
+      USER_EVENTS_EXCHANGE: ${USER_EVENTS_EXCHANGE:-user.events}
     secrets:
       - notification-gateway-to-auth-service
       - user-service-to-notification-gateway
