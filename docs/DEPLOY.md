@@ -165,6 +165,14 @@ ingress limits (50 requests per second with a burst of 100, 20 sockets per addre
 sockets each is the most one address can hold. A phase that deletes four seated accounts at the same moment is
 written but off, because of the defect in the Known gaps table below; `CONCURRENCY_DELETION=1` turns it on.
 
+`make vuln-scan` (`scripts/vuln-scan.py`) reports published vulnerabilities in what the services are built from. It
+lists the packages compiled into each service binary, asks the public OSV database about every third-party module
+version and about the Go standard library of the pinned toolchain, and compares each advisory's affected packages with
+the ones compiled in. It is an import-level match, not `govulncheck`'s symbol-level reachability, and only module paths
+and versions leave the machine. An advisory the team decides does not apply goes in `scripts/vuln-allowlist.txt` with
+its reason; it is still printed. The `vulnerability-scan` job of the `backend-check` workflow runs it on every backend
+change, as its own job, because the advisory database changes without a commit.
+
 `make security-test` runs 132 checks against the running stack: TLS versions and headers, cookie attributes,
 CSRF/CORS/WebSocket origin, private listeners unreachable from the ingress, credentials and scopes, injection and
 oversized input, rate limits, profile IDOR, container, database and broker least privilege, and no secret in any log or
