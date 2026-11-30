@@ -63,3 +63,24 @@ jobs:
           path: release-evidence/
           if-no-files-found: ignore
           retention-days: 14
+
+  # What the services compile against, checked against the published advisories (OSV): see
+  # scripts/vuln-scan.py. It fails when an advisory names a package a binary contains and the
+  # team has not accepted it in scripts/vuln-allowlist.txt, so a new advisory shows here
+  # without anyone running it. It is a separate job: it depends on a database that changes
+  # without a commit, and the release check above must not.
+  vulnerability-scan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version-file: backend/shared/go.mod
+          cache-dependency-path: backend/*/go.sum
+
+      - name: Advisories that touch a compiled package
+        run: python3 scripts/vuln-scan.py

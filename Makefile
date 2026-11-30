@@ -3,7 +3,7 @@
 
 COMPOSE ?= docker compose
 
-.PHONY: up down restart build logs ps config secrets cert security-test integration-test rotation-drill release-check concurrency-test prune-logs upgrade-test schema-doc schema-doc-check clean help
+.PHONY: up down restart build logs ps config secrets cert security-test integration-test rotation-drill release-check concurrency-test prune-logs upgrade-test schema-doc schema-doc-check vuln-scan clean help
 
 up: secrets cert ## Build and start the whole stack, then wait until it is ready
 	$(COMPOSE) up -d --build
@@ -67,6 +67,9 @@ schema-doc: ## Regenerate docs/SCHEMA.md from the migrations (throwaway PostgreS
 
 schema-doc-check: ## Fail if docs/SCHEMA.md is not what the migrations produce
 	@bash scripts/gen-schema-doc.sh --check
+
+vuln-scan: ## Check what the services compile against published advisories (OSV; sends module names and versions only)
+	@python3 scripts/vuln-scan.py
 
 prune-logs: ## Recreate service containers older than 13 days so no operational log outlives 14 days (run it daily; --dry-run via scripts/prune-logs.sh)
 	@COMPOSE="$(COMPOSE)" sh scripts/prune-logs.sh
