@@ -19,6 +19,11 @@ name: ft-transcendence
 
 x-hardened: &hardened
   restart: unless-stopped
+  # Every service gives in-flight requests 10 s to finish when it is stopped (SHUTDOWN_TIMEOUT, Auth's
+  # and Game Session's own 10 s), and Docker's default grace before SIGKILL is also 10 s, so a request
+  # that never finishes left no margin (measured: a stuck request made Game Session exit 10.3 to
+  # 11.2 s after the stop, only just before the kill). 20 s lets the service close itself first.
+  stop_grace_period: 20s
   read_only: true
   cap_drop: [ALL]
   security_opt: ["no-new-privileges:true"]
@@ -34,7 +39,7 @@ services:
   # --- Data stores -------------------------------------------------------------
   postgres:
     <<: *hardened
-    image: postgres:17.11-alpine
+    image: postgres:17.12-alpine
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD_FILE: /run/secrets/postgres_superuser
@@ -60,7 +65,7 @@ services:
 
   rabbitmq:
     <<: *hardened
-    image: rabbitmq:4.4.0-alpine
+    image: rabbitmq:4.4.1-alpine
     # The image's data directory belongs to this user; as root it would fail to
     # read its own Erlang cookie.
     user: rabbitmq
@@ -73,16 +78,26 @@ services:
       # Replacing deploy/rabbitmq/definitions.json is all #189 needs. It holds no
       # users: the account comes from the file above.
       - ./deploy/rabbitmq/definitions.json:/etc/rabbitmq/definitions.json:ro
+      # One account per service that connects, and what it may touch (#189). The
+      # operator account above is not used by any service.
+      - ./deploy/rabbitmq/accounts.tsv:/etc/rabbitmq/accounts.tsv:ro
+      - ./deploy/rabbitmq/create-accounts.sh:/usr/local/bin/create-accounts.sh:ro
+    secrets:
+      - rabbitmq-account-stats-service
+      - rabbitmq-account-notification-gateway
     # The definitions are imported once the broker is up, on every start (an import
-    # only adds and is repeatable). The broker's own load_definitions setting is not
-    # used: on a fresh volume it skips creating the default account, so the stack
-    # would start without any way to log in. A failed import is logged by the broker
-    # and does not stop it.
+    # only adds and is repeatable), then the service accounts are created or brought up
+    # to date (create-accounts.sh, repeatable too). The broker's own load_definitions
+    # setting is not used: on a fresh volume it skips creating the default account, so
+    # the stack would start without any way to log in. A failed import or account is
+    # logged and does not stop the broker; a service whose account is not there yet
+    # reconnects with backoff.
     entrypoint: ["/bin/sh", "-c"]
     command:
       - |
         ( until rabbitmqctl -q await_startup >/dev/null 2>&1; do sleep 2; done
-          rabbitmqctl import_definitions /etc/rabbitmq/definitions.json ) &
+          rabbitmqctl import_definitions /etc/rabbitmq/definitions.json
+          sh /usr/local/bin/create-accounts.sh /etc/rabbitmq/accounts.tsv ) &
         exec docker-entrypoint.sh rabbitmq-server
     healthcheck:
       test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
@@ -373,6 +388,7 @@ services:
     <<: *hardened
     build: {context: ./backend, dockerfile: notification-gateway/Dockerfile}
     image: ft-transcendence/notification-gateway:local
+    env_file: [secrets/env/notification-gateway.env]
     environment:
       APP_ENV: production
       PORT: "8080"
@@ -384,6 +400,10 @@ services:
       AUTH_INTERNAL_TIMEOUT: 3s
       USER_SERVICE_CREDENTIAL_FILE: /run/secrets/user-service-to-notification-gateway
       AUTH_SERVICE_CREDENTIAL_FILE: /run/secrets/auth-service-to-notification-gateway
+      # RABBITMQ_URL is in the env file. The gateway declares its own exclusive queue and
+      # binds it to user.events (#276); until that exchange exists it logs and reconnects
+      # with backoff, and its sockets keep working.
+      USER_EVENTS_EXCHANGE: ${USER_EVENTS_EXCHANGE:-user.events}
     secrets:
       - notification-gateway-to-auth-service
       - user-service-to-notification-gateway
@@ -447,6 +467,8 @@ secrets:
   db_game_session:           {file: ./secrets/db/game-session.password}
   tls_certificate:           {file: ./certs/server.crt}
   tls_key:                   {file: ./certs/server.key}
+  rabbitmq-account-stats-service:          {file: ./secrets/rabbitmq/stats-service.password}
+  rabbitmq-account-notification-gateway:   {file: ./secrets/rabbitmq/notification-gateway.password}
   jwt_secret:                {file: ./secrets/jwt_secret}
   google_client_secret:      {file: ./secrets/google_client_secret}
   web-bff-to-auth-service:                {file: ./secrets/credentials/web-bff-to-auth-service}

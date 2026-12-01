@@ -49,14 +49,29 @@ trap cleanup EXIT
 # dialing a dead one.
 free_port() { python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])'; }
 
+# within <seconds> <command...>: runs the command and gives up (non-zero) after that many seconds. A
+# `docker exec` against a busy daemon can hang for good, and one hung probe must not hang the whole run
+# (it did once: 41 minutes in the dependency wait). timeout is not on macOS, so perl's alarm is the fallback.
+within() {
+	secs=$1
+	shift
+	if command -v timeout >/dev/null 2>&1; then
+		timeout "$secs" "$@"
+	elif command -v perl >/dev/null 2>&1; then
+		perl -e 'alarm shift; exec @ARGV' "$secs" "$@"
+	else
+		"$@"
+	fi
+}
+
 wait_dependencies() {
 	i=0
-	until docker exec "$PG" pg_isready -U svc -d app -q 2>/dev/null &&
-		docker exec "$MQ" rabbitmq-diagnostics -q ping >/dev/null 2>&1 &&
-		docker exec "$RD" redis-cli -a itest-pass ping 2>/dev/null | grep -q PONG &&
-		docker exec "$RP" redis-cli ping 2>/dev/null | grep -q PONG; do
+	until within 10 docker exec "$PG" pg_isready -U svc -d app -q 2>/dev/null &&
+		within 10 docker exec "$MQ" rabbitmq-diagnostics -q ping >/dev/null 2>&1 &&
+		within 10 docker exec "$RD" redis-cli -a itest-pass ping 2>/dev/null | grep -q PONG &&
+		within 10 docker exec "$RP" redis-cli ping 2>/dev/null | grep -q PONG; do
 		i=$((i + 1))
-		[ "$i" -lt 90 ] || return 1
+		[ "$i" -lt 60 ] || return 1
 		sleep 1
 	done
 }
@@ -64,10 +79,10 @@ wait_dependencies() {
 start_dependencies() {
 	PGP=$(free_port) MQP=$(free_port) RDP=$(free_port) RPP=$(free_port)
 	docker run -d --name "$PG" -p "127.0.0.1:$PGP:5432" -e POSTGRES_USER=svc -e POSTGRES_PASSWORD=itest-pass \
-		-e POSTGRES_DB=app postgres:17.11-alpine >/dev/null || return 1
+		-e POSTGRES_DB=app postgres:17.12-alpine >/dev/null || return 1
 	# --user rabbitmq: as root the broker cannot read its own Erlang cookie on some hosts.
 	docker run -d --name "$MQ" --user rabbitmq -p "127.0.0.1:$MQP:5672" -e RABBITMQ_DEFAULT_USER=svc \
-		-e RABBITMQ_DEFAULT_PASS=itest-pass rabbitmq:4.4.0-alpine >/dev/null || return 1
+		-e RABBITMQ_DEFAULT_PASS=itest-pass rabbitmq:4.4.1-alpine >/dev/null || return 1
 	docker run -d --name "$RD" -p "127.0.0.1:$RDP:6379" redis:7-alpine redis-server --appendonly yes \
 		--requirepass itest-pass >/dev/null || return 1
 	docker run -d --name "$RP" -p "127.0.0.1:$RPP:6379" redis:7-alpine redis-server --appendonly no >/dev/null || return 1
@@ -75,9 +90,9 @@ start_dependencies() {
 	wait_dependencies || return 1
 
 	# Game Session's database tests expect the schema to exist; they reset the tables themselves.
-	docker exec "$PG" psql -q -U svc -d app -c 'CREATE DATABASE gs' >/dev/null || return 1
+	within 60 docker exec "$PG" psql -q -U svc -d app -c 'CREATE DATABASE gs' >/dev/null || return 1
 	for file in $(ls backend/game-session/migrations/*.up.sql | sort); do
-		docker exec -i "$PG" psql -q -v ON_ERROR_STOP=1 -U svc -d gs <"$file" >/dev/null || return 1
+		within 60 docker exec -i "$PG" psql -q -v ON_ERROR_STOP=1 -U svc -d gs <"$file" >/dev/null || return 1
 	done
 
 	export POSTGRES_TEST_DATABASE_URL="postgres://svc:itest-pass@127.0.0.1:$PGP/app?sslmode=disable"
@@ -103,7 +118,7 @@ say "- **Command:** \`scripts/release-check.sh$([ "$WITH_STACK" = 1 ] && echo ' 
 say ""
 
 # --- Modules -----------------------------------------------------------------------------------
-say "## Modules, against real PostgreSQL 17.11, RabbitMQ 4.4.0 and Redis 7"
+say "## Modules, against real PostgreSQL 17.12, RabbitMQ 4.4.1 and Redis 7"
 say ""
 if ! start_dependencies >"$LOGS/dependencies.log" 2>&1; then
 	say "**The throwaway dependencies did not start** (see \`$LOGS/dependencies.log\`). Nothing below can be trusted."
@@ -150,6 +165,17 @@ if [ "$SKIPS" != 0 ]; then
 	[ "${RELEASE_ALLOW_SKIPS:-0}" = 1 ] || fail
 fi
 cleanup
+
+# --- Upgrade from older migrations -------------------------------------------------------------
+say "## Upgrade from older migrations"
+say ""
+say "| Step | Result |"
+say "| --- | --- |"
+if bash tests/upgrade/upgrade-test.sh >"$LOGS/upgrade-test.log" 2>&1; then r=ok; else r=FAILED; fail; fi
+say "| \`tests/upgrade/upgrade-test.sh\` | $r: $(grep -E '[0-9]+ passed, [0-9]+ failed' "$LOGS/upgrade-test.log" | tail -1) |"
+if bash scripts/gen-schema-doc.sh --check >"$LOGS/schema-doc.log" 2>&1; then r=ok; else r=FAILED; fail; fi
+say "| \`scripts/gen-schema-doc.sh --check\` (docs/SCHEMA.md is what the migrations produce) | $r: $(tail -1 "$LOGS/schema-doc.log") |"
+say ""
 
 # --- The running stack -------------------------------------------------------------------------
 if [ "$WITH_STACK" = 1 ]; then

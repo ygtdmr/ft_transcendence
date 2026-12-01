@@ -3,7 +3,7 @@
 
 COMPOSE ?= docker compose
 
-.PHONY: up down restart build logs ps config secrets cert security-test integration-test rotation-drill release-check clean help
+.PHONY: up down restart build logs ps config secrets cert security-test integration-test rotation-drill release-check concurrency-test prune-logs upgrade-test schema-doc schema-doc-check vuln-scan clean help
 
 up: secrets cert ## Build and start the whole stack, then wait until it is ready
 	$(COMPOSE) up -d --build
@@ -47,11 +47,32 @@ integration-test: ## Prove gateway and Auth admission and revocation on the runn
 	@COMPOSE="$(COMPOSE)" sh scripts/wait-ready.sh
 	cd tests/integration/gateway-auth && GOWORK=off go test -count=1 -v ./...
 
+concurrency-test: ## Sixteen users act at the same moment: seats, friend requests, deletions (relaxes Auth's per-address limits for the run only)
+	@trap '$(COMPOSE) up -d auth-service >/dev/null 2>&1 && COMPOSE="$(COMPOSE)" sh scripts/wait-ready.sh' EXIT; \
+	$(COMPOSE) -f docker-compose.yml -f docker-compose.load.yml up -d auth-service && \
+	COMPOSE="$(COMPOSE)" sh scripts/wait-ready.sh && \
+	( cd tests/integration/gateway-auth && CONCURRENCY_TEST=1 GOWORK=off go test -count=1 -v -run '^TestConcurrentUsers$$' ./... )
+
 rotation-drill: ## Prove a service credential rotates with no downtime (temporary files only)
 	@COMPOSE="$(COMPOSE)" sh scripts/rotation-drill.sh
 
 release-check: ## Run every module's tests against real dependencies, and the stack suites, and write the evidence report (release-evidence/)
 	@COMPOSE="$(COMPOSE)" bash scripts/release-check.sh --stack
+
+upgrade-test: ## Prove each database keeps its data when migrated from an old version to the newest (throwaway PostgreSQL, needs only Docker)
+	@bash tests/upgrade/upgrade-test.sh
+
+schema-doc: ## Regenerate docs/SCHEMA.md from the migrations (throwaway PostgreSQL, needs only Docker)
+	@bash scripts/gen-schema-doc.sh
+
+schema-doc-check: ## Fail if docs/SCHEMA.md is not what the migrations produce
+	@bash scripts/gen-schema-doc.sh --check
+
+vuln-scan: ## Check what the services compile against published advisories (OSV; sends module names and versions only)
+	@python3 scripts/vuln-scan.py
+
+prune-logs: ## Recreate service containers older than 13 days so no operational log outlives 14 days (run it daily; --dry-run via scripts/prune-logs.sh)
+	@COMPOSE="$(COMPOSE)" sh scripts/prune-logs.sh
 
 clean: ## Stop the stack and DELETE its data volumes (destructive)
 	$(COMPOSE) down -v

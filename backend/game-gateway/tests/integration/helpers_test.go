@@ -113,6 +113,10 @@ type gameStub struct {
 	disconnectDelay time.Duration
 	flakySeen       map[string]bool
 	seq             int
+	// onConnected runs inside the "socket opened" call, before Game Session
+	// answers: it stands for the room.state event that call makes Game Session
+	// write, arriving at the gateway as fast as it possibly can.
+	onConnected func(room, user int64)
 }
 
 func newGameStub(t *testing.T) *gameStub {
@@ -208,6 +212,13 @@ func (g *gameStub) serve(w http.ResponseWriter, r *http.Request) {
 		what := "PUT"
 		if r.Method == http.MethodDelete {
 			what = "DELETE"
+		} else {
+			g.mu.Lock()
+			hook := g.onConnected
+			g.mu.Unlock()
+			if hook != nil {
+				hook(room, user)
+			}
 		}
 		g.record(gameEvent{what: what, room: room, user: user, start: start, end: time.Now()})
 		w.WriteHeader(http.StatusNoContent)

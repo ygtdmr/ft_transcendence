@@ -3,6 +3,8 @@ package rest_test
 import (
 	"encoding/json"
 	"fmt"
+	"io"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -32,7 +34,7 @@ func newServer(t *testing.T) *httptest.Server {
 	}
 	svc := service.NewRoomService(placeholderProfiles{}, nil)
 	actions := roomaction.New(svc, placeholderProfiles{})
-	handler := rest.NewHandler(svc, actions, websocketprotocol.NewCommandHandler(actions, store), store)
+	handler := rest.NewHandler(svc, actions, websocketprotocol.NewCommandHandler(actions, store), store, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	server := httptest.NewServer(handler.Routes())
 	t.Cleanup(server.Close)
 	return server

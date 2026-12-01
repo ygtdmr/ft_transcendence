@@ -1,9 +1,10 @@
 # Build with the backend directory as context, like every other service:
 #   docker build -f game-session/Dockerfile .   (run from backend/)
-# Game Session is a standalone module and does not use backend/shared.
-FROM golang:1.27.1 AS build
+# Game Session uses backend/shared for logging and request tracing.
+FROM golang:1.27.4 AS build
 
 WORKDIR /src
+COPY shared ./shared
 COPY game-session ./game-session
 
 WORKDIR /src/game-session

@@ -43,14 +43,38 @@ The checks run in this order, before any upgrade:
 | `GET /internal/v1/connections?user_id=…` | `connections.read`, user-service | Answers which of the 1–100 distinct requested users hold an open socket on this instance, ascending, from memory only. Errors: `401`/`403` for the service credential, `422` (field `user_id`) for the query. |
 | `PUT /internal/v1/session-revocations/{session_id}` | `session.revocation.notify`, auth-service | Body `{"user_id": positive, "cause": "SESSION_REVOKED" \| "ACCOUNT_DELETED"}`. Every local socket of the session gets `UNAUTHORIZED`, then a `4401` close whose reason is the cause. Other sessions stay open. Always `204`, also for an unknown session or a repeat. For 15 minutes the session can't register a new socket here, which closes the race with a handshake Auth validated just before the revocation. |
 
+## User events from RabbitMQ
+
+User Service's outbox relay publishes social and profile events to the topic exchange `user.events`
+(`USER_EVENTS_EXCHANGE`), routing key = event type, in the envelope Stats also consumes:
+`{"event_id", "event_type", "occurred_at", "payload"}`. The gateway turns each into the socket frame
+`{"type", "event_id", "sent_at", "payload"}` and delivers it to every open socket of each recipient on this
+instance (`internal/events`).
+
+- **One queue per instance.** Every instance needs every event, because any instance may hold a
+  recipient's sockets. Each connection declares its own queue (unnamed, exclusive, auto-delete) and
+  binds it with the five exact routing keys `user.profile.updated`, `friend.request.received`,
+  `friend.request.resolved`, `friend.removed`, `friend.restored`. No patterns: a block event, or any type
+  nobody planned for, is never routed here. The queue dies with the connection, and nothing is replayed.
+- **Projection.** The outbox payloads are aggregates; the gateway builds each recipient's copy:
+  `friend.removed` and `friend.restored` name the other user, an accepted `friend.request.resolved` gets
+  `friend` = the other user, `user.profile.updated` goes to `recipient_user_ids`, and that list never
+  reaches a socket. `friend` entries carry `user_id`, `username` and `avatar_url` only: presence is read
+  over REST. Nothing in any frame says who ended a friendship or why.
+- **Acknowledgement.** A message is acknowledged after it was offered to the recipients' sockets, or when
+  its `event_id` was already delivered (the last 4096 ids are remembered, so a redelivery is delivered
+  once). A message that cannot be projected (not JSON, bad shape, unknown type) is rejected without
+  requeue, so it goes to `USER_EVENTS_DEAD_LETTER_EXCHANGE` (`user.events.dlx`) when the topology has
+  one, and the next messages are processed.
+- **Failures.** The consumer reconnects with backoff (1 s to 30 s). It does not affect `/readyz`: the
+  sockets work without it, and clients read the REST lists again after every `notifications.ready`.
+  While the broker is down or `user.events` does not exist, the log says `user_event_consumer_disconnected`.
+
 ## Not done yet
 
-- **Delivering User Service social/profile events from RabbitMQ.** Three things block it:
-  - the exchange, queue and message format (#189, #141);
-  - a stable `event_id` in User's outbox;
-  - how `is_online` gets into the `friend` entries.
-
-  The registry already fans out to every tab (`socketregistry.Registry.SendToUser`).
+- **Publisher.** Nothing publishes to `user.events` yet: the exchange belongs to the topology (#189) and
+  the RabbitMQ implementation of User Service's `EventPublisher` to #141. Until both exist no event flows.
+- **Multi-instance revocation** relies on Auth notifying every instance (contract assumes one).
 - **Contract work:** the Bruno request file for `session.revocation.notify`.
 
 ## Configuration

@@ -82,8 +82,13 @@ type Options struct {
 type Handler struct {
 	opts     Options
 	upgrader websocket.Upgrader
-	wg       sync.WaitGroup
 	open     atomic.Bool
+
+	// wg counts the socket goroutines. A WaitGroup's first Add must happen before
+	// Wait, so track and Wait take mu: once Wait has started, no goroutine is added.
+	mu      sync.Mutex
+	wg      sync.WaitGroup
+	waiting bool
 }
 
 // New returns the socket handler. It refuses every handshake with 503 until
@@ -118,6 +123,9 @@ func (h *Handler) RegisterRoutes(routes gin.IRoutes) {
 // Wait blocks until every socket goroutine has finished, or until done is
 // closed. It reports whether all of them finished.
 func (h *Handler) Wait(done <-chan struct{}) bool {
+	h.mu.Lock()
+	h.waiting = true
+	h.mu.Unlock()
 	finished := make(chan struct{})
 	go func() {
 		h.wg.Wait()
@@ -129,6 +137,19 @@ func (h *Handler) Wait(done <-chan struct{}) bool {
 	case <-done:
 		return false
 	}
+}
+
+// track counts one more socket goroutine. It reports false once Wait has started:
+// that goroutine would not be waited for, so the caller closes the socket instead.
+func (h *Handler) track() bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.waiting {
+		return false
+	}
+	h.wg.Add(1)
+
+	return true
 }
 
 func requireUpgrade(c *gin.Context) {
@@ -170,8 +191,35 @@ func (h *Handler) accept(c *gin.Context) {
 		return
 	}
 
+	// The socket joins the registry before Game Session is told the member is
+	// connected: that report makes Game Session write the member's room.state,
+	// which can reach this gateway before the upgrade finishes, and an event
+	// for a socket that is not registered yet is never replayed. A registered
+	// socket queues what arrives until its writer starts.
+	scope := strconv.FormatInt(roomID, 10)
+	sessionID := strings.ToLower(id.SessionID)
+	var sock *socketregistry.Socket
+	revoked := false
 	err = h.opts.Tracker.Open(roomID, id.UserID, func() error {
-		return h.opts.Rooms.Connected(c.Request.Context(), roomID, id.UserID)
+		var addErr error
+		sock, addErr = h.opts.Registry.AddIn(scope, id.UserID, sessionID)
+		switch {
+		case errors.Is(addErr, socketregistry.ErrRevoked):
+			// Auth validated this session just before it was revoked. It is
+			// admitted like any other and closed with 4401 after the upgrade.
+			revoked = true
+		case addErr != nil:
+			return addErr
+		}
+		if err := h.opts.Rooms.Connected(c.Request.Context(), roomID, id.UserID); err != nil {
+			if sock != nil {
+				h.opts.Registry.Remove(sock)
+			}
+
+			return err
+		}
+
+		return nil
 	})
 	switch {
 	case errors.Is(err, gamesession.ErrNotMember):
@@ -193,16 +241,35 @@ func (h *Handler) accept(c *gin.Context) {
 	conn, err := h.upgrader.Upgrade(c.Writer, c.Request, nil)
 	if err != nil {
 		// Game Session counts the member connected; nothing will be.
+		h.dropSocket(sock)
 		h.release(roomID, id.UserID)
 
 		return
 	}
-	h.wg.Add(1)
+	if !h.track() {
+		// The gateway is shutting down and already waits for the other sockets.
+		h.dropSocket(sock)
+		closeNow(conn, socketregistry.Closure{Code: CloseGoingAway, Reason: "GOING_AWAY"})
+		h.release(roomID, id.UserID)
+
+		return
+	}
 	go func() {
 		defer h.wg.Done()
 		defer h.release(roomID, id.UserID)
-		h.serve(conn, id, roomID)
+		if revoked {
+			closeNow(conn, socketregistry.Closure{Code: CloseSessionRevoked, Reason: "SESSION_REVOKED", Final: UnauthorizedFrame})
+			return
+		}
+		h.serve(conn, id, roomID, sock)
 	}()
+}
+
+// dropSocket removes a socket that was registered but will never run.
+func (h *Handler) dropSocket(sock *socketregistry.Socket) {
+	if sock != nil {
+		h.opts.Registry.Remove(sock)
+	}
 }
 
 // release uncounts one socket and reports "last socket closed" when it was the
@@ -217,19 +284,9 @@ func (h *Handler) release(roomID, userID int64) {
 	})
 }
 
-// serve registers the socket and runs it until it closes.
-func (h *Handler) serve(conn *websocket.Conn, id identity.Identity, roomID int64) {
-	scope := strconv.FormatInt(roomID, 10)
+// serve runs a socket that accept already registered, until it closes.
+func (h *Handler) serve(conn *websocket.Conn, id identity.Identity, roomID int64, sock *socketregistry.Socket) {
 	sessionID := strings.ToLower(id.SessionID)
-	sock, err := h.opts.Registry.AddIn(scope, id.UserID, sessionID)
-	switch {
-	case errors.Is(err, socketregistry.ErrRevoked):
-		closeNow(conn, socketregistry.Closure{Code: CloseSessionRevoked, Reason: "SESSION_REVOKED", Final: UnauthorizedFrame})
-		return
-	case err != nil:
-		closeNow(conn, socketregistry.Closure{Code: CloseGoingAway, Reason: "GOING_AWAY"})
-		return
-	}
 	defer h.opts.Registry.Remove(sock)
 
 	ctx, cancel := context.WithCancel(context.Background())
