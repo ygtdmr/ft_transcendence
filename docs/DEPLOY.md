@@ -29,6 +29,31 @@ left out: it is optional and never holds durable state.
 The frontend is not served yet: it is not on an integration branch. When it lands, its static root and the
 `try_files` fallback go into `deploy/ingress/nginx.conf`.
 
+## RabbitMQ topology
+
+`deploy/rabbitmq/definitions.json` declares the durable broker topology. The broker imports it on every start (`rabbitmq.conf` sets `load_definitions`).
+
+**Upgrading an existing volume** — if `stats.game-events` already exists without `x-dead-letter-exchange` (i.e. the stack was started before this topology was imported), delete the queue and restart so it is re-created with the correct arguments:
+
+```sh
+docker compose exec rabbitmq rabbitmqctl delete_queue stats.game-events
+make restart
+```
+
+`make clean` (removes all volumes) also resets it, but loses all broker state.
+
+**Dead-letter queue** — rejected or expired messages from `stats.game-events` land in `game.events.dead-letter`. To replay them, re-publish each message to `game.events` with its original routing key (the `x-death` header records it). To purge without replaying:
+
+```sh
+docker compose exec rabbitmq rabbitmqctl purge_queue game.events.dead-letter
+```
+
+There is no TTL on `game.events.dead-letter`; if Stats is down for an extended period the queue grows unbounded. Inspect its depth with:
+
+```sh
+docker compose exec rabbitmq rabbitmqctl list_queues name messages
+```
+
 ## Networks
 
 ```
@@ -156,7 +181,7 @@ from it. Google sign-in is off until `GOOGLE_CLIENT_ID` is set in `.env` and the
 
 | Gap | Effect | Owner |
 | --- | --- | --- |
-| RabbitMQ topology and event names (#189, #171, #141) | `deploy/rabbitmq/definitions.json` holds only the queue Stats consumes (`stats.game-events`), so Stats' consumer connects, but nothing publishes or binds to it: no event flows, and room events never reach the room socket. The file is a placeholder for the real topology: replace it, nothing else in the stack changes. Importing only adds: changing the arguments of a queue that already exists needs `make clean` or deleting that queue. The file must not contain users (the account is generated), and the broker's `load_definitions` setting must not replace the import: on a fresh volume it skips creating that account. | zehraxaa |
+| RabbitMQ user.events consumer queues (#276) | `game.events` topology is complete: `stats.game-events` consumes `match.finalized`, `player.penalized`, `game.cancelled` with 24 h TTL and dead-letter routing to `game.events.dead-letter`. `user.events` exchange is declared but has no consumer queues yet; Notification Gateway (#276) will bind ephemeral queues at runtime. Pending for #189: retry/backoff on consumer failure, replay of dead letters, and least-privilege per-service broker accounts. | zehraxaa |
 | Game Session trusts `X-User-Id` on its public listener, with no service credential (decision on #304, option A) | Isolation holds the line: only the Web BFF can connect (`PUBLIC_HOST` on `game-rest`, see Networks), and `make security-test` checks it. What it does not cover is the Web BFF itself: a compromised BFF could act as any user in the room routes. If that is not acceptable later, the BFF sends a credential and Game Session checks it with its existing `RequireScope`. `PUBLIC_HOST` is a Game Session change that the stack depends on. | ygtdmr (BFF), BercemES (Game Session) |
 | The Web BFF does not serve `GET /api/v2/rooms/{room_id}/presence` yet | The route is answered 404 until the BFF composes Game Session members with User Service presence; its `web-bff` to `user-service` pair is added then. | ygtdmr |
 | REST services have not adopted the shared origin guard (#2) | The ingress enforces the contract's cross-site rule; the services behind it do not. | service owners |
