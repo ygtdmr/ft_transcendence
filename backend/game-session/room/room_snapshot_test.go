@@ -62,6 +62,24 @@ func Test_SnapshotErrors(t *testing.T) {
 	mustErr(t, "closed room", err, ErrRoomNotFound)
 }
 
+func Test_SnapshotUsesStoredUsernameWhenProfileIsMissing(t *testing.T) {
+	r, input := newRoomWithGameAndPlayers(t)
+	input.Members[1].Username = "stored-user2"
+	delete(input.Profiles, 2)
+
+	snapshot, err := r.SnapshotForRoom(input, 1)
+	if err != nil {
+		t.Fatalf("snapshot with a missing profile: %v", err)
+	}
+	player := snapshot.Players[1]
+	if player.Username != "stored-user2" {
+		t.Fatalf("username: want stored-user2, got %q", player.Username)
+	}
+	if player.AvatarURL != "/static/avatars/default/2.svg" {
+		t.Fatalf("avatar: want default, got %q", player.AvatarURL)
+	}
+}
+
 func Test_SpySnapshot(t *testing.T) {
 	r, input := newRoomWithGameAndPlayers(t)
 	snap, err := r.SnapshotForRoom(input, 1)

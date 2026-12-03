@@ -2,6 +2,7 @@ package room
 
 import (
 	"game-session/game"
+	"strconv"
 	"time"
 )
 
@@ -82,7 +83,10 @@ func (r *Room) membersWithProfiles(members []RoomMember, profiles map[int64]Prof
 	for _, member := range members {
 		profile, ok := profiles[member.UserID]
 		if !ok {
-			return nil, ErrMemberProfileNotFound
+			profile = Profile{
+				Username:  member.Username,
+				AvatarURL: "/static/avatars/default/" + strconv.FormatInt(member.UserID, 10) + ".svg",
+			}
 		}
 		players = append(players, newRoomMemberView(member, profile.Username, profile.AvatarURL, r.HostUserID))
 	}
