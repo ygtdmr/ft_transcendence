@@ -26,6 +26,15 @@
       "auto_delete": false,
       "internal": false,
       "arguments": {}
+    },
+    {
+      "name": "user.events.dlx",
+      "vhost": "/",
+      "type": "fanout",
+      "durable": true,
+      "auto_delete": false,
+      "internal": false,
+      "arguments": {}
     }
   ],
   "queues": [
@@ -41,6 +50,15 @@
     },
     {
       "name": "game.events.dead-letter",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "classic"
+      }
+    },
+    {
+      "name": "user.events.dead-letter",
       "vhost": "/",
       "durable": true,
       "auto_delete": false,
@@ -78,6 +96,14 @@
       "source": "game.events.dlx",
       "vhost": "/",
       "destination": "game.events.dead-letter",
+      "destination_type": "queue",
+      "routing_key": "",
+      "arguments": {}
+    },
+    {
+      "source": "user.events.dlx",
+      "vhost": "/",
+      "destination": "user.events.dead-letter",
       "destination_type": "queue",
       "routing_key": "",
       "arguments": {}
