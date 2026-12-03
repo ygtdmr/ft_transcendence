@@ -324,6 +324,10 @@ func TestConsumerReconnectsAfterTheBrokerRestarts(t *testing.T) {
 
 		return true
 	})
+	// readRaw and readFrame leave a 5 s read deadline on the connection; with a slow broker
+	// restart it would expire before this reader starts and end it with an i/o timeout, long
+	// before any event could arrive. This reader waits as long as the test does.
+	_ = conn.SetReadDeadline(time.Time{})
 	// A read that times out corrupts a websocket connection, so one goroutine
 	// owns the reads and the loop below only publishes and waits.
 	received := make(chan string, 16)

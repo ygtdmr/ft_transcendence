@@ -79,10 +79,10 @@ wait_dependencies() {
 start_dependencies() {
 	PGP=$(free_port) MQP=$(free_port) RDP=$(free_port) RPP=$(free_port)
 	docker run -d --name "$PG" -p "127.0.0.1:$PGP:5432" -e POSTGRES_USER=svc -e POSTGRES_PASSWORD=itest-pass \
-		-e POSTGRES_DB=app postgres:17.11-alpine >/dev/null || return 1
+		-e POSTGRES_DB=app postgres:17.12-alpine >/dev/null || return 1
 	# --user rabbitmq: as root the broker cannot read its own Erlang cookie on some hosts.
 	docker run -d --name "$MQ" --user rabbitmq -p "127.0.0.1:$MQP:5672" -e RABBITMQ_DEFAULT_USER=svc \
-		-e RABBITMQ_DEFAULT_PASS=itest-pass rabbitmq:4.4.0-alpine >/dev/null || return 1
+		-e RABBITMQ_DEFAULT_PASS=itest-pass rabbitmq:4.4.1-alpine >/dev/null || return 1
 	docker run -d --name "$RD" -p "127.0.0.1:$RDP:6379" redis:7-alpine redis-server --appendonly yes \
 		--requirepass itest-pass >/dev/null || return 1
 	docker run -d --name "$RP" -p "127.0.0.1:$RPP:6379" redis:7-alpine redis-server --appendonly no >/dev/null || return 1
@@ -118,7 +118,7 @@ say "- **Command:** \`scripts/release-check.sh$([ "$WITH_STACK" = 1 ] && echo ' 
 say ""
 
 # --- Modules -----------------------------------------------------------------------------------
-say "## Modules, against real PostgreSQL 17.11, RabbitMQ 4.4.0 and Redis 7"
+say "## Modules, against real PostgreSQL 17.12, RabbitMQ 4.4.1 and Redis 7"
 say ""
 if ! start_dependencies >"$LOGS/dependencies.log" 2>&1; then
 	say "**The throwaway dependencies did not start** (see \`$LOGS/dependencies.log\`). Nothing below can be trusted."

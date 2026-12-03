@@ -19,8 +19,8 @@ The backend answers on `https://localhost:8443` (`INGRESS_PORT` in `.env` change
 | `web-bff` | built from `backend/web-bff` | The browser's REST entry (#88): origin check, session check through Auth, then the route table to Auth, User, Stats and Game Session. One public listener, no private one. |
 | `auth-service`, `user-service`, `stats-service`, `game-session` | built from `backend/<service>` | One public listener (8080) and one private listener (8081, `/internal/v1`). |
 | `game-gateway`, `notification-gateway` | built from `backend/<service>` | The room socket and the notification socket, plus a private listener. |
-| `postgres` | `postgres:17.11-alpine` | One database and one login role per service. |
-| `rabbitmq` | `rabbitmq:4.4.0-alpine` | The broker. It imports `deploy/rabbitmq/definitions.json` (queues, exchanges, bindings) each time it starts; that file is the topology of issue #189. |
+| `postgres` | `postgres:17.12-alpine` | One database and one login role per service. |
+| `rabbitmq` | `rabbitmq:4.4.1-alpine` | The broker. It imports `deploy/rabbitmq/definitions.json` (queues, exchanges, bindings) each time it starts; that file is the topology of issue #189. |
 | `auth-migrate`, `game-migrate` | `migrate/migrate` | One-shot: apply each service's `migrations/` before it starts. |
 
 User Service and Stats apply their embedded migrations when they start (`MIGRATE_ON_START`). Redis is
@@ -182,6 +182,14 @@ ingress limits (50 requests per second with a burst of 100, 20 sockets per addre
 sockets each is the most one address can hold. A phase that deletes four seated accounts at the same moment is
 written but off, because of the defect in the Known gaps table below; `CONCURRENCY_DELETION=1` turns it on.
 
+`make vuln-scan` (`scripts/vuln-scan.py`) reports published vulnerabilities in what the services are built from. It
+lists the packages compiled into each service binary, asks the public OSV database about every third-party module
+version and about the Go standard library of the pinned toolchain, and compares each advisory's affected packages with
+the ones compiled in. It is an import-level match, not `govulncheck`'s symbol-level reachability, and only module paths
+and versions leave the machine. An advisory the team decides does not apply goes in `scripts/vuln-allowlist.txt` with
+its reason; it is still printed. The `vulnerability-scan` job of the `backend-check` workflow runs it on every backend
+change, as its own job, because the advisory database changes without a commit.
+
 `make security-test` runs 132 checks against the running stack: TLS versions and headers, cookie attributes,
 CSRF/CORS/WebSocket origin, private listeners unreachable from the ingress, credentials and scopes, injection and
 oversized input, rate limits, profile IDOR, container, database and broker least privilege, and no secret in any log or
@@ -190,7 +198,7 @@ tracked file. It restarts Auth first because rate-limit counters live in memory.
 ## Release check
 
 `make release-check` (issue #199) is the one command that produces the evidence a release proof needs. It starts
-throwaway PostgreSQL 17.11, RabbitMQ 4.4.0 and two Redis 7 containers on random loopback ports (the stack's data is
+throwaway PostgreSQL 17.12, RabbitMQ 4.4.1 and two Redis 7 containers on random loopback ports (the stack's data is
 never touched), and for each of the eight backend modules runs `gofmt -l`, `GOWORK=off go build`, `go vet`,
 `go mod tidy -diff` and `go test -race -count=1 -v` with every real-dependency test enabled. It then brings the stack
 up and runs `make security-test`, `make integration-test` and `make rotation-drill`.
