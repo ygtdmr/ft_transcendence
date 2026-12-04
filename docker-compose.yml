@@ -66,6 +66,11 @@ services:
   rabbitmq:
     <<: *hardened
     image: rabbitmq:4.4.1-alpine
+    # The broker keeps its data under its node name, rabbit@<hostname>. Without a
+    # fixed hostname every new container (an image bump, a changed setting,
+    # `make restart`) gets a new one and starts on an empty database next to the
+    # old one: the durable queues and the events waiting in them are left behind.
+    hostname: rabbitmq
     # The image's data directory belongs to this user; as root it would fail to
     # read its own Erlang cookie.
     user: rabbitmq

@@ -36,6 +36,12 @@ The frontend is not served yet: it is not on an integration branch. When it land
 
 **After a pull that changes `deploy/rabbitmq/`** — `make up` does not restart a broker whose Compose settings did not change, so the start-time import alone would never see a new exchange, queue, binding or account permission. `make up` therefore runs `scripts/sync-broker.sh` (also `make sync-broker`) on the running broker: it imports the checkout's `definitions.json` and runs `create-accounts.sh` with the checkout's `accounts.tsv` again (both are repeatable, so nothing restarts and no consumer disconnects), then compares the broker with the definitions (`deploy/rabbitmq/check-topology.erl`, read only) and **fails `make up`** if any queue, exchange or binding is missing or differs, naming it. The files are sent from the checkout rather than read through the broker's mounts, because a mount of a single file can keep showing the old file once git replaces it. Removing something from the file removes nothing from the broker.
 
+**The broker keeps its data across new containers** — RabbitMQ stores everything (accounts, queues, the messages in them) under its node name, `rabbit@<hostname>`. The service has a fixed `hostname: rabbitmq`; before that, each new container (an image bump, a changed setting, `make restart`) had a new random hostname and started on an empty database next to the old one, so the durable queues and the events waiting in them (Stats' `stats.game-events`, the dead-letter queues) were left behind without any error, and the start-time import made the topology look intact. Checked on the stack: a durable queue holding one persistent message keeps both across two `docker compose up -d --force-recreate rabbitmq`. The first start after this change is the last one on an empty database. The directories of the earlier containers stay in the `rabbitmq-data` volume, unused (a few hundred KB each); to remove them:
+
+```sh
+docker compose exec rabbitmq sh -c 'cd /var/lib/rabbitmq/mnesia && ls -d rabbit@* | grep -v "^rabbit@rabbitmq" | xargs rm -rf'
+```
+
 **Upgrading an existing volume** — if `stats.game-events` already exists without `x-dead-letter-exchange` (i.e. the stack was started before this topology was imported), delete the queue and restart so it is re-created with the correct arguments:
 
 ```sh
