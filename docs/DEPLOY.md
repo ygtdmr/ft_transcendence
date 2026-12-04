@@ -30,6 +30,32 @@ left out: it is optional and never holds durable state. The tables, columns and 
 The frontend is not served yet: it is not on an integration branch. When it lands, its static root and the
 `try_files` fallback go into `deploy/ingress/nginx.conf`.
 
+## RabbitMQ topology
+
+`deploy/rabbitmq/definitions.json` declares the durable broker topology. On each start, `docker-compose.yml` waits for the broker to be ready and then runs `rabbitmqctl import_definitions` to load it. The broker's own `load_definitions` setting is not used: on a fresh volume it skips creating the default account, leaving the stack with no way to log in.
+
+**Upgrading an existing volume** — if `stats.game-events` already exists without `x-dead-letter-exchange` (i.e. the stack was started before this topology was imported), delete the queue and restart so it is re-created with the correct arguments:
+
+```sh
+docker compose exec rabbitmq rabbitmqctl delete_queue stats.game-events
+make restart
+```
+
+`make clean` (removes all volumes) also resets it, but loses all broker state.
+
+**Dead-letter queues** — rejected or expired messages land in `game.events.dead-letter` (from Stats) and `user.events.dead-letter` (from Notification Gateway). To replay them, re-publish each message to the original exchange with its original routing key (the `x-death` header records both). To purge without replaying:
+
+```sh
+docker compose exec rabbitmq rabbitmqctl purge_queue game.events.dead-letter
+docker compose exec rabbitmq rabbitmqctl purge_queue user.events.dead-letter
+```
+
+There is no TTL or max-length on either dead-letter queue. If a consumer is down for an extended period the queue grows unbounded. Inspect depths with:
+
+```sh
+docker compose exec rabbitmq rabbitmqctl list_queues name messages
+```
+
 ## Networks
 
 ```
@@ -225,7 +251,7 @@ from it. Google sign-in is off until `GOOGLE_CLIENT_ID` is set in `.env` and the
 
 | Gap | Effect | Owner |
 | --- | --- | --- |
-| RabbitMQ topology and event names (#189, #171, #141) | `deploy/rabbitmq/definitions.json` holds only the queue Stats consumes (`stats.game-events`), so Stats' consumer connects, but nothing publishes or binds to it: no event flows, and room events never reach the room socket. The Notification Gateway (#276) declares its own queue and binds it to `user.events`; until that exchange exists and User Service publishes to it, the gateway logs `user_event_consumer_disconnected` with backoff and its sockets work without live events. The Game Gateway (#89) does the same for `room.events`: until that exchange exists and Game Session's relay publishes to it, it logs `room_event_consumer_disconnected` with backoff, and room sockets are admitted but receive nothing. The file is a placeholder for the real topology: replace it, nothing else in the stack changes. Importing only adds: changing the arguments of a queue that already exists needs `make clean` or deleting that queue. The file must not contain users (the account is generated), and the broker's `load_definitions` setting must not replace the import: on a fresh volume it skips creating that account. | zehraxaa |
+| No service publishes yet (#171, #141) | Topology is in place: exchanges, dead-letter routing, Stats bindings, and TTL policy. Notification Gateway binds its own queue at runtime. No service publishes yet — Game Session's outbox relay (#171) and User Service's (#141) don't exist, so no event flows: room events never reach the room socket and social events never reach the notification socket. The Game Gateway (#89) declares its own queue and binds it to `room.events`; until that exchange exists and Game Session's relay publishes to it, it logs `room_event_consumer_disconnected` with backoff, and room sockets are admitted but receive nothing. Pending for #189: retry/backoff, dead-letter replay tooling, and the Game Gateway's room.events (#89, #341). | zehraxaa |
 | Game Session trusts `X-User-Id` on its public listener, with no service credential (decision on #304, option A) | Isolation holds the line: only the Web BFF can connect (`PUBLIC_HOST` on `game-rest`, see Networks), and `make security-test` checks it. What it does not cover is the Web BFF itself: a compromised BFF could act as any user in the room routes. If that is not acceptable later, the BFF sends a credential and Game Session checks it with its existing `RequireScope`. `PUBLIC_HOST` is a Game Session change that the stack depends on. | ygtdmr (BFF), BercemES (Game Session) |
 | The Web BFF does not serve `GET /api/v2/rooms/{room_id}/presence` yet | The route is answered 404 until the BFF composes Game Session members with User Service presence; its `web-bff` to `user-service` pair is added then. | ygtdmr |
 | A user who holds a seat in a room cannot delete their account (#332, found by `make concurrency-test`, 2026-11-29) | `DELETE /api/v1/users/me` answers `503 Account deletion has started` and the deletion stays `in_progress`. Auth begins the deletion, so User Service answers `409` for that user's profile; Game Session's account cleanup builds the room view with every member's profile, treats the `409` as "profile not found" and answers `500`; User Service retries with a growing delay and never finishes. Meanwhile every snapshot of that room (`GET /api/v2/rooms/{id}`) answers `500` for all its members, and Game Session's grace worker logs `deadline failed` on every tick. A user with no seat deletes normally. Not caused by concurrency: one user, one seat reproduces it. Removing the room lets the deletion finish. | BercemES (Game Session), with ygtdmr (User Service's `409`) |
