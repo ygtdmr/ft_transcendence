@@ -24,6 +24,7 @@ make up                # creates secrets and a local TLS certificate, builds, st
 make security-test     # negative and least-privilege checks against the running stack
 make integration-test  # gateway and Auth admission and revocation, with a real WebSocket client
 make rotation-drill    # a service credential rotates with no downtime
+make outage-drill      # PostgreSQL, RabbitMQ and each service go away and come back; nothing needs a restart
 make upgrade-test      # each database keeps its data when migrated from an older version
 make concurrency-test  # sixteen users act at the same moment
 make release-check     # every module's tests with the race detector against real PostgreSQL, RabbitMQ and

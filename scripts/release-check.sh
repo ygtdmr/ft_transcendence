@@ -4,7 +4,7 @@
 #   scripts/release-check.sh            every backend module: gofmt, build, vet, `go mod tidy -diff`,
 #                                       and `go test -race` against REAL PostgreSQL, RabbitMQ and Redis
 #   scripts/release-check.sh --stack    the same, then `make up` and the stack suites
-#                                       (security-test, integration-test, rotation-drill)
+#                                       (security-test, integration-test, rotation-drill, outage-drill)
 #
 # It starts throwaway containers on random loopback ports and removes them when it ends, so it
 # never touches the stack's data. It writes release-evidence/<UTC time>-<commit>.md (git-ignored):
@@ -190,6 +190,8 @@ if [ "$WITH_STACK" = 1 ]; then
 	say "| \`make integration-test\` | $r: $(grep -c -E '^\s*--- PASS' "$LOGS/integration-test.log" || true) passed, $(grep -c -E '^\s*--- FAIL' "$LOGS/integration-test.log" || true) failed |"
 	if make rotation-drill >"$LOGS/rotation-drill.log" 2>&1; then r=ok; else r=FAILED; fail; fi
 	say "| \`make rotation-drill\` | $r |"
+	if make outage-drill >"$LOGS/outage-drill.log" 2>&1; then r=ok; else r=FAILED; fail; fi
+	say "| \`make outage-drill\` | $r: $(grep -E '[0-9]+ passed, [0-9]+ failed' "$LOGS/outage-drill.log" | tail -1) |"
 	say ""
 fi
 
@@ -199,7 +201,7 @@ say ""
 say "- Behaviour under representative load, and several users on different clients playing real games."
 say "- A real Google sign-in, and the frontend (not served by the stack yet)."
 say "- A second gateway instance (the contract assumes one), and a real upgrade with a new migration."
-[ "$WITH_STACK" = 1 ] || say "- The running stack: run with \`--stack\` for the security test, the integration test and the rotation drill."
+[ "$WITH_STACK" = 1 ] || say "- The running stack: run with \`--stack\` for the security test, the integration test, the rotation drill and the outage drill."
 say ""
 if [ "$FAILURES" = 0 ]; then
 	say "**Result: PASS** (commit \`$SHA\`)"
