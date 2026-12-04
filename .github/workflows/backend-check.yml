@@ -12,6 +12,7 @@ on:
       - "tests/**"
       - "scripts/**"
       - "deploy/**"
+      - "frontend/**" # built into the ingress image, so it can break `make up`
       - "docs/SCHEMA.md"
       - "docker-compose*.yml"
       - "Makefile"
@@ -23,6 +24,7 @@ on:
       - "tests/**"
       - "scripts/**"
       - "deploy/**"
+      - "frontend/**" # built into the ingress image, so it can break `make up`
       - "docs/SCHEMA.md"
       - "docker-compose*.yml"
       - "Makefile"

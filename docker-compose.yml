@@ -428,7 +428,9 @@ services:
   # --- Ingress: the only published port ---------------------------------------------
   ingress:
     <<: *hardened
-    image: nginxinc/nginx-unprivileged:1.29-alpine
+    # nginx with the frontend's production build in it (deploy/ingress/Dockerfile).
+    build: {context: ./frontend, dockerfile: ../deploy/ingress/Dockerfile}
+    image: ft-transcendence/ingress:local
     ports:
       - "127.0.0.1:${INGRESS_PORT:-8443}:8443"
     volumes:
