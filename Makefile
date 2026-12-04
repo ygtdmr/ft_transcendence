@@ -3,7 +3,7 @@
 
 COMPOSE ?= docker compose
 
-.PHONY: up down restart build logs ps config secrets cert security-test integration-test rotation-drill outage-drill sync-broker release-check concurrency-test prune-logs upgrade-test schema-doc schema-doc-check vuln-scan clean help
+.PHONY: up down restart build logs ps config secrets cert security-test integration-test flows-test rotation-drill outage-drill sync-broker release-check concurrency-test prune-logs upgrade-test schema-doc schema-doc-check vuln-scan clean help
 
 up: secrets cert ## Build and start the whole stack, bring the broker up to date with deploy/rabbitmq, then wait until it is ready
 	$(COMPOSE) up -d --build
@@ -47,6 +47,12 @@ integration-test: ## Prove gateway and Auth admission and revocation on the runn
 	$(COMPOSE) restart auth-service
 	@COMPOSE="$(COMPOSE)" sh scripts/wait-ready.sh
 	cd tests/integration/gateway-auth && GOWORK=off go test -count=1 -v ./...
+
+flows-test: ## Prove the release user flows on the running stack: registration while User Service is down, friends and blocks, presence
+	@# Rate-limit counters live in memory and the run sends five registrations, Auth's limit: start from empty ones.
+	$(COMPOSE) restart auth-service
+	@COMPOSE="$(COMPOSE)" sh scripts/wait-ready.sh
+	cd tests/integration/gateway-auth && RELEASE_FLOWS=1 GOWORK=off go test -count=1 -v -run '^TestReleaseFlows$$' ./...
 
 concurrency-test: ## Sixteen users act at the same moment: seats, friend requests, deletions (relaxes Auth's per-address limits for the run only)
 	@trap '$(COMPOSE) up -d auth-service >/dev/null 2>&1 && COMPOSE="$(COMPOSE)" sh scripts/wait-ready.sh' EXIT; \

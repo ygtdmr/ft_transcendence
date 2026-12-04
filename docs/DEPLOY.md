@@ -192,6 +192,22 @@ It does not cover a second gateway instance, nor slow-client queue bounds (those
 test suite). The run registers one account more than the gateway tests, five in all, which is Auth's registration
 limit per client (five per ten minutes); `make integration-test` restarts Auth first to reset it.
 
+`make flows-test` (issue #199, for #193 and #196) proves the user flows of the release checklist through the real
+ingress and Web BFF with the users' own cookies. With User Service stopped, registration and login are a `503
+SERVICE_UNAVAILABLE` and set no cookie, so no session exists before the profile does. Once it is back, retrying the
+same registration, or logging in, finishes the waiting account with one profile (a search finds exactly one); the
+same e-mail with another password gets `409 EMAIL_TAKEN`, and so does a retry after success. A friend request, its
+acceptance, a removal, a block and an unblock are visible to both users on the next request: a block cancels the
+pending request (it cannot be accepted, not even after the unblock), refuses requests and acceptances both ways with
+`403 RELATIONSHIP_BLOCKED`, suspends the friendship and reads as `NONE` to the blocked user, and the friendship comes
+back only when neither user blocks the other. Presence follows the user's notification and room sockets, in the
+profile and in the friend list; with the Notification Gateway stopped, a user holding a room socket is still online,
+and one with no socket is a `503 SERVICE_UNAVAILABLE`, never offline. It sends five registrations, Auth's limit per
+client, so it restarts Auth first; it stops User Service and the Notification Gateway for real and starts them again
+even when it fails, and takes about ten seconds. That a provisioning replay never brings back a deleted profile is
+proven against real PostgreSQL by User Service's `TestProvisionRespectsDeletion`, not on the stack. It does not cover
+the notification events of these changes (no service publishes them yet, see Known gaps) or a real Google sign-in.
+
 `make outage-drill` (issues #199, #85) takes the stack's dependencies away for real and checks what a client and an
 operator see. With PostgreSQL stopped, Auth, User Service, Stats and Game Session answer `/readyz` with `503` and a
 logged-in request is a `503 SERVICE_UNAVAILABLE`, while the Web BFF and both gateways, which hold no database, stay
@@ -250,7 +266,8 @@ tracked file. It restarts Auth first because rate-limit counters live in memory.
 throwaway PostgreSQL 17.12, RabbitMQ 4.4.1 and two Redis 7 containers on random loopback ports (the stack's data is
 never touched), and for each of the eight backend modules runs `gofmt -l`, `GOWORK=off go build`, `go vet`,
 `go mod tidy -diff` and `go test -race -count=1 -v` with every real-dependency test enabled. It then brings the stack
-up and runs `make security-test`, `make integration-test`, `make rotation-drill` and `make outage-drill`.
+up and runs `make security-test`, `make integration-test`, `make flows-test`, `make rotation-drill` and
+`make outage-drill`.
 
 It writes `release-evidence/<UTC time>-<commit>.md` (git-ignored) with the commit, the number of tracked files that
 are modified, the host, Go, Docker and Compose versions, the exact commands, and per-module counts of passed, failed
