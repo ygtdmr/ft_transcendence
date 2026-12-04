@@ -3,10 +3,11 @@
 
 COMPOSE ?= docker compose
 
-.PHONY: up down restart build logs ps config secrets cert security-test integration-test rotation-drill release-check concurrency-test prune-logs upgrade-test schema-doc schema-doc-check vuln-scan clean help
+.PHONY: up down restart build logs ps config secrets cert security-test integration-test rotation-drill sync-broker release-check concurrency-test prune-logs upgrade-test schema-doc schema-doc-check vuln-scan clean help
 
-up: secrets cert ## Build and start the whole stack, then wait until it is ready
+up: secrets cert ## Build and start the whole stack, bring the broker up to date with deploy/rabbitmq, then wait until it is ready
 	$(COMPOSE) up -d --build
+	@COMPOSE="$(COMPOSE)" sh scripts/sync-broker.sh
 	@COMPOSE="$(COMPOSE)" sh scripts/wait-ready.sh
 	@echo "backend: https://localhost:$${INGRESS_PORT:-8443} (self-signed certificate; see docs/DEPLOY.md)"
 
@@ -52,6 +53,9 @@ concurrency-test: ## Sixteen users act at the same moment: seats, friend request
 	$(COMPOSE) -f docker-compose.yml -f docker-compose.load.yml up -d auth-service && \
 	COMPOSE="$(COMPOSE)" sh scripts/wait-ready.sh && \
 	( cd tests/integration/gateway-auth && CONCURRENCY_TEST=1 GOWORK=off go test -count=1 -v -run '^TestConcurrentUsers$$' ./... )
+
+sync-broker: ## Apply deploy/rabbitmq (topology, accounts) to the running broker and check it matches (make up runs it)
+	@COMPOSE="$(COMPOSE)" sh scripts/sync-broker.sh
 
 rotation-drill: ## Prove a service credential rotates with no downtime (temporary files only)
 	@COMPOSE="$(COMPOSE)" sh scripts/rotation-drill.sh

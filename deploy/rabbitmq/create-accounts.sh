@@ -1,8 +1,8 @@
 #!/bin/sh
 # Creates the broker account of every row of accounts.tsv, with its permissions, and
 # gives it the password in /run/secrets/rabbitmq-account-<user>. It runs inside the
-# broker container once the broker is up (docker-compose.yml), on every start, and is
-# repeatable: an existing account gets the password and the permissions again, so
+# broker container once the broker is up (docker-compose.yml), on every start, and again
+# on every `make up` (scripts/sync-broker.sh). It is repeatable: an existing account gets the password and the permissions again, so
 # changing a password file or a pattern and restarting the broker is the whole rotation.
 #
 # The password is passed on standard input, not as an argument, so it never appears in
@@ -29,7 +29,9 @@ while IFS="$tab" read -r user configure write read; do
 	if ctl list_users 2>/dev/null | awk '{print $1}' | grep -qx -- "$user"; then
 		printf '%s\n' "$password" | ctl change_password "$user" >/dev/null || status=1
 	else
-		printf '%s\n' "$password" | ctl add_user "$user" >/dev/null || status=1
+		# Another run (the broker's start and `make up`) may add it at the same moment.
+		printf '%s\n' "$password" | ctl add_user "$user" >/dev/null 2>&1 ||
+			printf '%s\n' "$password" | ctl change_password "$user" >/dev/null || status=1
 	fi
 	ctl set_user_tags "$user" >/dev/null || status=1
 	ctl set_permissions -p / "$user" "$configure" "$write" "$read" >/dev/null || status=1
