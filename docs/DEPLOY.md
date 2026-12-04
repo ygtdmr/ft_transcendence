@@ -20,7 +20,7 @@ The backend answers on `https://localhost:8443` (`INGRESS_PORT` in `.env` change
 | `auth-service`, `user-service`, `stats-service`, `game-session` | built from `backend/<service>` | One public listener (8080) and one private listener (8081, `/internal/v1`). |
 | `game-gateway`, `notification-gateway` | built from `backend/<service>` | The room socket and the notification socket, plus a private listener. |
 | `postgres` | `postgres:17.12-alpine` | One database and one login role per service. |
-| `rabbitmq` | `rabbitmq:4.4.1-alpine` | The broker. It imports `deploy/rabbitmq/definitions.json` (queues, exchanges, bindings) each time it starts; that file is the topology of issue #189. |
+| `rabbitmq` | `rabbitmq:4.4.1-alpine` | The broker. It imports `deploy/rabbitmq/definitions.json` (queues, exchanges, bindings) each time it starts, and `make up` applies it again to a running broker and checks it (`scripts/sync-broker.sh`); that file is the topology of issue #189. |
 | `auth-migrate`, `game-migrate` | `migrate/migrate` | One-shot: apply each service's `migrations/` before it starts. |
 
 User Service and Stats apply their embedded migrations when they start (`MIGRATE_ON_START`). Redis is
@@ -33,6 +33,14 @@ The frontend is not served yet: it is not on an integration branch. When it land
 ## RabbitMQ topology
 
 `deploy/rabbitmq/definitions.json` declares the durable broker topology. On each start, `docker-compose.yml` waits for the broker to be ready and then runs `rabbitmqctl import_definitions` to load it. The broker's own `load_definitions` setting is not used: on a fresh volume it skips creating the default account, leaving the stack with no way to log in.
+
+**After a pull that changes `deploy/rabbitmq/`** — `make up` does not restart a broker whose Compose settings did not change, so the start-time import alone would never see a new exchange, queue, binding or account permission. `make up` therefore runs `scripts/sync-broker.sh` (also `make sync-broker`) on the running broker: it imports the checkout's `definitions.json` and runs `create-accounts.sh` with the checkout's `accounts.tsv` again (both are repeatable, so nothing restarts and no consumer disconnects), then compares the broker with the definitions (`deploy/rabbitmq/check-topology.erl`, read only) and **fails `make up`** if any queue, exchange or binding is missing or differs, naming it. The files are sent from the checkout rather than read through the broker's mounts, because a mount of a single file can keep showing the old file once git replaces it. Removing something from the file removes nothing from the broker.
+
+**The broker keeps its data across new containers** — RabbitMQ stores everything (accounts, queues, the messages in them) under its node name, `rabbit@<hostname>`. The service has a fixed `hostname: rabbitmq`; before that, each new container (an image bump, a changed setting, `make restart`) had a new random hostname and started on an empty database next to the old one, so the durable queues and the events waiting in them (Stats' `stats.game-events`, the dead-letter queues) were left behind without any error, and the start-time import made the topology look intact. Checked on the stack: a durable queue holding one persistent message keeps both across two `docker compose up -d --force-recreate rabbitmq`. The first start after this change is the last one on an empty database. The directories of the earlier containers stay in the `rabbitmq-data` volume, unused (a few hundred KB each); to remove them:
+
+```sh
+docker compose exec rabbitmq sh -c 'cd /var/lib/rabbitmq/mnesia && ls -d rabbit@* | grep -v "^rabbit@rabbitmq" | xargs rm -rf'
+```
 
 **Upgrading an existing volume** — if `stats.game-events` already exists without `x-dead-letter-exchange` (i.e. the stack was started before this topology was imported), delete the queue and restart so it is re-created with the correct arguments:
 
@@ -136,7 +144,8 @@ standard input, so it never shows in a process list); the operator account (`rab
 **Changing a queue that already exists (#189).** The broker imports `deploy/rabbitmq/definitions.json` at every start,
 and an import only adds: it never changes the arguments of a queue (a dead-letter exchange, a type) that is already
 there, and it reports success either way. So after the file changes a queue's arguments, a stack that has run before keeps
-the old queue until that queue is deleted; a fresh volume gets the new one. Checked on a throwaway broker: a queue
+the old queue until that queue is deleted; a fresh volume gets the new one. `make up` no longer lets that pass silently:
+its broker check fails and prints the queue's arguments next to the file's. Checked on a throwaway broker: a queue
 imported without `x-dead-letter-exchange` stays without it when a file that has one is imported over it, and has it after
 `rabbitmqctl delete_queue` and another import. For one queue:
 
