@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"game-session/game"
+	"game-session/outboxrelay"
 	"game-session/room"
 
 	"gorm.io/gorm"
@@ -100,6 +101,37 @@ type OutboxEvent struct {
 	Sequence        int64
 	EventType       string
 	Payload         json.RawMessage
+}
+
+// SELECT event_id, event_type, outbox_content FROM outbox_events
+// WHERE recipient_user_id IS NULL AND published_at IS NULL
+// ORDER BY occurred_at LIMIT $1 FOR UPDATE SKIP LOCKED;
+//
+// Returns outboxrelay.BroadcastEvent so postgres.Store satisfies outboxrelay.Store directly.
+func (s *Store) PendingBroadcastEvents(limit int) ([]outboxrelay.BroadcastEvent, error) {
+	var rows []outboxRow
+	err := s.db.Raw(
+		`SELECT event_id, event_type, outbox_content FROM outbox_events
+		 WHERE recipient_user_id IS NULL AND published_at IS NULL
+		 ORDER BY occurred_at LIMIT ? FOR UPDATE SKIP LOCKED`, limit,
+	).Scan(&rows).Error
+	if err != nil {
+		return nil, err
+	}
+	events := make([]outboxrelay.BroadcastEvent, 0, len(rows))
+	for _, row := range rows {
+		events = append(events, outboxrelay.BroadcastEvent{
+			EventID:   row.EventID,
+			EventType: row.EventType,
+			Payload:   []byte(row.OutboxContent),
+		})
+	}
+	return events, nil
+}
+
+// UPDATE outbox_events SET published_at = now() WHERE event_id = $1;
+func (s *Store) MarkPublished(eventID string) error {
+	return s.db.Exec("UPDATE outbox_events SET published_at = now() WHERE event_id = ?", eventID).Error
 }
 
 // SELECT recipient_user_id, event_sequence, event_type, outbox_content FROM outbox_events WHERE room_id = 1 AND recipient_user_id IS NOT NULL AND published_at IS NULL ORDER BY event_sequence;
