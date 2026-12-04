@@ -1,7 +1,7 @@
 # The backend release check on every change that can affect it: formatting, build, vet, go mod tidy
 # and the race-enabled tests of all eight modules against real PostgreSQL, RabbitMQ and Redis, the
-# upgrade test, the schema-document check, and the whole stack (make up, security, integration and
-# rotation suites). It is scripts/release-check.sh, the same command a person runs, so a green run
+# upgrade test, the schema-document check, and the whole stack (make up, security, integration, flows,
+# rotation and outage suites). It is scripts/release-check.sh, the same command a person runs, so a green run
 # here and the report a person attaches mean the same thing. A skipped test fails it.
 name: backend-check
 

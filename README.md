@@ -23,6 +23,7 @@ On this branch the eight Go services build and run as one stack. You need Docker
 make up                # creates secrets and a local TLS certificate, builds, starts, waits until ready
 make security-test     # negative and least-privilege checks against the running stack
 make integration-test  # gateway and Auth admission and revocation, with a real WebSocket client
+make flows-test        # registration while User Service is down, friends and blocks, presence
 make rotation-drill    # a service credential rotates with no downtime
 make outage-drill      # PostgreSQL, RabbitMQ and each service go away and come back; nothing needs a restart
 make upgrade-test      # each database keeps its data when migrated from an older version
