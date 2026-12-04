@@ -183,6 +183,19 @@ It does not cover a second gateway instance, nor slow-client queue bounds (those
 test suite). The run registers one account more than the gateway tests, five in all, which is Auth's registration
 limit per client (five per ten minutes); `make integration-test` restarts Auth first to reset it.
 
+`make outage-drill` (issues #199, #85) takes the stack's dependencies away for real and checks what a client and an
+operator see. With PostgreSQL stopped, Auth, User Service, Stats and Game Session answer `/readyz` with `503` and a
+logged-in request is a `503 SERVICE_UNAVAILABLE`, while the Web BFF and both gateways, which hold no database, stay
+ready; once it is back the four are ready again within seconds and the same session works, and no container was
+restarted (each service's pool reconnects by itself). With RabbitMQ stopped every service stays ready, because the
+event consumers do not gate readiness, and requests keep working; once it is back every consumer the broker had
+before (Stats' `stats.game-events` and the Notification Gateway's own queue) is there again, with no restart. Last,
+each of the seven services is stopped and started in turn: each exits `0`, so it shut down on `SIGTERM` within
+Compose's grace period instead of being killed, and the drill's session and profile are still there afterwards. It
+registers one account, starts PostgreSQL and RabbitMQ again on exit whatever happens, and takes about 40 seconds. It
+does not cover a service killed mid-request, or what a socket sees while its gateway restarts (`make
+integration-test` covers that for the Game Gateway).
+
 `make upgrade-test` (issue #190) proves that an upgrade keeps the data. For Auth, User, Stats and Game Session it
 brings a throwaway PostgreSQL to an old migration version (Auth 1, User 2 then 5, Stats 1, Game Session 3), writes rows
 with that version's schema, applies every newer migration with golang-migrate and the stack's own files, and checks
@@ -228,7 +241,7 @@ tracked file. It restarts Auth first because rate-limit counters live in memory.
 throwaway PostgreSQL 17.12, RabbitMQ 4.4.1 and two Redis 7 containers on random loopback ports (the stack's data is
 never touched), and for each of the eight backend modules runs `gofmt -l`, `GOWORK=off go build`, `go vet`,
 `go mod tidy -diff` and `go test -race -count=1 -v` with every real-dependency test enabled. It then brings the stack
-up and runs `make security-test`, `make integration-test` and `make rotation-drill`.
+up and runs `make security-test`, `make integration-test`, `make rotation-drill` and `make outage-drill`.
 
 It writes `release-evidence/<UTC time>-<commit>.md` (git-ignored) with the commit, the number of tracked files that
 are modified, the host, Go, Docker and Compose versions, the exact commands, and per-module counts of passed, failed
