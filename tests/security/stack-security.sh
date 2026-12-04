@@ -31,7 +31,8 @@ c() { curl -sk --max-time 15 "$@"; }
 status() { c -o /dev/null -w '%{http_code}' "$@"; }
 header_of() { # header_of <name> <curl args...>: value of one response header
 	name=$1; shift
-	c -D - -o /dev/null "$@" | tr -d '\r' | awk -F': ' -v n="$(printf '%s' "$name" | tr 'A-Z' 'a-z')" 'tolower($1)==n {print $2; exit}'
+	c -D - -o /dev/null "$@" | tr -d '\r' | awk -v n="$(printf '%s' "$name" | tr 'A-Z' 'a-z')" \
+		'{ i = index($0, ": ") } i && tolower(substr($0, 1, i - 1)) == n { print substr($0, i + 2); exit }'
 }
 body_code() { # body_code <curl args...>: .error.code of a JSON error body
 	c "$@" | sed -n 's/.*"code":"\([A-Z_]*\)".*/\1/p' | head -1
@@ -67,6 +68,23 @@ for path in /api/v1/auth/session /no/such/route; do
 	check "nosniff on $path" "nosniff" "$(header_of X-Content-Type-Options "$BASE$path")"
 done
 check "the server does not announce its version" "nginx" "$(header_of Server "$BASE/no/such/route")"
+
+# The frontend: index.html answers only the app's own routes, under a policy that runs no inline or
+# third-party script and cannot be framed; API responses keep the policy that runs nothing at all.
+for path in / /login /lobby /room/42; do
+	page=$(c "$BASE$path")
+	case "$page" in *'<div id="root">'*) ok "the app's page answers $path" ;; *) bad "the app's page answers $path" "$(printf '%s' "$page" | head -c 120)" ;; esac
+	check "HSTS on the app's page $path" "max-age=31536000" "$(header_of Strict-Transport-Security "$BASE$path")"
+done
+csp=$(header_of Content-Security-Policy "$BASE/lobby")
+case "$csp" in *"script-src 'self';"*"object-src 'none'"*"base-uri 'none'"*"frame-ancestors 'none'"*) ok "the app's page runs only its own script and cannot be framed" ;; *) bad "the app's page runs only its own script and cannot be framed" "$csp" ;; esac
+case "$csp" in *unsafe-eval*|*"script-src 'self' "*) bad "the app's page allows no eval or other script source" "$csp" ;; *) ok "the app's page allows no eval or other script source" ;; esac
+check "API responses keep the policy that runs nothing" "default-src 'none'; frame-ancestors 'none'" "$(header_of Content-Security-Policy "$BASE/api/v1/auth/session")"
+script=$(c "$BASE/" | sed -n 's/.*src="\(\/assets\/[^"]*\.js\)".*/\1/p' | head -1)
+check "the app's script is served from the image" "200" "$(status "$BASE${script:-/assets/missing.js}")"
+for path in /index.html /room/abc /assets/ /lobby/x; do
+	check "no fallback page for $path" "404" "$(status "$BASE$path")"
+done
 
 # ==================================================================================
 section "2. Cookies: HttpOnly, Secure, SameSite, scoped refresh path"

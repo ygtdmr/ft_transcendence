@@ -1,0 +1,9 @@
+# Applies to deploy/ingress/Dockerfile, whose build context is frontend/.
+node_modules
+dist
+dist-ssr
+.env
+.env.*
+!.env.example
+*.local
+*.tsbuildinfo
