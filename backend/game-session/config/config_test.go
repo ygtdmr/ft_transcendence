@@ -21,6 +21,7 @@ func loadWithHosts(t *testing.T, internalHost, publicHost string) (Config, error
 	for key, value := range map[string]string{
 		"DATABASE_URL": "postgres://test@localhost/test", "PORT": "", "PUBLIC_HOST": publicHost, "INTERNAL_PORT": "8081", "INTERNAL_HOST": internalHost,
 		"TICK_INTERVAL": "", "USER_SERVICE_INTERNAL_URL": "http://user-service:8081",
+		"RABBITMQ_URL": "amqp://guest:guest@localhost:5672/",
 		"GAME_TO_USER_SERVICE_CREDENTIAL_FILE": credential,
 		"AUTH_SERVICE_CREDENTIAL_FILE":         "", "USER_SERVICE_CREDENTIAL_FILE": "", "GAME_GATEWAY_CREDENTIAL_FILE": "",
 		"LEAVE_PENALTY_BASE": "", "LEAVE_PENALTY_OPERATIVE_MULTIPLIER": "", "LEAVE_PENALTY_SPYMASTER_MULTIPLIER": "",

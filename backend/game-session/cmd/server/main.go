@@ -119,9 +119,11 @@ func main() {
 	handler := rest.NewHandler(svc, actions, commands, store, log)
 	deadlines := worker.New(store, svc, actions, log)
 
-	pub := publisher.New(cfg.RabbitMQURL)
-	defer pub.Close()
-	relay := outboxrelay.New(store, pub, log)
+	gamePub := publisher.New(cfg.RabbitMQURL, "game.events")
+	defer gamePub.Close()
+	roomPub := publisher.New(cfg.RabbitMQURL, "room.events")
+	defer roomPub.Close()
+	relay := outboxrelay.New(store, gamePub, roomPub, log)
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()

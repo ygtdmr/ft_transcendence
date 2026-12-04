@@ -8,18 +8,17 @@ import (
 	amqp "github.com/rabbitmq/amqp091-go"
 )
 
-const exchange = "game.events"
-
-// Publisher sends messages to the game.events topic exchange with publisher confirms.
+// Publisher sends messages to a topic exchange with publisher confirms.
 // A single Publisher is not safe for concurrent use; the outbox relay uses one goroutine.
 type Publisher struct {
-	url  string
-	conn *amqp.Connection
-	ch   *amqp.Channel
+	url      string
+	exchange string
+	conn     *amqp.Connection
+	ch       *amqp.Channel
 }
 
-func New(url string) *Publisher {
-	return &Publisher{url: url}
+func New(url, exchange string) *Publisher {
+	return &Publisher{url: url, exchange: exchange}
 }
 
 func (p *Publisher) connect() error {
@@ -72,7 +71,7 @@ func (p *Publisher) Publish(ctx context.Context, routingKey string, body []byte)
 	if err := p.ensureConnected(); err != nil {
 		return err
 	}
-	confirm, err := p.ch.PublishWithDeferredConfirmWithContext(ctx, exchange, routingKey, true, false, amqp.Publishing{
+	confirm, err := p.ch.PublishWithDeferredConfirmWithContext(ctx, p.exchange, routingKey, true, false, amqp.Publishing{
 		DeliveryMode: amqp.Persistent,
 		ContentType:  "application/json",
 		Timestamp:    time.Now().UTC(),

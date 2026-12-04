@@ -91,6 +91,7 @@ services:
       - rabbitmq-account-stats-service
       - rabbitmq-account-notification-gateway
       - rabbitmq-account-game-gateway
+      - rabbitmq-account-game-session
     # The definitions are imported once the broker is up, on every start (an import
     # only adds and is repeatable), then the service accounts are created or brought up
     # to date (create-accounts.sh, repeatable too). The broker's own load_definitions
@@ -312,9 +313,11 @@ services:
       - user-service-to-game-session
       - game-gateway-to-game-session
       - game-session-to-user-service
+      - rabbitmq-account-game-session
     depends_on:
       postgres: {condition: service_healthy}
       game-migrate: {condition: service_completed_successfully}
+      rabbitmq: {condition: service_healthy}
     # Not on edge. Its public listener takes the caller from X-User-Id, so it must
     # answer only the Web BFF, which sets the header from a validated session. That
     # listener is bound to the game-rest address, which only the BFF shares; the
@@ -481,6 +484,7 @@ secrets:
   rabbitmq-account-stats-service:          {file: ./secrets/rabbitmq/stats-service.password}
   rabbitmq-account-notification-gateway:   {file: ./secrets/rabbitmq/notification-gateway.password}
   rabbitmq-account-game-gateway:           {file: ./secrets/rabbitmq/game-gateway.password}
+  rabbitmq-account-game-session:           {file: ./secrets/rabbitmq/game-session.password}
   jwt_secret:                {file: ./secrets/jwt_secret}
   google_client_secret:      {file: ./secrets/google_client_secret}
   web-bff-to-auth-service:                {file: ./secrets/credentials/web-bff-to-auth-service}

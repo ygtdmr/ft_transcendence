@@ -129,6 +129,40 @@ func (s *Store) PendingBroadcastEvents(limit int) ([]outboxrelay.BroadcastEvent,
 	return events, nil
 }
 
+// SELECT event_id, event_type, recipient_user_id, event_sequence, outbox_content FROM outbox_events
+// WHERE recipient_user_id IS NOT NULL AND published_at IS NULL
+// ORDER BY occurred_at LIMIT $1 FOR UPDATE SKIP LOCKED;
+func (s *Store) PendingRecipientOutboxEvents(limit int) ([]outboxrelay.RecipientEvent, error) {
+	var rows []outboxRow
+	err := s.db.Raw(
+		`SELECT event_id, event_type, recipient_user_id, event_sequence, outbox_content FROM outbox_events
+		 WHERE recipient_user_id IS NOT NULL AND published_at IS NULL
+		 ORDER BY occurred_at LIMIT ? FOR UPDATE SKIP LOCKED`, limit,
+	).Scan(&rows).Error
+	if err != nil {
+		return nil, err
+	}
+	events := make([]outboxrelay.RecipientEvent, 0, len(rows))
+	for _, row := range rows {
+		seq := int64(0)
+		if row.EventSequence != nil {
+			seq = *row.EventSequence
+		}
+		recipientID := int64(0)
+		if row.RecipientUserID != nil {
+			recipientID = *row.RecipientUserID
+		}
+		events = append(events, outboxrelay.RecipientEvent{
+			EventID:         row.EventID,
+			EventType:       row.EventType,
+			RecipientUserID: recipientID,
+			Sequence:        seq,
+			Payload:         []byte(row.OutboxContent),
+		})
+	}
+	return events, nil
+}
+
 // UPDATE outbox_events SET published_at = now() WHERE event_id = $1;
 func (s *Store) MarkPublished(eventID string) error {
 	return s.db.Exec("UPDATE outbox_events SET published_at = now() WHERE event_id = ?", eventID).Error

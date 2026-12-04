@@ -75,6 +75,21 @@ func insertOutboxEvent(t *testing.T, conn *pgx.Conn, eventType string, payload [
 	return eventID
 }
 
+// insertRecipientOutboxEvent inserts a recipient event directly for test setup.
+func insertRecipientOutboxEvent(t *testing.T, conn *pgx.Conn, eventType string, recipientUserID int64, sequence int64, payload []byte) string {
+	t.Helper()
+	var eventID string
+	err := conn.QueryRow(context.Background(),
+		`INSERT INTO outbox_events (room_id, event_type, outbox_content, room_version, recipient_user_id, event_sequence)
+		 VALUES (0, $1, $2, 0, $3, $4) RETURNING event_id`,
+		eventType, payload, recipientUserID, sequence,
+	).Scan(&eventID)
+	if err != nil {
+		t.Fatalf("insert recipient outbox event: %v", err)
+	}
+	return eventID
+}
+
 // consumeOne reads one message from the given queue with a short deadline.
 func consumeOne(t *testing.T, conn *amqp.Connection, queue string) amqp.Delivery {
 	t.Helper()
@@ -109,9 +124,11 @@ func TestOutboxRelayPublishesMatchFinalized(t *testing.T) {
 	payload := []byte(`{"game_id":42,"room_id":1,"winner":"RED","loser":"BLUE","end_reason":"ALL_TEAM_CARDS_REVEALED","score":{"red":8,"blue":4},"players":[]}`)
 	eventID := insertOutboxEvent(t, pgConn, "match.finalized", payload)
 
-	pub := publisher.New(rabbitURL)
-	defer pub.Close()
-	relay := outboxrelay.New(s, pub, slog.New(slog.NewTextHandler(os.Stderr, nil)))
+	gamePub := publisher.New(rabbitURL, "game.events")
+	defer gamePub.Close()
+	roomPub := publisher.New(rabbitURL, "room.events")
+	defer roomPub.Close()
+	relay := outboxrelay.New(s, gamePub, roomPub, slog.New(slog.NewTextHandler(os.Stderr, nil)))
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -152,9 +169,11 @@ func TestOutboxRelayRecoverAfterRestart(t *testing.T) {
 	insertOutboxEvent(t, pgConn, "match.finalized", payload)
 
 	// Start relay — it must recover the pre-existing event.
-	pub := publisher.New(rabbitURL)
-	defer pub.Close()
-	relay := outboxrelay.New(s, pub, slog.New(slog.NewTextHandler(os.Stderr, nil)))
+	gamePub := publisher.New(rabbitURL, "game.events")
+	defer gamePub.Close()
+	roomPub := publisher.New(rabbitURL, "room.events")
+	defer roomPub.Close()
+	relay := outboxrelay.New(s, gamePub, roomPub, slog.New(slog.NewTextHandler(os.Stderr, nil)))
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -176,9 +195,11 @@ func TestOutboxRelayPlayerPenalized(t *testing.T) {
 	payload := []byte(`{"user_id":43,"room_id":1,"game_id":7,"role":"SPYMASTER","reason":"EXITED","points":30}`)
 	insertOutboxEvent(t, pgConn, "player.penalized", payload)
 
-	pub := publisher.New(rabbitURL)
-	defer pub.Close()
-	relay := outboxrelay.New(s, pub, slog.New(slog.NewTextHandler(os.Stderr, nil)))
+	gamePub := publisher.New(rabbitURL, "game.events")
+	defer gamePub.Close()
+	roomPub := publisher.New(rabbitURL, "room.events")
+	defer roomPub.Close()
+	relay := outboxrelay.New(s, gamePub, roomPub, slog.New(slog.NewTextHandler(os.Stderr, nil)))
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -187,5 +208,53 @@ func TestOutboxRelayPlayerPenalized(t *testing.T) {
 	msg := consumeOne(t, amqpConn, "stats.game-events")
 	if msg.RoutingKey != "player.penalized" {
 		t.Fatalf("want player.penalized, got %q", msg.RoutingKey)
+	}
+}
+
+// TestOutboxRelayRecipientEvent verifies that recipient events (recipient_user_id IS NOT NULL)
+// are published to room.events and not to game.events.
+func TestOutboxRelayRecipientEvent(t *testing.T) {
+	s := openStore(t)
+	pgConn := openPgx(t)
+	amqpConn := dialRabbitMQ(t)
+	rabbitURL := os.Getenv("GS_RABBITMQ")
+
+	payload := []byte(`{"room_id":1,"game_id":7,"cards":[]}`)
+	insertRecipientOutboxEvent(t, pgConn, "room.player.left", 42, 1, payload)
+
+	gamePub := publisher.New(rabbitURL, "game.events")
+	defer gamePub.Close()
+	roomPub := publisher.New(rabbitURL, "room.events")
+	defer roomPub.Close()
+	relay := outboxrelay.New(s, gamePub, roomPub, slog.New(slog.NewTextHandler(os.Stderr, nil)))
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	go relay.Run(ctx)
+
+	// Consume from room.events by declaring a temporary queue bound to room.events.
+	ch, err := amqpConn.Channel()
+	if err != nil {
+		t.Fatalf("channel: %v", err)
+	}
+	defer ch.Close()
+	q, err := ch.QueueDeclare("", false, true, true, false, nil)
+	if err != nil {
+		t.Fatalf("queue declare: %v", err)
+	}
+	if err := ch.QueueBind(q.Name, "room.player.left", "room.events", false, nil); err != nil {
+		t.Fatalf("queue bind: %v", err)
+	}
+	msgs, err := ch.Consume(q.Name, "", true, false, false, false, nil)
+	if err != nil {
+		t.Fatalf("consume: %v", err)
+	}
+	select {
+	case msg := <-msgs:
+		if msg.RoutingKey != "room.player.left" {
+			t.Fatalf("want room.player.left, got %q", msg.RoutingKey)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("timed out waiting for recipient event on room.events")
 	}
 }

@@ -19,9 +19,19 @@ type BroadcastEvent struct {
 	Payload   []byte
 }
 
+// RecipientEvent is a pending outbox event addressed to a specific user (sent to room.events).
+type RecipientEvent struct {
+	EventID         string
+	EventType       string
+	RecipientUserID int64
+	Sequence        int64
+	Payload         []byte
+}
+
 // Store is the subset of postgres.Store the relay needs.
 type Store interface {
 	PendingBroadcastEvents(limit int) ([]BroadcastEvent, error)
+	PendingRecipientOutboxEvents(limit int) ([]RecipientEvent, error)
 	MarkPublished(eventID string) error
 }
 
@@ -30,17 +40,18 @@ type EventPublisher interface {
 	Publish(ctx context.Context, routingKey string, body []byte) error
 }
 
-// Relay polls the outbox and publishes unpublished broadcast events to the broker.
+// Relay polls the outbox and publishes unpublished events to the broker.
 // It runs until ctx is cancelled. After a process restart, any events that were not
 // marked published (crashed before MarkPublished) are automatically re-sent.
 type Relay struct {
-	store     Store
-	publisher EventPublisher
-	log       *slog.Logger
+	store            Store
+	gamePublisher    EventPublisher
+	roomPublisher    EventPublisher
+	log              *slog.Logger
 }
 
-func New(store Store, publisher EventPublisher, log *slog.Logger) *Relay {
-	return &Relay{store: store, publisher: publisher, log: log}
+func New(store Store, gamePublisher, roomPublisher EventPublisher, log *slog.Logger) *Relay {
+	return &Relay{store: store, gamePublisher: gamePublisher, roomPublisher: roomPublisher, log: log}
 }
 
 // Run polls the outbox at a fixed interval until ctx is cancelled.
@@ -53,35 +64,58 @@ func (r *Relay) Run(ctx context.Context) {
 		case <-time.After(backoff):
 		}
 
-		n, err := r.flush(ctx)
+		nb, err := r.flushBroadcast(ctx)
 		if err != nil {
 			backoff = min(backoff*2, maxBackoff)
-			r.log.Error("outbox relay flush failed", "err", err, "next_backoff", backoff)
+			r.log.Error("outbox relay broadcast flush failed", "err", err, "next_backoff", backoff)
 			continue
 		}
-		if n > 0 {
+		nr, err := r.flushRecipient(ctx)
+		if err != nil {
+			backoff = min(backoff*2, maxBackoff)
+			r.log.Error("outbox relay recipient flush failed", "err", err, "next_backoff", backoff)
+			continue
+		}
+		if nb+nr > 0 {
 			backoff = pollInterval
 		}
 	}
 }
 
-// flush publishes one batch of pending broadcast events. Returns the number published.
-func (r *Relay) flush(ctx context.Context) (int, error) {
+// flushBroadcast publishes one batch of pending broadcast events (game.events). Returns the number published.
+func (r *Relay) flushBroadcast(ctx context.Context) (int, error) {
 	events, err := r.store.PendingBroadcastEvents(batchSize)
 	if err != nil {
 		return 0, err
 	}
 	for _, ev := range events {
-		if err := r.publisher.Publish(ctx, ev.EventType, ev.Payload); err != nil {
+		if err := r.gamePublisher.Publish(ctx, ev.EventType, ev.Payload); err != nil {
 			return 0, err
 		}
 		if err := r.store.MarkPublished(ev.EventID); err != nil {
-			// Published but not marked: the event will be re-sent on next flush.
-			// Consumers must be idempotent (stable EventID in the payload covers this).
 			r.log.Error("mark published failed; event will be re-delivered", "event_id", ev.EventID, "err", err)
 			return 0, err
 		}
-		r.log.Info("event published", "event_id", ev.EventID, "routing_key", ev.EventType)
+		r.log.Info("broadcast event published", "event_id", ev.EventID, "routing_key", ev.EventType)
+	}
+	return len(events), nil
+}
+
+// flushRecipient publishes one batch of pending recipient events (room.events). Returns the number published.
+func (r *Relay) flushRecipient(ctx context.Context) (int, error) {
+	events, err := r.store.PendingRecipientOutboxEvents(batchSize)
+	if err != nil {
+		return 0, err
+	}
+	for _, ev := range events {
+		if err := r.roomPublisher.Publish(ctx, ev.EventType, ev.Payload); err != nil {
+			return 0, err
+		}
+		if err := r.store.MarkPublished(ev.EventID); err != nil {
+			r.log.Error("mark published failed; event will be re-delivered", "event_id", ev.EventID, "err", err)
+			return 0, err
+		}
+		r.log.Info("recipient event published", "event_id", ev.EventID, "routing_key", ev.EventType, "recipient_user_id", ev.RecipientUserID)
 	}
 	return len(events), nil
 }
