@@ -22,8 +22,7 @@ package gatewayauth_test
 // Registration and login are limited per address (five per ten minutes, ten per minute), which one
 // client address would exhaust at once, so the run needs them relaxed:
 // `make concurrency-test` does that with docker-compose.load.yml and restores them afterwards.
-// Without CONCURRENCY_TEST=1 the test is skipped. Phase 5 also needs CONCURRENCY_DELETION=1: it exposes a defect
-// that leaves stuck deletions behind (see the skip message), so it stays off until that is fixed.
+// Without CONCURRENCY_TEST=1 the test is skipped.
 
 import (
 	"encoding/json"
@@ -450,12 +449,6 @@ func TestConcurrentUsers(t *testing.T) {
 	})
 
 	t.Run("5. four seated users delete their accounts at the same moment, holding sockets and seats", func(t *testing.T) {
-		if os.Getenv("CONCURRENCY_DELETION") != "1" {
-			t.Skip("known defect: a user who holds a seat cannot delete their account. Auth begins the deletion, User Service then " +
-				"answers 409 for that user's profile, Game Session's cleanup needs that profile to build the room view and answers " +
-				"500, so the deletion stays in_progress and the room's snapshot answers 500 for every member. Every run of this phase " +
-				"leaves four stuck deletions behind, so it is off until that is fixed; set CONCURRENCY_DELETION=1 to run it")
-		}
 		victims := seated[:4]
 		survivors := seated[4:]
 		before := map[int64]int{}

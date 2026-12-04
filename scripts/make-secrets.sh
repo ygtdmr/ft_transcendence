@@ -13,8 +13,8 @@
 #   secrets/db/<service>.password          one PostgreSQL password per service role
 #   secrets/credentials/<caller>-to-<receiver>
 #                                          one service credential per caller/receiver pair
-#   secrets/env/<service>.env              DATABASE_URL (and RABBITMQ_URL for Stats); the Notification
-#                                          Gateway has no database, its file holds only RABBITMQ_URL
+#   secrets/env/<service>.env              DATABASE_URL (and RABBITMQ_URL for Stats); the two gateways
+#                                          have no database, their files hold only RABBITMQ_URL
 #   secrets/jwt_secret                     Auth's signing key, mounted as JWT_SECRET_FILE
 #   secrets/google_client_secret           Auth's Google client secret (empty: Google sign-in off)
 #   secrets/rabbitmq/<service>.password    the service's own broker account (deploy/rabbitmq/accounts.tsv)
@@ -41,7 +41,7 @@ create "$dir/postgres_superuser" random_hex
 create "$dir/rabbitmq_password" random_hex 0600
 # One broker account per service that connects, with its own password: the broker reads these files
 # (deploy/rabbitmq/create-accounts.sh), so a container's unprivileged user must be able to read them.
-for service in stats-service notification-gateway; do
+for service in stats-service notification-gateway game-gateway; do
 	create "$dir/rabbitmq/$service.password" random_hex
 done
 # Auth reads the signing key from this file (JWT_SECRET_FILE), so a container's
@@ -123,16 +123,18 @@ broker_url() { # broker_url <service>: the URL that logs in as the service's own
 write_env stats-service stats "$(broker_url stats-service)"
 write_env game-session gamesession
 
-# The Notification Gateway has no database: its environment file is the broker URL.
-if [ ! -s "$dir/env/notification-gateway.env" ]; then
-	printf '%s\n' "$(broker_url notification-gateway)" >"$dir/env/notification-gateway.env"
-	chmod 0600 "$dir/env/notification-gateway.env"
-	echo "created $dir/env/notification-gateway.env"
-fi
+# The gateways have no database: their environment file is the broker URL.
+for gateway in notification-gateway game-gateway; do
+	if [ ! -s "$dir/env/$gateway.env" ]; then
+		printf '%s\n' "$(broker_url "$gateway")" >"$dir/env/$gateway.env"
+		chmod 0600 "$dir/env/$gateway.env"
+		echo "created $dir/env/$gateway.env"
+	fi
+done
 
 # An environment file made when every service shared the operator account (amqp://ft:...)
 # moves to the service's own account. Nothing else in the file changes.
-for service in stats-service notification-gateway; do
+for service in stats-service notification-gateway game-gateway; do
 	file="$dir/env/$service.env"
 	if grep -q '^RABBITMQ_URL=amqp://ft:' "$file"; then
 		# grep -v exits 1 when nothing is left (a gateway's file holds only this line).

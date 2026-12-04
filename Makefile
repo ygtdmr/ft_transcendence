@@ -3,7 +3,7 @@
 
 COMPOSE ?= docker compose
 
-.PHONY: up down restart build logs ps config secrets cert security-test integration-test rotation-drill sync-broker release-check concurrency-test prune-logs upgrade-test schema-doc schema-doc-check vuln-scan clean help
+.PHONY: up down restart build logs ps config secrets cert security-test integration-test rotation-drill outage-drill sync-broker release-check concurrency-test prune-logs upgrade-test schema-doc schema-doc-check vuln-scan clean help
 
 up: secrets cert ## Build and start the whole stack, bring the broker up to date with deploy/rabbitmq, then wait until it is ready
 	$(COMPOSE) up -d --build
@@ -59,6 +59,9 @@ sync-broker: ## Apply deploy/rabbitmq (topology, accounts) to the running broker
 
 rotation-drill: ## Prove a service credential rotates with no downtime (temporary files only)
 	@COMPOSE="$(COMPOSE)" sh scripts/rotation-drill.sh
+
+outage-drill: ## Stop PostgreSQL, RabbitMQ and each service in turn: readiness follows, everything recovers with no restart, shutdown is graceful
+	@COMPOSE="$(COMPOSE)" sh scripts/outage-drill.sh
 
 release-check: ## Run every module's tests against real dependencies, and the stack suites, and write the evidence report (release-evidence/)
 	@COMPOSE="$(COMPOSE)" bash scripts/release-check.sh --stack

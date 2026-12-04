@@ -110,8 +110,8 @@ overwrites anything. Nothing secret is in an image, a Compose file or `VITE_*`.
 | --- | --- |
 | `credentials/<caller>-to-<receiver>` (15) | the caller's outbound credential and the receiver's inbound credential for that caller |
 | `db/<service>.password` (4), `postgres_superuser` | PostgreSQL roles |
-| `env/<service>.env` | `DATABASE_URL`, and `RABBITMQ_URL` (the service's own broker account) for Stats; the Notification Gateway has no database, its file holds only `RABBITMQ_URL` |
-| `rabbitmq/<service>.password` (2) | the service's broker account, read by the broker (below) |
+| `env/<service>.env` | `DATABASE_URL`, and `RABBITMQ_URL` (the service's own broker account) for Stats; the two gateways have no database, their files hold only `RABBITMQ_URL` |
+| `rabbitmq/<service>.password` (3) | the service's broker account, read by the broker (below) |
 | `jwt_secret` | Auth's signing key, mounted as `JWT_SECRET_FILE` |
 | `google_client_secret` | Auth's Google client secret, mounted as `GOOGLE_CLIENT_SECRET_FILE` (empty: sign-in off) |
 | `rabbitmq_password`, `rabbitmq.conf` | the operator account of the broker, which no service uses |
@@ -132,10 +132,11 @@ standard input, so it never shows in a process list); the operator account (`rab
 - **The Notification Gateway** may declare its own server-named exclusive queue, bind it from `user.events` and name
   `user.events.dlx` as its dead-letter exchange; it cannot publish to any exchange, so a compromised gateway cannot
   forge a `match.finalized` or a friend event, delete the topology or read another queue.
-- The tests in `backend/stats-service` and `backend/notification-gateway` log in with exactly the account the file
+- The tests in `backend/stats-service`, `backend/notification-gateway` and `backend/game-gateway` log in with exactly the account the file
   describes and prove both halves: the consumer works, and every other operation is refused with `403`.
-- The Game Gateway gets its row when its consumer is merged (#335); User Service and Game Session get theirs with
-  their relays (#141, #171): until then they do not connect to the broker.
+- **The Game Gateway** has the same kind of account for `room.events` and `room.events.dlx`.
+- User Service and Game Session get theirs with their relays (#141, #171): until then they do not connect to the
+  broker.
 - **Rotation:** change `secrets/rabbitmq/<service>.password` (and the service's `env/<service>.env`) and
   `make restart`. An existing stack's environment files that still name the operator account are moved to the
   service's own account by the next `make up`.
@@ -191,6 +192,19 @@ It does not cover a second gateway instance, nor slow-client queue bounds (those
 test suite). The run registers one account more than the gateway tests, five in all, which is Auth's registration
 limit per client (five per ten minutes); `make integration-test` restarts Auth first to reset it.
 
+`make outage-drill` (issues #199, #85) takes the stack's dependencies away for real and checks what a client and an
+operator see. With PostgreSQL stopped, Auth, User Service, Stats and Game Session answer `/readyz` with `503` and a
+logged-in request is a `503 SERVICE_UNAVAILABLE`, while the Web BFF and both gateways, which hold no database, stay
+ready; once it is back the four are ready again within seconds and the same session works, and no container was
+restarted (each service's pool reconnects by itself). With RabbitMQ stopped every service stays ready, because the
+event consumers do not gate readiness, and requests keep working; once it is back every consumer the broker had
+before (Stats' `stats.game-events` and the Notification Gateway's own queue) is there again, with no restart. Last,
+each of the seven services is stopped and started in turn: each exits `0`, so it shut down on `SIGTERM` within
+Compose's grace period instead of being killed, and the drill's session and profile are still there afterwards. It
+registers one account, starts PostgreSQL and RabbitMQ again on exit whatever happens, and takes about 40 seconds. It
+does not cover a service killed mid-request, or what a socket sees while its gateway restarts (`make
+integration-test` covers that for the Game Gateway).
+
 `make upgrade-test` (issue #190) proves that an upgrade keeps the data. For Auth, User, Stats and Game Session it
 brings a throwaway PostgreSQL to an old migration version (Auth 1, User 2 then 5, Stats 1, Game Session 3), writes rows
 with that version's schema, applies every newer migration with golang-migrate and the stack's own files, and checks
@@ -213,8 +227,9 @@ their latency percentiles per phase and the stack's own limits, and sets no perf
 per-address registration and login limits relaxed (one client address would exhaust them at once), which
 `docker-compose.load.yml` does for the run only: `make concurrency-test` puts the normal values back when it ends. The
 ingress limits (50 requests per second with a burst of 100, 20 sockets per address) stay, and sixteen users with two
-sockets each is the most one address can hold. A phase that deletes four seated accounts at the same moment is
-written but off, because of the defect in the Known gaps table below; `CONCURRENCY_DELETION=1` turns it on.
+sockets each is the most one address can hold. Four seated users deleting their accounts at the same moment lose
+their session, sockets and profile within a minute, each room shrinks by its deleted members, and the others keep
+their sessions and sockets (#332).
 
 `make vuln-scan` (`scripts/vuln-scan.py`) reports published vulnerabilities in what the services are built from. It
 lists the packages compiled into each service binary, asks the public OSV database about every third-party module
@@ -235,7 +250,7 @@ tracked file. It restarts Auth first because rate-limit counters live in memory.
 throwaway PostgreSQL 17.12, RabbitMQ 4.4.1 and two Redis 7 containers on random loopback ports (the stack's data is
 never touched), and for each of the eight backend modules runs `gofmt -l`, `GOWORK=off go build`, `go vet`,
 `go mod tidy -diff` and `go test -race -count=1 -v` with every real-dependency test enabled. It then brings the stack
-up and runs `make security-test`, `make integration-test` and `make rotation-drill`.
+up and runs `make security-test`, `make integration-test`, `make rotation-drill` and `make outage-drill`.
 
 It writes `release-evidence/<UTC time>-<commit>.md` (git-ignored) with the commit, the number of tracked files that
 are modified, the host, Go, Docker and Compose versions, the exact commands, and per-module counts of passed, failed
@@ -259,10 +274,9 @@ from it. Google sign-in is off until `GOOGLE_CLIENT_ID` is set in `.env` and the
 
 | Gap | Effect | Owner |
 | --- | --- | --- |
-| No service publishes yet (#171, #141) | Topology is in place: exchanges, dead-letter routing, Stats bindings, and TTL policy. Notification Gateway binds its own queue at runtime. No service publishes yet — Game Session's outbox relay (#171) and User Service's (#141) don't exist, so no event flows and room events never reach the notification socket. Pending for #189: retry/backoff, dead-letter replay tooling, and the Game Gateway's room.events (#89, #341). | zehraxaa |
+| No service publishes yet (#171, #141) | Topology is in place: exchanges, dead-letter routing, Stats bindings, and TTL policy. Notification Gateway binds its own queue at runtime. No service publishes yet — Game Session's outbox relay (#171) and User Service's (#141) don't exist, so no event flows: room events never reach the room socket and social events never reach the notification socket. The Game Gateway (#89) declares its own queue and binds it to `room.events`; until that exchange exists and Game Session's relay publishes to it, it logs `room_event_consumer_disconnected` with backoff, and room sockets are admitted but receive nothing. Pending for #189: retry/backoff, dead-letter replay tooling, and the Game Gateway's room.events (#89, #341). | zehraxaa |
 | Game Session trusts `X-User-Id` on its public listener, with no service credential (decision on #304, option A) | Isolation holds the line: only the Web BFF can connect (`PUBLIC_HOST` on `game-rest`, see Networks), and `make security-test` checks it. What it does not cover is the Web BFF itself: a compromised BFF could act as any user in the room routes. If that is not acceptable later, the BFF sends a credential and Game Session checks it with its existing `RequireScope`. `PUBLIC_HOST` is a Game Session change that the stack depends on. | ygtdmr (BFF), BercemES (Game Session) |
 | The Web BFF does not serve `GET /api/v2/rooms/{room_id}/presence` yet | The route is answered 404 until the BFF composes Game Session members with User Service presence; its `web-bff` to `user-service` pair is added then. | ygtdmr |
-| A user who holds a seat in a room cannot delete their account (#332, found by `make concurrency-test`, 2026-11-29) | `DELETE /api/v1/users/me` answers `503 Account deletion has started` and the deletion stays `in_progress`. Auth begins the deletion, so User Service answers `409` for that user's profile; Game Session's account cleanup builds the room view with every member's profile, treats the `409` as "profile not found" and answers `500`; User Service retries with a growing delay and never finishes. Meanwhile every snapshot of that room (`GET /api/v2/rooms/{id}`) answers `500` for all its members, and Game Session's grace worker logs `deadline failed` on every tick. A user with no seat deletes normally. Not caused by concurrency: one user, one seat reproduces it. Removing the room lets the deletion finish. | BercemES (Game Session), with ygtdmr (User Service's `409`) |
 | REST services have not adopted the shared origin guard (#2) | The ingress enforces the contract's cross-site rule; the services behind it do not. | service owners |
 | `DATABASE_URL` and `RABBITMQ_URL` come from the environment (#157 F4) | Visible to anyone who can run `docker inspect` on the host. Auth's signing key and Google secret are files since #303; User, Stats and Game Session have no `_FILE` form for the database URL yet. | service owners |
 | One instance of each service | The Game Gateway contract assumes a single instance. | contract |

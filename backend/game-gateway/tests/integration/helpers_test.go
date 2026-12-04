@@ -291,6 +291,9 @@ func env(t *testing.T, authURL, gameURL string, overrides map[string]string) map
 		"GAME_INTERNAL_TIMEOUT":                 "2s",
 		"USER_SERVICE_CREDENTIAL_FILE":          writeSecret(t, dir, "user-gw", userToGateway),
 		"AUTH_SERVICE_CREDENTIAL_FILE":          writeSecret(t, dir, "auth-gw", authToGateway),
+		// Nothing listens here: tests that need events override it with the
+		// broker of RABBITMQ_TEST_URL (events_test.go).
+		"RABBITMQ_URL": "amqp://guest:guest@127.0.0.1:1/",
 	}
 	for k, v := range overrides {
 		if v == "" {
@@ -322,8 +325,15 @@ type harness struct {
 // Session has already acknowledged the start report.
 func newHarness(t *testing.T, started bool) *harness {
 	t.Helper()
+
+	return newHarnessWith(t, started, nil)
+}
+
+// newHarnessWith is newHarness with environment overrides.
+func newHarnessWith(t *testing.T, started bool, overrides map[string]string) *harness {
+	t.Helper()
 	auth, game := newAuthStub(t), newGameStub(t)
-	cfg, err := config.Load(lookup(env(t, auth.server.URL, game.server.URL, nil)))
+	cfg, err := config.Load(lookup(env(t, auth.server.URL, game.server.URL, overrides)))
 	if err != nil {
 		t.Fatalf("config.Load: %v", err)
 	}

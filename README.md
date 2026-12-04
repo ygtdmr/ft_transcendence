@@ -24,6 +24,7 @@ make up                # creates secrets and a local TLS certificate, builds, st
 make security-test     # negative and least-privilege checks against the running stack
 make integration-test  # gateway and Auth admission and revocation, with a real WebSocket client
 make rotation-drill    # a service credential rotates with no downtime
+make outage-drill      # PostgreSQL, RabbitMQ and each service go away and come back; nothing needs a restart
 make upgrade-test      # each database keeps its data when migrated from an older version
 make concurrency-test  # sixteen users act at the same moment
 make release-check     # every module's tests with the race detector against real PostgreSQL, RabbitMQ and
@@ -48,7 +49,6 @@ The services build, start and pass the suites above on one machine. That is not 
   Session's outbox events (#141, #171) and their consumers are being built; until they land, room sockets are
   admitted but receive no room events and the notification socket receives no social events.
 - **The frontend is not served by the stack.**
-- **Account deletion** does not finish for a user who holds a seat in a room (#332).
 - The remaining gaps are in the *Known gaps* table of `docs/DEPLOY.md`, each with its owner.
 
 What a given run proved, with the commit, the host and the counts, is in the report `make release-check` writes
