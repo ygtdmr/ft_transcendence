@@ -11,7 +11,10 @@
 # stats-service            consumes the queue the topology declares; never declares, never publishes.
 # notification-gateway     declares its own unnamed (server-named amq.gen-*) exclusive queue, binds it
 #                          from user.events, and names user.events.dlx as that queue's dead-letter exchange.
+# game-gateway             the same for room.events and room.events.dlx.
 #
-# The Game Gateway gets the same kind of account, for room.events, when its consumer is merged (#335).
+# User Service and Game Session get theirs with their relays (#141, #171): until then they do not
+# connect to the broker.
 stats-service	^$	^$	^stats\.game-events$
 notification-gateway	^amq\.gen-.*$	^(amq\.gen-.*|user\.events\.dlx)$	^(amq\.gen-.*|user\.events)$
+game-gateway	^amq\.gen-.*$	^(amq\.gen-.*|room\.events\.dlx)$	^(amq\.gen-.*|room\.events)$
