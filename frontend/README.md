@@ -140,7 +140,10 @@ Both console objects log a line when they install. Full reference:
   the `[mock api]` lines.
 - **Application.** The only key the frontend stores is
   `localStorage["ft_transcendence.language"]` (`en`, `fr` or `tr`). The session lives in
-  the HttpOnly `ft_session` and `ft_refresh` cookies, set by the real backend only.
+  the HttpOnly `ft_session` and `ft_refresh` cookies, set by the real backend only. Beside
+  them, the backend sets `ft_signed_in=1`, a readable hint with no credential: without it,
+  the app starts signed out without asking for a session. The mock REST layer sets and
+  clears the hint the same way.
 
 ## Troubleshooting
 

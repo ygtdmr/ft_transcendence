@@ -111,11 +111,12 @@ func clearsBothCookies(response *httptest.ResponseRecorder) bool {
 	cookies := response.Result().Cookies()
 	cleared := map[string]string{}
 	for _, cookie := range cookies {
-		if cookie.MaxAge < 0 && cookie.Value == "" && cookie.HttpOnly && cookie.Secure {
+		// ft_signed_in is the script-readable hint, so it alone is not HttpOnly.
+		if cookie.MaxAge < 0 && cookie.Value == "" && cookie.Secure && cookie.HttpOnly == (cookie.Name != "ft_signed_in") {
 			cleared[cookie.Name] = cookie.Path
 		}
 	}
-	return cleared["ft_session"] == "/" && cleared["ft_refresh"] == "/api/v1/auth/refresh"
+	return cleared["ft_session"] == "/" && cleared["ft_refresh"] == "/api/v1/auth/refresh" && cleared["ft_signed_in"] == "/"
 }
 
 // TestAccountDeletionPostgres checks a complete deletion.
