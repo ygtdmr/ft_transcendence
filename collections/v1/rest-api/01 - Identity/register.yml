@@ -53,7 +53,7 @@ docs: |-
   | `Content-Type` | header | yes | string | `application/json` | no | JSON request media type | `application/json` |
   | `Accept` | header | yes | string | `application/json` | no | Requested response media type | `application/json` |
   | `email` | body | yes | string | valid email, trimmed, case-insensitive uniqueness | no | Login identifier | `player.one@example.com` |
-  | `username` | body | yes | string | trimmed `^[A-Za-z0-9_]{3,20}$`, case-insensitive uniqueness | no | Public display name | `player_one` |
+  | `username` | body | yes | string | trimmed `^[A-Za-z0-9_]{3,20}$`, stored in lowercase, case-insensitive uniqueness | no | Public display name | `player_one` |
   | `password` | body | yes | string | `>= 8` and `<= 72` bytes (bcrypt input limit) | no | Hashed + salted server-side, never returned | `Correct-Horse-1` |
 
   ## Success behavior and response fields

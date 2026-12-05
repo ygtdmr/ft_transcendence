@@ -31,13 +31,13 @@ docs: |-
   | Parameter | Location | Required | Type | Allowed values | Nullable | Description | Example |
   | --- | --- | ---: | --- | --- | ---: | --- | --- |
   | `ft_session` cookie | request cookie | yes | string | active JWT access credential | no | Authenticates the owner | set by Register/Login |
-  | `username` | body | no | string | trimmed `^[A-Za-z0-9_]{3,20}$`, case-insensitive uniqueness | no | New display name; omit to leave unchanged | `player_one_updated` |
+  | `username` | body | no | string | trimmed `^[A-Za-z0-9_]{3,20}$`, stored in lowercase, case-insensitive uniqueness | no | New display name; omit to leave unchanged | `player_one_updated` |
 
   `email` and `password` are intentionally not editable here — email is the login identifier (changing it is an account-recovery-sensitive flow out of this contract's scope) and password change belongs to a dedicated re-auth-gated flow, also out of scope for this revision. Avatar has its own endpoint (`upload-avatar.yml`).
 
   ## Success behavior and response fields
 
-  `200 OK` returns the updated profile, same shape as `Get own profile`. An identical username, or a body without `username`, changes nothing and sends no live update; a change of letter case only is a change.
+  `200 OK` returns the updated profile, same shape as `Get own profile`. The username is stored in lowercase. A name equal to the current one in any letter case, or a body without `username`, changes nothing and sends no live update.
 
   ## Live update
 
