@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"game-session/game"
+	"game-session/outboxrelay"
 	"game-session/room"
 
 	"gorm.io/gorm"
@@ -25,9 +26,10 @@ type outboxRow struct {
 func (outboxRow) TableName() string { return "outbox_events" }
 
 type finalizedPlayerEvent struct {
-	UserID int64     `json:"user_id"`
-	Team   game.Team `json:"team"`
-	Role   game.Role `json:"role"`
+	UserID   int64     `json:"user_id"`
+	Username string    `json:"username"`
+	Team     game.Team `json:"team"`
+	Role     game.Role `json:"role"`
 }
 
 type matchFinalizedEvent struct {
@@ -55,7 +57,7 @@ func toMatchFinalizedEvent(lastGame *room.LastGameView) matchFinalizedEvent {
 		Players:    make([]finalizedPlayerEvent, len(lastGame.Players)),
 	}
 	for i, p := range lastGame.Players {
-		event.Players[i] = finalizedPlayerEvent{UserID: p.UserID, Team: p.Team, Role: p.Role}
+		event.Players[i] = finalizedPlayerEvent{UserID: p.UserID, Username: p.Username, Team: p.Team, Role: p.Role}
 	}
 	return event
 }
@@ -100,6 +102,81 @@ type OutboxEvent struct {
 	Sequence        int64
 	EventType       string
 	Payload         json.RawMessage
+}
+
+// SELECT event_id, event_type, occurred_at, room_id, room_version, outbox_content FROM outbox_events
+// WHERE recipient_user_id IS NULL AND published_at IS NULL
+// ORDER BY occurred_at LIMIT $1 FOR UPDATE SKIP LOCKED;
+//
+// Returns outboxrelay.BroadcastEvent so postgres.Store satisfies outboxrelay.Store directly.
+func (s *Store) PendingBroadcastEvents(limit int) ([]outboxrelay.BroadcastEvent, error) {
+	var rows []outboxRow
+	err := s.db.Raw(
+		`SELECT event_id, event_type, occurred_at, room_id, room_version, outbox_content FROM outbox_events
+		 WHERE recipient_user_id IS NULL AND published_at IS NULL
+		 ORDER BY occurred_at LIMIT ? FOR UPDATE SKIP LOCKED`, limit,
+	).Scan(&rows).Error
+	if err != nil {
+		return nil, err
+	}
+	events := make([]outboxrelay.BroadcastEvent, 0, len(rows))
+	for _, row := range rows {
+		events = append(events, outboxrelay.BroadcastEvent{
+			EventID:     row.EventID,
+			EventType:   row.EventType,
+			OccurredAt:  row.OccurredAt,
+			RoomID:      row.RoomID,
+			RoomVersion: row.RoomVersion,
+			Payload:     []byte(row.OutboxContent),
+		})
+	}
+	return events, nil
+}
+
+// SELECT event_id, event_type, occurred_at, room_id, room_version, recipient_user_id, event_sequence, outbox_content
+// FROM outbox_events WHERE recipient_user_id IS NOT NULL AND published_at IS NULL
+// ORDER BY room_id, event_sequence LIMIT $1 FOR UPDATE SKIP LOCKED;
+//
+// Within a room, events go out in event_sequence order, the order the room's
+// row lock gave them. occurred_at is the transaction's start time, so two
+// transactions of one room can hold it in the opposite order.
+func (s *Store) PendingRecipientOutboxEvents(limit int) ([]outboxrelay.RecipientEvent, error) {
+	var rows []outboxRow
+	err := s.db.Raw(
+		`SELECT event_id, event_type, occurred_at, room_id, room_version, recipient_user_id, event_sequence, outbox_content FROM outbox_events
+		 WHERE recipient_user_id IS NOT NULL AND published_at IS NULL
+		 ORDER BY room_id, event_sequence LIMIT ? FOR UPDATE SKIP LOCKED`, limit,
+	).Scan(&rows).Error
+	if err != nil {
+		return nil, err
+	}
+	events := make([]outboxrelay.RecipientEvent, 0, len(rows))
+	for _, row := range rows {
+		seq := int64(0)
+		if row.EventSequence != nil {
+			seq = *row.EventSequence
+		}
+		recipientID := int64(0)
+		if row.RecipientUserID != nil {
+			recipientID = *row.RecipientUserID
+		}
+		events = append(events, outboxrelay.RecipientEvent{
+			EventID:         row.EventID,
+			EventType:       row.EventType,
+			OccurredAt:      row.OccurredAt,
+			RoomID:          row.RoomID,
+			RoomVersion:     row.RoomVersion,
+			RecipientUserID: recipientID,
+			Sequence:        seq,
+			Payload:         []byte(row.OutboxContent),
+		})
+	}
+	return events, nil
+}
+
+// UPDATE outbox_events SET published_at = now() WHERE event_id = $1;
+func (s *Store) MarkPublished(eventID string) error {
+	return s.db.Exec("UPDATE outbox_events SET published_at = now() WHERE event_id = ?", eventID).Error
 }
 
 // SELECT recipient_user_id, event_sequence, event_type, outbox_content FROM outbox_events WHERE room_id = 1 AND recipient_user_id IS NOT NULL AND published_at IS NULL ORDER BY event_sequence;

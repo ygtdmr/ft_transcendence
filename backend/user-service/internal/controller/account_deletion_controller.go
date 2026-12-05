@@ -94,10 +94,13 @@ func (h *AccountDeletionController) remove(c *gin.Context) error {
 	return nil
 }
 
-// clearSessionCookies expires ft_session and ft_refresh on their original paths.
+// clearSessionCookies expires ft_session and ft_refresh on their original paths,
+// and the script-readable ft_signed_in hint Auth issues beside them.
 func clearSessionCookies(c *gin.Context) {
 	for _, cookie := range []struct{ name, path string }{{"ft_session", "/"}, {"ft_refresh", "/api/v1/auth/refresh"}} {
 		http.SetCookie(c.Writer, &http.Cookie{Name: cookie.name, Value: "", Path: cookie.path, MaxAge: -1,
 			HttpOnly: true, Secure: true, SameSite: http.SameSiteLaxMode})
 	}
+	http.SetCookie(c.Writer, &http.Cookie{Name: "ft_signed_in", Value: "", Path: "/", MaxAge: -1,
+		Secure: true, SameSite: http.SameSiteLaxMode})
 }

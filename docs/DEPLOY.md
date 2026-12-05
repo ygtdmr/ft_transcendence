@@ -15,8 +15,8 @@ The backend answers on `https://localhost:8443` (`INGRESS_PORT` in `.env` change
 
 | Container | Image | Role |
 | --- | --- | --- |
-| `ingress` | `nginxinc/nginx-unprivileged` | TLS, the public allowlist (`/api/` to the Web BFF, the two sockets, the avatar files), the cross-site write rule. The only published port, on `127.0.0.1`. |
-| `web-bff` | built from `backend/web-bff` | The browser's REST entry (#88): origin check, session check through Auth, then the route table to Auth, User, Stats and Game Session. One public listener, no private one. |
+| `ingress` | `nginxinc/nginx-unprivileged` with the frontend's build (`deploy/ingress/Dockerfile`) | TLS, the frontend, the public allowlist (`/api/` to the Web BFF, the two sockets, the avatar files), the cross-site write rule. The only published port, on `127.0.0.1`. |
+| `web-bff` | built from `backend/web-bff` | The browser's REST entry (#88): origin check, session check through Auth, then the route table to Auth, User, Stats and Game Session, and room presence composed from Game Session members and User Service presence. One public listener, no private one. |
 | `auth-service`, `user-service`, `stats-service`, `game-session` | built from `backend/<service>` | One public listener (8080) and one private listener (8081, `/internal/v1`). |
 | `game-gateway`, `notification-gateway` | built from `backend/<service>` | The room socket and the notification socket, plus a private listener. |
 | `postgres` | `postgres:17.12-alpine` | One database and one login role per service. |
@@ -27,8 +27,18 @@ User Service and Stats apply their embedded migrations when they start (`MIGRATE
 left out: it is optional and never holds durable state. The tables, columns and keys of the four databases are in
 `docs/SCHEMA.md`, generated from the migrations by `make schema-doc` (`make schema-doc-check` fails when it is stale, and `make release-check` runs that check, so a migration without a regenerated document fails the release check).
 
-The frontend is not served yet: it is not on an integration branch. When it lands, its static root and the
-`try_files` fallback go into `deploy/ingress/nginx.conf`.
+The frontend (`frontend/`, a React single-page app) is built into the ingress image: `deploy/ingress/Dockerfile`
+runs `npm ci` and `npm run build` with `frontend/` as the build context (so nothing of the backend, `secrets/` or
+`certs/` reaches the builder) and copies the result next to nginx, so `make up` serves the app and the API from one
+origin, which is what the frontend expects (`/api` and `/ws` are same-origin; the session cookie is the only
+credential). `index.html` answers only the app's own routes (`/`, `/login`, `/register`, `/lobby`, `/privacy`, `/terms`
+and `/room/<id>`, from `frontend/src/shared/constants/routes.ts`) and is never cached; the hashed build files under
+`/assets/` are cached for good; every other path is still a 404, so a new route in the app needs its pattern added
+to `deploy/ingress/nginx.conf`. The app's page has its own Content-Security-Policy: its own script only (no inline
+script, no `eval`), the Google Fonts stylesheet and fonts, `blob:`/`data:` images for avatar previews, and inline
+styles, which Font Awesome injects; everything else keeps the policy that runs nothing. The page loads its font from
+Google, so a visitor's address reaches Google; serving the font from the image would avoid that. `make up` builds it
+in about 35 seconds; the frontend's own development server and mocks are described in `frontend/README.md`.
 
 ## RabbitMQ topology
 
@@ -108,7 +118,7 @@ overwrites anything. Nothing secret is in an image, a Compose file or `VITE_*`.
 
 | File | Used by |
 | --- | --- |
-| `credentials/<caller>-to-<receiver>` (15) | the caller's outbound credential and the receiver's inbound credential for that caller |
+| `credentials/<caller>-to-<receiver>` (16) | the caller's outbound credential and the receiver's inbound credential for that caller |
 | `db/<service>.password` (4), `postgres_superuser` | PostgreSQL roles |
 | `env/<service>.env` | `DATABASE_URL`, and `RABBITMQ_URL` (the service's own broker account) for Stats; the two gateways have no database, their files hold only `RABBITMQ_URL` |
 | `rabbitmq/<service>.password` (3) | the service's broker account, read by the broker (below) |
@@ -116,12 +126,12 @@ overwrites anything. Nothing secret is in an image, a Compose file or `VITE_*`.
 | `google_client_secret` | Auth's Google client secret, mounted as `GOOGLE_CLIENT_SECRET_FILE` (empty: sign-in off) |
 | `rabbitmq_password`, `rabbitmq.conf` | the operator account of the broker, which no service uses |
 
-The 15 pairs: `auth-service` to `user-service`, `game-session`, `game-gateway`, `notification-gateway`;
+The 16 pairs: `auth-service` to `user-service`, `game-session`, `game-gateway`, `notification-gateway`;
 `user-service` to `auth-service`, `game-gateway`, `notification-gateway`, `stats-service`, `game-session`;
-`game-session` to `user-service`; `stats-service`, `game-gateway`, `notification-gateway`, `web-bff` to
-`auth-service`; `game-gateway` to `game-session`. A credential works for one receiver and the scopes that receiver
-grants that caller; there is no shared secret. The Web BFF holds one credential, for Auth's `session.validate`.
-Its `presence.read` call to User Service gets its pair when that route is added to the BFF.
+`game-session` to `user-service`; `web-bff` to `user-service`; `stats-service`, `game-gateway`,
+`notification-gateway`, `web-bff` to `auth-service`; `game-gateway` to `game-session`. A credential works for one
+receiver and the scopes that receiver grants that caller; there is no shared secret. The Web BFF holds two
+credentials: one for Auth's `session.validate` and one for User Service's `presence.read`, which room presence uses.
 
 **Broker accounts (#189).** Each service that connects to RabbitMQ has its own account, and the account may touch
 only what the service needs. `deploy/rabbitmq/accounts.tsv` is the single source: for each service the three
@@ -257,7 +267,8 @@ and versions leave the machine. An advisory the team decides does not apply goes
 its reason; it is still printed. The `vulnerability-scan` job of the `backend-check` workflow runs it on every backend
 change, as its own job, because the advisory database changes without a commit.
 
-`make security-test` runs 132 checks against the running stack: TLS versions and headers, cookie attributes,
+`make security-test` runs 148 checks against the running stack: TLS versions and headers, the frontend's routes
+and its page's Content-Security-Policy, cookie attributes,
 CSRF/CORS/WebSocket origin, private listeners unreachable from the ingress, credentials and scopes, injection and
 oversized input, rate limits, profile IDOR, container, database and broker least privilege, and no secret in any log or
 tracked file. It restarts Auth first because rate-limit counters live in memory.
@@ -278,7 +289,8 @@ any step failed **or any test was skipped**, because a skipped real-dependency t
 (`RELEASE_ALLOW_SKIPS=1` reports skips without failing). `scripts/release-check.sh` without `--stack` runs the modules
 only.
 
-It does not prove behaviour under representative load, a real Google sign-in, the frontend, a second gateway
+It does not prove behaviour under representative load, a real Google sign-in, the frontend's flows in a browser
+(#26; the stack only checks that the app is served, under its policy), a second gateway
 instance or an upgrade with a new migration; the report says so.
 
 ## Real certificates
@@ -286,8 +298,33 @@ instance or an upgrade with a new migration; the report says so.
 `make up` creates a self-signed certificate (`certs/`), which browsers warn about. For a real deployment put a CA
 certificate at `certs/server.crt` and `certs/server.key` (the same file names) and set `PUBLIC_BASE_URL` in `.env`
 to the public `https://` origin: the gateways refuse any other `Origin`, and Auth builds the Google redirect URI
-from it. Google sign-in is off until `GOOGLE_CLIENT_ID` is set in `.env` and the client secret is written to
-`secrets/google_client_secret`; Auth refuses to start with only one of the two.
+from it. Google sign-in then needs that origin's redirect URI, see below.
+
+## Google sign-in
+
+Google sign-in is off until `GOOGLE_CLIENT_ID` is set in `.env` and the client secret is written to
+`secrets/google_client_secret`; Auth refuses to start with only one of the two. To turn it on:
+
+1. In the Google Cloud console, create a project and configure the OAuth consent screen as **External**. Auth asks
+   only for `openid`, `email` and `profile`, which are not sensitive scopes, so the app can be set to
+   **In production** without Google's verification; while it is in **Testing**, only the listed test users can
+   sign in.
+2. Create an OAuth client ID of type **Web application** with this authorized redirect URI, built from
+   `PUBLIC_BASE_URL` (Google compares it exactly, port included):
+   `{PUBLIC_BASE_URL}/api/v1/auth/oauth/google/callback`, by default
+   `https://localhost:8443/api/v1/auth/oauth/google/callback`.
+3. Put `GOOGLE_CLIENT_ID=<id>.apps.googleusercontent.com` in `.env`.
+4. Write the client secret into `secrets/google_client_secret` with an editor, not with `echo`, so it stays out of
+   the shell history: `chmod 600` the file first, and `chmod 444` it afterwards so the service user in the
+   container can read it. Surrounding whitespace is ignored. Neither file is tracked by Git.
+5. Run `make up` (or `docker compose up -d auth-service` on a running stack).
+
+`curl -k -D - -o /dev/null https://localhost:8443/api/v1/auth/oauth/google/authorize` then answers `302` to
+`accounts.google.com` with that `redirect_uri`, PKCE (`S256`) and a `state`, and sets the `ft_oauth` cookie. A
+`redirect_uri_mismatch` page on Google means the registered URI and `PUBLIC_BASE_URL` differ. The first sign-in
+creates an account without a password and a lowercase username derived from the Google name; a later sign-in with
+the same Google account opens a new session of that account. No automated test signs in at Google: the provider is
+replaced by a stub in Auth's tests, and the full flow is checked by hand in a browser.
 
 ## Known gaps (stated, not hidden)
 
@@ -295,7 +332,6 @@ from it. Google sign-in is off until `GOOGLE_CLIENT_ID` is set in `.env` and the
 | --- | --- | --- |
 | No service publishes yet (#171, #141) | Topology is in place: exchanges, dead-letter routing, Stats bindings, and TTL policy. Notification Gateway binds its own queue at runtime. No service publishes yet — Game Session's outbox relay (#171) and User Service's (#141) don't exist, so no event flows: room events never reach the room socket and social events never reach the notification socket. The Game Gateway (#89) declares its own queue and binds it to `room.events`; until that exchange exists and Game Session's relay publishes to it, it logs `room_event_consumer_disconnected` with backoff, and room sockets are admitted but receive nothing. Pending for #189: retry/backoff, dead-letter replay tooling, and the Game Gateway's room.events (#89, #341). | zehraxaa |
 | Game Session trusts `X-User-Id` on its public listener, with no service credential (decision on #304, option A) | Isolation holds the line: only the Web BFF can connect (`PUBLIC_HOST` on `game-rest`, see Networks), and `make security-test` checks it. What it does not cover is the Web BFF itself: a compromised BFF could act as any user in the room routes. If that is not acceptable later, the BFF sends a credential and Game Session checks it with its existing `RequireScope`. `PUBLIC_HOST` is a Game Session change that the stack depends on. | ygtdmr (BFF), BercemES (Game Session) |
-| The Web BFF does not serve `GET /api/v2/rooms/{room_id}/presence` yet | The route is answered 404 until the BFF composes Game Session members with User Service presence; its `web-bff` to `user-service` pair is added then. | ygtdmr |
 | REST services have not adopted the shared origin guard (#2) | The ingress enforces the contract's cross-site rule; the services behind it do not. | service owners |
 | `DATABASE_URL` and `RABBITMQ_URL` come from the environment (#157 F4) | Visible to anyone who can run `docker inspect` on the host. Auth's signing key and Google secret are files since #303; User, Stats and Game Session have no `_FILE` form for the database URL yet. | service owners |
 | One instance of each service | The Game Gateway contract assumes a single instance. | contract |

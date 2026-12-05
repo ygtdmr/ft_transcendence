@@ -12,7 +12,7 @@ var usernamePattern = regexp.MustCompile(`^[A-Za-z0-9_]{3,20}$`)
 //
 // Parameters:
 //
-//   - input: Registration fields; email and username are trimmed, while the password is preserved exactly and measured in bytes.
+//   - input: Registration fields; email and username are trimmed and the username is lowercased, while the password is preserved exactly and measured in bytes.
 //
 // It returns normalized input, or a zero RegisterInput for the first invalid field.
 //
@@ -33,6 +33,7 @@ func ValidateRegister(input RegisterInput) (RegisterInput, error) {
 	if !usernamePattern.MatchString(input.Username) {
 		return RegisterInput{}, ErrInvalidUsername
 	}
+	input.Username = strings.ToLower(input.Username)
 
 	if len(input.Password) < 8 || len(input.Password) > 72 {
 		return RegisterInput{}, ErrInvalidPassword

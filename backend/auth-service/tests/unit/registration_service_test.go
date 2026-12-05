@@ -30,7 +30,8 @@ import (
 //
 // Expected output:
 //
-//   - Email and username are trimmed while case and password whitespace are preserved.
+//   - Email and username are trimmed, the username is lowercased, and the email case and
+//     password whitespace are preserved.
 //   - Valid boundary passwords return nil; invalid fields match ErrInvalidEmail,
 //     ErrInvalidUsername or ErrInvalidPassword.
 func TestRegisterValidation(t *testing.T) {
@@ -116,7 +117,7 @@ func checkRegisterNormalization(t *testing.T) {
 	input := testutil.ValidInput()
 	input.Email, input.Username, input.Password = " Player@Example.com ", " Player_One ", "  password  "
 	got, err := service.ValidateRegister(input)
-	if err != nil || got.Email != "Player@Example.com" || got.Username != "Player_One" || got.Password != input.Password {
+	if err != nil || got.Email != "Player@Example.com" || got.Username != "player_one" || got.Password != input.Password {
 		t.Fatalf("normalization: %+v", err)
 	}
 }

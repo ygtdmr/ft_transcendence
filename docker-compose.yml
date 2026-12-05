@@ -91,6 +91,7 @@ services:
       - rabbitmq-account-stats-service
       - rabbitmq-account-notification-gateway
       - rabbitmq-account-game-gateway
+      - rabbitmq-account-game-session
     # The definitions are imported once the broker is up, on every start (an import
     # only adds and is repeatable), then the service accounts are created or brought up
     # to date (create-accounts.sh, repeatable too). The broker's own load_definitions
@@ -227,6 +228,7 @@ services:
       AVATAR_BASE_URL: *public_base_url
       AUTH_SERVICE_CREDENTIAL_FILE: /run/secrets/auth-service-to-user-service
       GAME_SESSION_CREDENTIAL_FILE: /run/secrets/game-session-to-user-service
+      WEB_BFF_CREDENTIAL_FILE: /run/secrets/web-bff-to-user-service
       AUTH_INTERNAL_URL: http://auth-service.private:8081
       AUTH_SERVICE_OUTBOUND_CREDENTIAL_FILE: /run/secrets/user-service-to-auth-service
       GAME_GATEWAY_INTERNAL_URLS: http://game-gateway.private:8081
@@ -240,6 +242,7 @@ services:
     secrets:
       - auth-service-to-user-service
       - game-session-to-user-service
+      - web-bff-to-user-service
       - user-service-to-auth-service
       - user-service-to-game-gateway
       - user-service-to-notification-gateway
@@ -312,9 +315,11 @@ services:
       - user-service-to-game-session
       - game-gateway-to-game-session
       - game-session-to-user-service
+      - rabbitmq-account-game-session
     depends_on:
       postgres: {condition: service_healthy}
       game-migrate: {condition: service_completed_successfully}
+      rabbitmq: {condition: service_healthy}
     # Not on edge. Its public listener takes the caller from X-User-Id, so it must
     # answer only the Web BFF, which sets the header from a validated session. That
     # listener is bound to the game-rest address, which only the BFF shares; the
@@ -341,6 +346,10 @@ services:
       AUTH_INTERNAL_URL: http://auth-service.private:8081
       AUTH_SERVICE_OUTBOUND_CREDENTIAL_FILE: /run/secrets/web-bff-to-auth-service
       AUTH_INTERNAL_TIMEOUT: 3s
+      # Room presence: User Service's private listener (scope presence.read).
+      USER_INTERNAL_URL: http://user-service.private:8081
+      USER_SERVICE_OUTBOUND_CREDENTIAL_FILE: /run/secrets/web-bff-to-user-service
+      USER_INTERNAL_TIMEOUT: 3s
       # The services' public listeners, reached on private so that they need not be
       # on the network the ingress is on.
       AUTH_PUBLIC_URL: http://auth-service.private:8080
@@ -349,6 +358,7 @@ services:
       GAME_PUBLIC_URL: http://game-session.rest:8080
     secrets:
       - web-bff-to-auth-service
+      - web-bff-to-user-service
     depends_on:
       - auth-service
     networks:
@@ -428,7 +438,9 @@ services:
   # --- Ingress: the only published port ---------------------------------------------
   ingress:
     <<: *hardened
-    image: nginxinc/nginx-unprivileged:1.29-alpine
+    # nginx with the frontend's production build in it (deploy/ingress/Dockerfile).
+    build: {context: ./frontend, dockerfile: ../deploy/ingress/Dockerfile}
+    image: ft-transcendence/ingress:local
     ports:
       - "127.0.0.1:${INGRESS_PORT:-8443}:8443"
     volumes:
@@ -481,9 +493,11 @@ secrets:
   rabbitmq-account-stats-service:          {file: ./secrets/rabbitmq/stats-service.password}
   rabbitmq-account-notification-gateway:   {file: ./secrets/rabbitmq/notification-gateway.password}
   rabbitmq-account-game-gateway:           {file: ./secrets/rabbitmq/game-gateway.password}
+  rabbitmq-account-game-session:           {file: ./secrets/rabbitmq/game-session.password}
   jwt_secret:                {file: ./secrets/jwt_secret}
   google_client_secret:      {file: ./secrets/google_client_secret}
   web-bff-to-auth-service:                {file: ./secrets/credentials/web-bff-to-auth-service}
+  web-bff-to-user-service:                {file: ./secrets/credentials/web-bff-to-user-service}
   auth-service-to-user-service:          {file: ./secrets/credentials/auth-service-to-user-service}
   auth-service-to-game-session:           {file: ./secrets/credentials/auth-service-to-game-session}
   auth-service-to-game-gateway:           {file: ./secrets/credentials/auth-service-to-game-gateway}

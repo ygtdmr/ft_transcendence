@@ -179,9 +179,34 @@ func (s *AuthService) createGoogleAccount(ctx context.Context, identity GoogleId
 	return model.User{}, ErrUsernameTaken
 }
 
+// latinFolds spells accented Latin letters, including all of Turkish, with
+// ASCII letters, so "Yiğit" gives "Yigit" rather than "Yiit".
+var latinFolds = func() map[rune]string {
+	folds := map[rune]string{}
+	for _, f := range []struct{ from, to string }{
+		{"ÀÁÂÃÄÅĀĂĄ", "A"}, {"àáâãäåāăą", "a"}, {"ÇĆĈĊČ", "C"}, {"çćĉċč", "c"},
+		{"ĎĐÐ", "D"}, {"ďđð", "d"}, {"ÈÉÊËĒĔĖĘĚ", "E"}, {"èéêëēĕėęě", "e"},
+		{"ĜĞĠĢ", "G"}, {"ĝğġģ", "g"}, {"ĤĦ", "H"}, {"ĥħ", "h"},
+		{"ÌÍÎÏĨĪĬĮİ", "I"}, {"ìíîïĩīĭįı", "i"}, {"Ĵ", "J"}, {"ĵ", "j"},
+		{"Ķ", "K"}, {"ķ", "k"}, {"ĹĻĽĿŁ", "L"}, {"ĺļľŀł", "l"},
+		{"ÑŃŅŇ", "N"}, {"ñńņňŉ", "n"}, {"ÒÓÔÕÖØŌŎŐ", "O"}, {"òóôõöøōŏő", "o"},
+		{"ŔŖŘ", "R"}, {"ŕŗř", "r"}, {"ŚŜŞŠȘ", "S"}, {"śŝşšș", "s"},
+		{"ŢŤŦȚ", "T"}, {"ţťŧț", "t"}, {"ÙÚÛÜŨŪŬŮŰŲ", "U"}, {"ùúûüũūŭůűų", "u"},
+		{"Ŵ", "W"}, {"ŵ", "w"}, {"ÝŶŸ", "Y"}, {"ýÿŷ", "y"}, {"ŹŻŽ", "Z"}, {"źżž", "z"},
+		{"Æ", "AE"}, {"æ", "ae"}, {"Œ", "OE"}, {"œ", "oe"}, {"Þ", "TH"}, {"þ", "th"}, {"ß", "ss"},
+	} {
+		for _, r := range f.from {
+			folds[r] = f.to
+		}
+	}
+
+	return folds
+}()
+
 // usernameBase derives a username stem from the Google name, or else from the
-// email local part. Letters and digits are kept; spaces, dots and dashes
-// become underscores; other characters are dropped.
+// email local part, in lowercase. Letters and digits are kept, accented Latin
+// letters as their ASCII spelling; spaces, dots and dashes become underscores;
+// other characters are dropped.
 func usernameBase(name, email string) string {
 	for _, source := range []string{name, strings.SplitN(email, "@", 2)[0]} {
 		var b strings.Builder
@@ -189,6 +214,8 @@ func usernameBase(name, email string) string {
 			switch {
 			case r < 128 && (r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9'):
 				b.WriteRune(r)
+			case latinFolds[r] != "":
+				b.WriteString(latinFolds[r])
 			case r == ' ' || r == '.' || r == '-' || r == '_':
 				if b.Len() > 0 && !strings.HasSuffix(b.String(), "_") {
 					b.WriteByte('_')
@@ -200,7 +227,7 @@ func usernameBase(name, email string) string {
 			stem = strings.TrimRight(stem[:usernameMaxLength], "_")
 		}
 		if len(stem) >= 3 {
-			return stem
+			return strings.ToLower(stem)
 		}
 	}
 

@@ -101,6 +101,7 @@ start_dependencies() {
 	export GS_DB="postgres://svc:itest-pass@127.0.0.1:$PGP/gs?sslmode=disable"
 	export RABBITMQ_TEST_URL="amqp://svc:itest-pass@127.0.0.1:$MQP/"
 	export STATS_TEST_RABBITMQ_URL=$RABBITMQ_TEST_URL RABBITMQ_TEST_CONTAINER=$MQ
+	export GS_RABBITMQ=$RABBITMQ_TEST_URL
 	export REDIS_TEST_URL="redis://:itest-pass@127.0.0.1:$RDP/0" REDIS_TEST_CONTAINER=$RD
 	export REDIS_TEST_URL_NO_AOF="redis://127.0.0.1:$RPP/0"
 }
@@ -201,7 +202,7 @@ fi
 say "## Not proven by this run"
 say ""
 say "- Behaviour under representative load, and several users on different clients playing real games."
-say "- A real Google sign-in, and the frontend (not served by the stack yet)."
+say "- A real Google sign-in, and the frontend's flows in a browser (#26; the security test only checks that the app is served)."
 say "- A second gateway instance (the contract assumes one), and a real upgrade with a new migration."
 [ "$WITH_STACK" = 1 ] || say "- The running stack: run with \`--stack\` for the security test, the integration test, the flows test, the rotation drill and the outage drill."
 say ""

@@ -41,8 +41,9 @@ func patchProfile(handler http.Handler, owner int64, body string) (friendRespons
 //
 // Expected output: 200 with the own profile and the trimmed new name; one
 // user.profile.updated with the user, active friends and pending-request
-// peers as recipients; a letter-case change is a change; the same name or an
-// omitted username changes nothing and records no event.
+// peers as recipients; a name in another letter case is stored in lowercase,
+// so it, the same name or an omitted username changes nothing and records no
+// event.
 func TestProfileUpdatePostgres(t *testing.T) {
 	pool := schemaPool(t)
 	seedProfiles(t, pool, 3, 7, 9, 12)
@@ -69,18 +70,15 @@ func TestProfileUpdatePostgres(t *testing.T) {
 		t.Fatalf("event = %s", raw)
 	}
 
-	if response, data := patchProfile(handler, 3, `{"username":"New_Name"}`); response.status != http.StatusOK || data["username"] != "New_Name" {
-		t.Fatalf("case change = %d %s", response.status, response.raw)
-	}
-	for _, body := range []string{`{"username":"New_Name"}`, `{}`} {
-		if response, data := patchProfile(handler, 3, body); response.status != http.StatusOK || data["username"] != "New_Name" {
+	for _, body := range []string{`{"username":"New_Name"}`, `{"username":"new_name"}`, `{}`} {
+		if response, data := patchProfile(handler, 3, body); response.status != http.StatusOK || data["username"] != "new_name" {
 			t.Fatalf("%s = %d %s", body, response.status, response.raw)
 		}
 	}
-	if n := count(t, pool, `SELECT count(*) FROM outbox WHERE event_type = 'user.profile.updated'`); n != 2 {
-		t.Fatalf("events = %d, want 2", n)
+	if n := count(t, pool, `SELECT count(*) FROM outbox WHERE event_type = 'user.profile.updated'`); n != 1 {
+		t.Fatalf("events = %d, want 1", n)
 	}
-	if got := queryString(t, pool, "SELECT username FROM profiles WHERE user_id = 3"); got != "New_Name" {
+	if got := queryString(t, pool, "SELECT username FROM profiles WHERE user_id = 3"); got != "new_name" {
 		t.Fatalf("stored username = %q", got)
 	}
 }

@@ -14,33 +14,49 @@ import (
 
 type Config struct {
 	DatabaseURL           string
+	RabbitMQURL           string
 	Port                  int
 	PublicHost            string
 	InternalPort          int
 	InternalHost          string
 	TickInterval          time.Duration
 	Penalty               *room.PenaltyConfig
-	ServiceTokens         map[string]string
+	ServiceTokens         map[string][]string
 	UserServiceURL        string
 	UserServiceCredential string
 }
 
-func loadServiceTokens() (map[string]string, error) {
-	tokens := map[string]string{}
-	for serviceName, envName := range map[string]string{
-		"auth-service": "AUTH_SERVICE_CREDENTIAL_FILE",
-		"user-service": "USER_SERVICE_CREDENTIAL_FILE",
-		"game-gateway": "GAME_GATEWAY_CREDENTIAL_FILE",
-	} {
-		path := os.Getenv(envName)
-		if path == "" {
-			continue
+// callerCredentialFiles lists, per private caller, the variables naming its
+// current and previous credential files. Two entries allow a rotation without
+// downtime: install the new credential, switch the caller, then remove the
+// previous one.
+var callerCredentialFiles = map[string][2]string{
+	"auth-service": {"AUTH_SERVICE_CREDENTIAL_FILE", "AUTH_SERVICE_PREVIOUS_CREDENTIAL_FILE"},
+	"user-service": {"USER_SERVICE_CREDENTIAL_FILE", "USER_SERVICE_PREVIOUS_CREDENTIAL_FILE"},
+	"game-gateway": {"GAME_GATEWAY_CREDENTIAL_FILE", "GAME_GATEWAY_PREVIOUS_CREDENTIAL_FILE"},
+}
+
+// loadServiceTokens reads each caller's current and previous credential files.
+// A caller whose variables are unset is omitted, so no private route accepts it.
+// An unreadable or empty file is an error naming the variable only.
+func loadServiceTokens() (map[string][]string, error) {
+	tokens := map[string][]string{}
+	for serviceName, envNames := range callerCredentialFiles {
+		for _, envName := range envNames {
+			path := os.Getenv(envName)
+			if path == "" {
+				continue
+			}
+			content, err := os.ReadFile(path)
+			if err != nil {
+				return nil, errors.New(envName + " could not be read: " + err.Error())
+			}
+			token := strings.TrimSpace(string(content))
+			if token == "" {
+				return nil, errors.New(envName + " is empty")
+			}
+			tokens[serviceName] = append(tokens[serviceName], token)
 		}
-		content, err := os.ReadFile(path)
-		if err != nil {
-			return nil, errors.New(envName + " could not be read: " + err.Error())
-		}
-		tokens[serviceName] = strings.TrimSpace(string(content))
 	}
 	return tokens, nil
 }
@@ -69,13 +85,17 @@ func loadUserServiceConfig(cfg *Config) error {
 func Load() (Config, error) {
 	cfg := Config{
 		DatabaseURL:   os.Getenv("DATABASE_URL"),
+		RabbitMQURL:   os.Getenv("RABBITMQ_URL"),
 		Port:          8083,
 		InternalPort:  8093,
 		TickInterval:  time.Second,
-		ServiceTokens: map[string]string{},
+		ServiceTokens: map[string][]string{},
 	}
 	if cfg.DatabaseURL == "" {
 		return Config{}, errors.New("DATABASE_URL is required")
+	}
+	if cfg.RabbitMQURL == "" {
+		return Config{}, errors.New("RABBITMQ_URL is required")
 	}
 	if raw := os.Getenv("PORT"); raw != "" {
 		port, err := strconv.Atoi(raw)

@@ -13,7 +13,10 @@ package gatewayauth_test
 //     user is not told, and the friendship comes back only when neither user blocks the other.
 //  4. Presence follows the user's sockets on both gateways, and while one gateway's registry
 //     cannot be read it is unknown (503), never offline.
-//  5. A member the host kicks loses access at once: every room socket of theirs closes with the
+//  5. Room presence (GET /api/v2/rooms/{room_id}/presence, composed by the Web BFF) lists the
+//     room's members with the same global presence, only to members, and is 503 while User
+//     Service is down (#88).
+//  6. A member the host kicks loses access at once: every room socket of theirs closes with the
 //     contract's 4403 KICKED_FROM_ROOM (Bruno: 01 - Room Lobby, kick-member), their other sockets
 //     and the host's stay open, and they may join again (#89).
 //
@@ -198,7 +201,59 @@ func TestReleaseFlows(t *testing.T) {
 		expectPresence(t, q, p, false, "once the Notification Gateway is back")
 	})
 
-	mustRun(t, "5. a kicked member's room sockets close with 4403, and nothing else of theirs", func(t *testing.T) {
+	mustRun(t, "5. room presence lists the members with their global presence, only to members", func(t *testing.T) {
+		status, body := gameREST(t, p, "/api/v2/rooms", `{"max_players":4}`)
+		m := roomIDPattern.FindStringSubmatch(body)
+		if status != 201 || m == nil {
+			t.Fatalf("create room: %d %s", status, body)
+		}
+		room := m[1]
+		t.Cleanup(func() { writeAs(p, "DELETE", "/api/v2/rooms/"+room+"/members/me") })
+
+		if status, _, body := roomPresence(t, q, room); status != 403 || errorCodeOf(body) != "NOT_ROOM_MEMBER" {
+			t.Fatalf("room presence for a non-member: %d %s, want 403 NOT_ROOM_MEMBER", status, body)
+		}
+		if status, _, body := roomPresence(t, q, "999999999"); status != 404 || errorCodeOf(body) != "ROOM_NOT_FOUND" {
+			t.Fatalf("room presence for a missing room: %d %s, want 404 ROOM_NOT_FOUND", status, body)
+		}
+		if status, body := gameREST(t, q, "/api/v2/rooms/"+room+"/members", `{}`); status != 201 {
+			t.Fatalf("%s joins the room: %d %s", q.name, status, body)
+		}
+		t.Cleanup(func() { writeAs(q, "DELETE", "/api/v2/rooms/"+room+"/members/me") })
+
+		expectRoomPresence(t, p, room, map[int64]bool{p.userID: false, q.userID: false}, "with no socket")
+
+		qNote := openSocket(t, notifications, q)
+		defer qNote.close()
+		qNote.frame(t, "notifications.ready")
+		expectRoomPresence(t, p, room, map[int64]bool{p.userID: false, q.userID: true}, "with only "+q.name+"'s notification socket open")
+
+		pRoom := openSocket(t, roomPrefix+room, p)
+		defer pRoom.close()
+		pNote := openSocket(t, notifications, p)
+		defer pNote.close()
+		expectRoomPresence(t, q, room, map[int64]bool{p.userID: true, q.userID: true}, "with both of "+p.name+"'s sockets open")
+		pRoom.close()
+		expectRoomPresence(t, q, room, map[int64]bool{p.userID: true, q.userID: true}, "after "+p.name+"'s room socket closed and the notification socket stayed")
+		pNote.close()
+		expectRoomPresence(t, q, room, map[int64]bool{p.userID: false, q.userID: true}, "after "+p.name+"'s last socket closed (still a member)")
+
+		stopService(t, "user-service")
+		var last string
+		if !eventuallyTrue(30*time.Second, func() bool {
+			status, _, body := roomPresence(t, q, room)
+			last = fmt.Sprintf("%d %s", status, body)
+
+			return status == 503 && errorCodeOf(body) == "SERVICE_UNAVAILABLE"
+		}) {
+			t.Fatalf("room presence with User Service down: %s, want 503 SERVICE_UNAVAILABLE, never offline", last)
+		}
+		compose(t, "start", "user-service")
+		waitReady(t)
+		expectRoomPresence(t, p, room, map[int64]bool{p.userID: false, q.userID: true}, "once User Service is back")
+	})
+
+	mustRun(t, "6. a kicked member's room sockets close with 4403, and nothing else of theirs", func(t *testing.T) {
 		status, body := gameREST(t, p, "/api/v2/rooms", `{"max_players":4}`)
 		m := roomIDPattern.FindStringSubmatch(body)
 		if status != 201 || m == nil {
@@ -247,7 +302,7 @@ func TestReleaseFlows(t *testing.T) {
 		}
 	})
 
-	t.Run("6. no service panicked", func(t *testing.T) {
+	t.Run("7. no service panicked", func(t *testing.T) {
 		cmd := exec.Command("docker", "compose", "logs", "--no-color", "--since", logsFrom)
 		cmd.Dir = repoRoot
 		logs, err := cmd.CombinedOutput()
@@ -262,6 +317,52 @@ func TestReleaseFlows(t *testing.T) {
 }
 
 // --- Steps and the stack ---------------------------------------------------------------------
+
+// roomPresence reads GET /api/v2/rooms/{room}/presence as who: the status, the members' presence
+// by user id in the order received, and the raw body.
+func roomPresence(t *testing.T, who session, room string) (int, []roomMember, string) {
+	t.Helper()
+	status, body, _ := api("GET", "/api/v2/rooms/"+room+"/presence", who.cookie(), nil, nil)
+	var answer struct {
+		Data struct {
+			Members []roomMember `json:"members"`
+		} `json:"data"`
+	}
+	if status == 200 {
+		if err := json.Unmarshal([]byte(body), &answer); err != nil {
+			t.Fatalf("room presence is not JSON: %v: %s", err, body)
+		}
+	}
+
+	return status, answer.Data.Members, body
+}
+
+type roomMember struct {
+	UserID   int64 `json:"user_id"`
+	IsOnline bool  `json:"is_online"`
+}
+
+// expectRoomPresence waits until viewer sees exactly want, members in ascending user id order.
+func expectRoomPresence(t *testing.T, viewer session, room string, want map[int64]bool, when string) {
+	t.Helper()
+	var last string
+	if !eventuallyTrue(10*time.Second, func() bool {
+		status, members, body := roomPresence(t, viewer, room)
+		last = fmt.Sprintf("%d %s", status, body)
+		if status != 200 || len(members) != len(want) {
+			return false
+		}
+		for i, member := range members {
+			if online, ok := want[member.UserID]; !ok || online != member.IsOnline || (i > 0 && members[i-1].UserID >= member.UserID) {
+				return false
+			}
+		}
+
+		return true
+	}) {
+		t.Fatalf("room presence %s: %s, want %v in ascending user id order", when, last, want)
+	}
+}
 
 // mustRun runs one step and ends the test if it failed: each step builds on what the last one left.
 func mustRun(t *testing.T, name string, step func(t *testing.T)) {

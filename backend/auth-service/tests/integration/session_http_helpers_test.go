@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -37,7 +38,13 @@ func credentialCookies(t *testing.T, response *httptest.ResponseRecorder) map[st
 	t.Helper()
 	checkNoStore(t, response)
 	cookies := make(map[string]*http.Cookie)
+	hinted := false
 	for _, cookie := range response.Result().Cookies() {
+		if cookie.Name == "ft_signed_in" {
+			checkSignedInHint(t, cookie)
+			hinted = true
+			continue
+		}
 		if !cookie.Secure || !cookie.HttpOnly || cookie.SameSite != http.SameSiteLaxMode || !cookie.Expires.After(time.Now()) {
 			t.Fatalf("invalid credential cookie: %s", cookie.Name)
 		}
@@ -49,10 +56,28 @@ func credentialCookies(t *testing.T, response *httptest.ResponseRecorder) map[st
 	if len(cookies) != 2 || cookies["ft_session"] == nil || cookies["ft_refresh"] == nil {
 		t.Fatal("expected both credential cookies")
 	}
+	if !hinted {
+		t.Fatal("expected the ft_signed_in hint beside the credentials")
+	}
 	if cookies["ft_session"].Path != "/" || cookies["ft_refresh"].Path != "/api/v1/auth/refresh" {
 		t.Fatal("credential cookie paths differ from the authentication contract")
 	}
 	return cookies
+}
+
+// checkSignedInHint checks the hint cookie issued beside the credentials: script-
+// readable, holding no credential but the access expiry in Unix seconds, and living
+// as long as the refresh credential.
+func checkSignedInHint(t *testing.T, cookie *http.Cookie) {
+	t.Helper()
+	expiry, err := strconv.ParseInt(cookie.Value, 10, 64)
+	if err != nil || expiry <= time.Now().Unix() || expiry > time.Now().Add(24*time.Hour).Unix() {
+		t.Fatalf("ft_signed_in value %q is not a near-future access expiry", cookie.Value)
+	}
+	if cookie.HttpOnly || !cookie.Secure || cookie.SameSite != http.SameSiteLaxMode ||
+		cookie.Path != "/" || !cookie.Expires.After(time.Now().Add(time.Hour)) {
+		t.Fatalf("invalid ft_signed_in hint: %+v", cookie)
+	}
 }
 
 func checkAuthError(t *testing.T, response *httptest.ResponseRecorder, status int, code string) {

@@ -9,7 +9,9 @@ package gatewayauth_test
 //  2. rooms: fourteen users each try to join two full-but-for-three rooms at the same moment;
 //  3. sockets: every room member opens a room socket and a notification socket;
 //  4. social: eight pairs send each other a friend request at the same moment;
-//  5. account deletion: four users who hold seats and sockets delete their accounts together.
+//  5. account deletion: four users who hold seats and sockets delete their accounts together,
+//     then one more account checks what a deletion leaves behind: cleared cookies, dead
+//     credentials, and a username and e-mail that register again under a new user_id (#150).
 //
 // It asserts correctness, not speed: every seat is taken exactly once, nobody is in two rooms, a
 // duplicate registration is refused cleanly, no request is answered with a 5xx, deleted users lose
@@ -28,6 +30,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"math/rand"
+	"net/http"
 	"os"
 	"os/exec"
 	"regexp"
@@ -527,6 +530,71 @@ func TestConcurrentUsers(t *testing.T) {
 				default:
 				}
 			}
+		}
+	})
+
+	t.Run("5b. after a deletion: cookies cleared, credentials dead, name and e-mail free again with a new id", func(t *testing.T) {
+		name := fmt.Sprintf("del_%d", tag)
+		email := name + "@example.com"
+		owner, status, body := register("delete-identity", name, email)
+		if status != 201 || owner.session == "" {
+			t.Fatalf("register %s: %d %s", name, status, body)
+		}
+
+		if status, body := call("delete-identity", "DELETE", "/api/v1/users/me", owner.cookie(), map[string]string{"confirm_username": name + "_x"}, map[string]string{"Origin": base}); status != 422 || errorCodeOf(body) != "CONFIRMATION_MISMATCH" {
+			t.Errorf("deletion with a wrong confirmation: %d %s, want 422 CONFIRMATION_MISMATCH", status, body)
+		}
+		if status, body := call("delete-identity", "GET", "/api/v1/auth/session", owner.cookie(), nil, nil); status != 200 {
+			t.Fatalf("a refused deletion must leave the account alone, the session answered %d %s", status, body)
+		}
+
+		// The cookie attributes are the point here, so this request is made by hand.
+		req, _ := http.NewRequest("DELETE", base+"/api/v1/users/me", strings.NewReader(fmt.Sprintf(`{"confirm_username":%q}`, strings.ToUpper(name))))
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Origin", base)
+		req.Header.Set("Cookie", owner.cookie()+"; ft_refresh="+owner.refresh)
+		resp, err := client.Do(req)
+		if err != nil {
+			t.Fatalf("delete account: %v", err)
+		}
+		resp.Body.Close()
+		if resp.StatusCode != 204 {
+			t.Fatalf("delete account (confirmation in another letter case): %d, want 204", resp.StatusCode)
+		}
+		cleared := map[string]string{}
+		for _, c := range resp.Cookies() {
+			if c.Value == "" && (c.MaxAge < 0 || (!c.Expires.IsZero() && c.Expires.Before(time.Now()))) {
+				cleared[c.Name] = c.Path
+			}
+		}
+		for cookie, path := range map[string]string{"ft_session": "/", "ft_refresh": "/api/v1/auth/refresh"} {
+			if got, ok := cleared[cookie]; !ok || got != path {
+				t.Errorf("the 204 must clear %s on Path=%s; Set-Cookie headers: %q", cookie, path, resp.Header.Values("Set-Cookie"))
+			}
+		}
+
+		if status, body := call("delete-identity", "GET", "/api/v1/auth/session", owner.cookie(), nil, nil); status != 401 {
+			t.Errorf("the deleted account's session: %d %s, want 401", status, body)
+		}
+		if status, body, _ := api("POST", "/api/v1/auth/refresh", "ft_refresh="+owner.refresh, nil, map[string]string{"Origin": base}); status != 401 {
+			t.Errorf("the deleted account's refresh token: %d %s, want 401", status, body)
+		}
+		if status, body := call("delete-identity", "POST", "/api/v1/auth/login", "", map[string]string{"email": email, "password": passwordFor}, nil); status != 401 || errorCodeOf(body) != "INVALID_CREDENTIALS" {
+			t.Errorf("login to the deleted account: %d %s, want 401 INVALID_CREDENTIALS", status, body)
+		}
+
+		again, status, body := register("delete-identity", name, email)
+		if status != 201 || again.session == "" {
+			t.Fatalf("registering the deleted account's username and e-mail again: %d %s, want 201", status, body)
+		}
+		if again.userID <= owner.userID {
+			t.Errorf("the new account got user_id %d, want one greater than the deleted %d: an id is never reassigned", again.userID, owner.userID)
+		}
+		if status, body := call("delete-identity", "GET", fmt.Sprintf("/api/v1/users/%d", owner.userID), again.cookie(), nil, nil); status != 404 {
+			t.Errorf("the deleted user's profile: %d %s, want 404 (it must not come back)", status, body)
+		}
+		if status, body := call("delete-identity", "GET", "/api/v1/users/me", again.cookie(), nil, nil); status != 200 || !strings.Contains(body, fmt.Sprintf(`"user_id":%d`, again.userID)) || !strings.Contains(body, fmt.Sprintf(`"username":%q`, name)) {
+			t.Errorf("the new account's own profile: %d %s, want user %d named %s", status, body, again.userID, name)
 		}
 	})
 

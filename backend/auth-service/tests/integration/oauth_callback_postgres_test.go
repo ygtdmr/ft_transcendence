@@ -156,7 +156,7 @@ func TestGoogleCallbackNewAccountPostgres(t *testing.T) {
 	var username, status string
 	var hasPassword bool
 	if err := f.pool.QueryRow(context.Background(), `SELECT username, status, password_hash IS NOT NULL FROM users`).
-		Scan(&username, &status, &hasPassword); err != nil || username != "Ada_Lovelace" || status != "ACTIVE" || hasPassword {
+		Scan(&username, &status, &hasPassword); err != nil || username != "ada_lovelace" || status != "ACTIVE" || hasPassword {
 		t.Fatalf("account = %q %q password=%t, %v", username, status, hasPassword, err)
 	}
 	if f.count(t, `SELECT count(*) FROM oauth_links WHERE subject = 'sub-ada'`) != 1 || len(f.user.sent()) != 1 {
@@ -263,8 +263,8 @@ func TestGoogleCallbackUsernamesAndLifecyclePostgres(t *testing.T) {
 	wantSession(t, location, cookies)
 	var username string
 	_ = f.pool.QueryRow(context.Background(), `SELECT u.username FROM users u JOIN oauth_links l ON l.user_id = u.id`).Scan(&username)
-	if username != "Ada_Lovelace_2" {
-		t.Fatalf("username = %q, want Ada_Lovelace_2 (User took _1)", username)
+	if username != "ada_lovelace_2" {
+		t.Fatalf("username = %q, want ada_lovelace_2 (User took _1)", username)
 	}
 
 	grace := service.GoogleIdentity{Subject: "sub-grace", Email: "grace@example.com", EmailVerified: true, Name: "Grace Hopper"}

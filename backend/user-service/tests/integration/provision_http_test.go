@@ -223,7 +223,7 @@ func TestProvisionConflicts(t *testing.T) {
 		})
 	}
 
-	if got := queryString(t, pool, "SELECT username FROM profiles WHERE user_id = 42"); got != "Alice_1" {
+	if got := queryString(t, pool, "SELECT username FROM profiles WHERE user_id = 42"); got != "alice_1" {
 		t.Fatalf("stored username = %q, want it untouched", got)
 	}
 	if got := count(t, pool, "SELECT count(*) FROM provisioning_operations"); got != 1 {

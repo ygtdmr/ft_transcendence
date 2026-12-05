@@ -111,18 +111,20 @@ func clearsBothCookies(response *httptest.ResponseRecorder) bool {
 	cookies := response.Result().Cookies()
 	cleared := map[string]string{}
 	for _, cookie := range cookies {
-		if cookie.MaxAge < 0 && cookie.Value == "" && cookie.HttpOnly && cookie.Secure {
+		// ft_signed_in is the script-readable hint, so it alone is not HttpOnly.
+		if cookie.MaxAge < 0 && cookie.Value == "" && cookie.Secure && cookie.HttpOnly == (cookie.Name != "ft_signed_in") {
 			cleared[cookie.Name] = cookie.Path
 		}
 	}
-	return cleared["ft_session"] == "/" && cleared["ft_refresh"] == "/api/v1/auth/refresh"
+	return cleared["ft_session"] == "/" && cleared["ft_refresh"] == "/api/v1/auth/refresh" && cleared["ft_signed_in"] == "/"
 }
 
 // TestAccountDeletionPostgres checks a complete deletion.
 //
 // Expected output: 204 with both cookies cleared; participants called in
 // contract order; the profile, friendships, friend requests, blocks and
-// provisioning record are gone while reports remain; friends and request
+// provisioning record are gone while reports remain with their details
+// cleared, and reports between other users keep theirs; friends and request
 // peers receive friend.removed and a cancelled friend.request.resolved; the
 // uploaded avatar file is removed; the operation is completed.
 func TestAccountDeletionPostgres(t *testing.T) {
@@ -134,7 +136,9 @@ func TestAccountDeletionPostgres(t *testing.T) {
 	mustExec(t, pool, `INSERT INTO blocks (blocker_id, blocked_id) VALUES (3, 12)`)
 	mustExec(t, pool, `INSERT INTO provisioning_operations (operation_id, user_id, payload_fingerprint)
 		VALUES ('55555555-5555-5555-5555-555555555555', 3, repeat('a', 64))`)
-	mustExec(t, pool, `INSERT INTO reports (reporter_id, target_id, reason) VALUES (15, 3, 'cheating')`)
+	mustExec(t, pool, `INSERT INTO reports (reporter_id, target_id, reason, details) VALUES (15, 3, 'cheating', 'about 3')`)
+	mustExec(t, pool, `INSERT INTO reports (reporter_id, target_id, reason, details) VALUES (3, 12, 'spam', 'by 3')`)
+	mustExec(t, pool, `INSERT INTO reports (reporter_id, target_id, reason, details) VALUES (15, 12, 'other', 'unrelated')`)
 	handler, _, log, files := deletionSetup(t, pool)
 
 	response := deleteAccount(handler, 3, `{"confirm_username":"  PLAYER_3 "}`)
@@ -155,8 +159,11 @@ func TestAccountDeletionPostgres(t *testing.T) {
 			t.Fatalf("%s keeps %d rows of the deleted user", table, n)
 		}
 	}
-	if n := count(t, pool, "SELECT count(*) FROM reports WHERE target_id = 3"); n != 1 {
-		t.Fatalf("reports = %d, want the report kept", n)
+	if n := count(t, pool, "SELECT count(*) FROM reports WHERE (target_id = 3 OR reporter_id = 3) AND details = ''"); n != 2 {
+		t.Fatalf("reports of the deleted user with cleared details = %d, want both kept and cleared", n)
+	}
+	if n := count(t, pool, "SELECT count(*) FROM reports WHERE reporter_id = 15 AND target_id = 12 AND details = 'unrelated'"); n != 1 {
+		t.Fatal("a report between other users must keep its details")
 	}
 	if n := count(t, pool, `SELECT count(*) FROM outbox WHERE event_type = 'friend.removed'
 		AND payload->>'user_low' = '3' AND payload->>'user_high' = '7'`); n != 1 {

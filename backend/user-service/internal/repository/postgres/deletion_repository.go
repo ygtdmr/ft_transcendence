@@ -110,7 +110,10 @@ func (r *DeletionRepository) MarkStep(ctx context.Context, operationID, step str
 // Under the operation row lock and the account lock it reads the active
 // friends and pending requests for the events, then deletes the user's
 // friendships, blocks, friend requests, profile and provisioning record. The
-// user stays refused by the recorded deletion. Reports are kept.
+// user stays refused by the recorded deletion. Reports the user filed or was
+// named in are kept as moderation records with reason and time only: their
+// free-text details are cleared. The ids in them are never reassigned and no
+// longer lead to a profile, an account or a match participant.
 func (r *DeletionRepository) CleanUpUser(ctx context.Context, operationID string,
 	events service.DeletionEventBuilder) (service.UserCleanup, error) {
 	var cleanup service.UserCleanup
@@ -153,6 +156,7 @@ func (r *DeletionRepository) CleanUpUser(ctx context.Context, operationID string
 			`DELETE FROM friend_requests WHERE requester_id = $1 OR addressee_id = $1`,
 			`DELETE FROM profiles WHERE user_id = $1`,
 			`DELETE FROM provisioning_operations WHERE user_id = $1`,
+			`UPDATE reports SET details = '' WHERE (reporter_id = $1 OR target_id = $1) AND details <> ''`,
 		} {
 			if _, err := tx.Exec(ctx, statement, userID); err != nil {
 				return err

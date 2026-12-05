@@ -1,6 +1,7 @@
 // Package app assembles the Web BFF: one public listener that forwards each
 // browser REST route to its owning service after the same-origin check and
-// session enforcement the route requires.
+// session enforcement the route requires, and composes room presence from Game
+// Session and User Service.
 //
 // The BFF serves no /internal routes and accepts no private caller, so it has
 // no private listener.
@@ -24,6 +25,7 @@ import (
 	"github.com/melmut-42/ft_transcendence/backend/shared/privateclient"
 	"github.com/melmut-42/ft_transcendence/backend/shared/sessionclient"
 	"github.com/melmut-42/ft_transcendence/backend/web-bff/internal/config"
+	"github.com/melmut-42/ft_transcendence/backend/web-bff/internal/presence"
 	"github.com/melmut-42/ft_transcendence/backend/web-bff/internal/proxy"
 	"github.com/melmut-42/ft_transcendence/backend/web-bff/internal/routes"
 )
@@ -37,6 +39,9 @@ const ContractVersion = "1.2.0-dev"
 type Dependencies struct {
 	// Sessions validates ft_session; nil uses Auth's session.validate route.
 	Sessions identity.SessionValidator
+	// Presence reads room members' presence; nil uses User Service's
+	// presence.read route.
+	Presence presence.Reader
 	// Transport sends forwarded requests; nil uses a transport bounded by
 	// UPSTREAM_TIMEOUT.
 	Transport http.RoundTripper
@@ -71,6 +76,14 @@ func New(cfg config.Config, logger *slog.Logger, deps Dependencies) (*BFF, error
 			return nil, fmt.Errorf("web-bff: auth client: %w", err)
 		}
 		sessions = sessionclient.New(client)
+	}
+	presenceReader := deps.Presence
+	if presenceReader == nil {
+		client, err := privateclient.New(cfg.User)
+		if err != nil {
+			return nil, fmt.Errorf("web-bff: user client: %w", err)
+		}
+		presenceReader = presence.NewUserReader(client)
 	}
 	now := deps.Now
 	if now == nil {
@@ -120,6 +133,15 @@ func New(cfg config.Config, logger *slog.Logger, deps Dependencies) (*BFF, error
 		chain = append(chain, handlers[route.Upstream])
 		engine.Handle(route.Method, route.Path, chain...)
 	}
+
+	// The one composed route: members from Game Session, presence from User Service.
+	rooms := presence.New(presence.Options{
+		Game: cfg.Upstreams.Game, Transport: deps.Transport, Timeout: cfg.UpstreamTimeout,
+		Presence: presenceReader, Logger: logger,
+	})
+	engine.GET(routes.RoomPresencePath, csrf, authenticate, func(c *gin.Context) {
+		rooms.Serve(c.Writer, c.Request, c.Param("room_id"))
+	})
 
 	return &BFF{
 		Public: NewServer(":"+strconv.Itoa(cfg.Port), engine),

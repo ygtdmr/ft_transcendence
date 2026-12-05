@@ -201,7 +201,8 @@ func assertHTTPSStatus(t *testing.T, response *http.Response, status int) string
 		t.Fatalf("status = %d, want %d: %s", response.StatusCode, status, body)
 	}
 	for _, cookie := range response.Cookies() {
-		if cookie.Value != "" && strings.Contains(string(body), cookie.Value) {
+		// ft_signed_in holds no credential, only the access expiry: not a secret to look for.
+		if cookie.Name != "ft_signed_in" && cookie.Value != "" && strings.Contains(string(body), cookie.Value) {
 			t.Fatalf("%s value exposed in response body", cookie.Name)
 		}
 	}
@@ -232,15 +233,20 @@ func assertJarScoping(t *testing.T, jar http.CookieJar, base *url.URL) {
 	jarCookie(t, jar, base, "/api/v1/auth/session", "ft_session")
 }
 
-// assertSecureCredentialCookies checks the Set-Cookie attributes sent over TLS.
+// assertSecureCredentialCookies checks the Set-Cookie attributes sent over TLS,
+// including the ft_signed_in hint issued beside the credentials.
 func assertSecureCredentialCookies(t *testing.T, response *http.Response) {
 	t.Helper()
 	paths := map[string]string{"ft_session": "/", "ft_refresh": "/api/v1/auth/refresh"}
 	cookies := response.Cookies()
-	if len(cookies) != len(paths) {
-		t.Fatalf("expected %d credential cookies, got %d", len(paths), len(cookies))
+	if len(cookies) != len(paths)+1 {
+		t.Fatalf("expected %d credential cookies and the ft_signed_in hint, got %d", len(paths), len(cookies))
 	}
 	for _, cookie := range cookies {
+		if cookie.Name == "ft_signed_in" {
+			checkSignedInHint(t, cookie)
+			continue
+		}
 		path, known := paths[cookie.Name]
 		if !known || cookie.Path != path || !cookie.Secure || !cookie.HttpOnly || cookie.SameSite != http.SameSiteLaxMode {
 			t.Fatalf("credential cookie %s has unexpected attributes: %s", cookie.Name, cookie.String())

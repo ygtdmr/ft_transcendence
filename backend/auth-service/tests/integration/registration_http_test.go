@@ -37,7 +37,7 @@ import (
 //
 //   - HTTP 201; exactly one user, one session and one refresh-token record.
 //   - ft_session uses path /; ft_refresh uses /api/v1/auth/refresh; both are Secure, HttpOnly
-//     and SameSite=Lax.
+//     and SameSite=Lax. The ft_signed_in hint, holding no credential, accompanies them.
 //   - The JSON body contains four public user fields and a nonzero access_token_expires_at,
 //     with no tokens, password or password hash.
 func TestRegisterHTTP(t *testing.T) {
@@ -183,7 +183,7 @@ func checkRegisteredRecords(t *testing.T, repo *testutil.MemoryRepository, passw
 	}
 
 	user, session, refresh := repo.Users[0], repo.Sessions[0], repo.Refresh[0]
-	if user.Email != "Player@Example.com" || user.Username != "Player_One" || session.UserID != user.ID || refresh.SessionID != session.ID {
+	if user.Email != "Player@Example.com" || user.Username != "player_one" || session.UserID != user.ID || refresh.SessionID != session.ID {
 		t.Fatal("incorrect identity normalization or record links")
 	}
 
@@ -195,11 +195,15 @@ func checkRegisteredRecords(t *testing.T, repo *testutil.MemoryRepository, passw
 func checkRegistrationCookies(t *testing.T, response *httptest.ResponseRecorder, repo *testutil.MemoryRepository) {
 	t.Helper()
 	cookies := response.Result().Cookies()
-	if len(cookies) != 2 {
+	if len(cookies) != 3 {
 		t.Fatalf("got %d cookies", len(cookies))
 	}
 
 	for _, cookie := range cookies {
+		if cookie.Name == "ft_signed_in" {
+			checkSignedInHint(t, cookie)
+			continue
+		}
 		if !cookie.Secure || !cookie.HttpOnly || cookie.SameSite != http.SameSiteLaxMode || !cookie.Expires.After(time.Now()) {
 			t.Fatalf("incorrect attributes for %s", cookie.Name)
 		}
