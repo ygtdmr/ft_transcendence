@@ -227,6 +227,7 @@ services:
       AVATAR_BASE_URL: *public_base_url
       AUTH_SERVICE_CREDENTIAL_FILE: /run/secrets/auth-service-to-user-service
       GAME_SESSION_CREDENTIAL_FILE: /run/secrets/game-session-to-user-service
+      WEB_BFF_CREDENTIAL_FILE: /run/secrets/web-bff-to-user-service
       AUTH_INTERNAL_URL: http://auth-service.private:8081
       AUTH_SERVICE_OUTBOUND_CREDENTIAL_FILE: /run/secrets/user-service-to-auth-service
       GAME_GATEWAY_INTERNAL_URLS: http://game-gateway.private:8081
@@ -240,6 +241,7 @@ services:
     secrets:
       - auth-service-to-user-service
       - game-session-to-user-service
+      - web-bff-to-user-service
       - user-service-to-auth-service
       - user-service-to-game-gateway
       - user-service-to-notification-gateway
@@ -341,6 +343,10 @@ services:
       AUTH_INTERNAL_URL: http://auth-service.private:8081
       AUTH_SERVICE_OUTBOUND_CREDENTIAL_FILE: /run/secrets/web-bff-to-auth-service
       AUTH_INTERNAL_TIMEOUT: 3s
+      # Room presence: User Service's private listener (scope presence.read).
+      USER_INTERNAL_URL: http://user-service.private:8081
+      USER_SERVICE_OUTBOUND_CREDENTIAL_FILE: /run/secrets/web-bff-to-user-service
+      USER_INTERNAL_TIMEOUT: 3s
       # The services' public listeners, reached on private so that they need not be
       # on the network the ingress is on.
       AUTH_PUBLIC_URL: http://auth-service.private:8080
@@ -349,6 +355,7 @@ services:
       GAME_PUBLIC_URL: http://game-session.rest:8080
     secrets:
       - web-bff-to-auth-service
+      - web-bff-to-user-service
     depends_on:
       - auth-service
     networks:
@@ -486,6 +493,7 @@ secrets:
   jwt_secret:                {file: ./secrets/jwt_secret}
   google_client_secret:      {file: ./secrets/google_client_secret}
   web-bff-to-auth-service:                {file: ./secrets/credentials/web-bff-to-auth-service}
+  web-bff-to-user-service:                {file: ./secrets/credentials/web-bff-to-user-service}
   auth-service-to-user-service:          {file: ./secrets/credentials/auth-service-to-user-service}
   auth-service-to-game-session:           {file: ./secrets/credentials/auth-service-to-game-session}
   auth-service-to-game-gateway:           {file: ./secrets/credentials/auth-service-to-game-gateway}
