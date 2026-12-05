@@ -32,7 +32,9 @@ export function RegisterForm() {
   const [alert, setAlert] = useState<AuthAlertContent | null>(null);
 
   const edit = (field: RegisterField, value: string) => {
-    setValues((current) => ({ ...current, [field]: value }));
+    // Usernames are stored in lowercase; show what will be saved.
+    const next = field === 'username' ? value.toLowerCase() : value;
+    setValues((current) => ({ ...current, [field]: next }));
     setErrors((current) => ({ ...current, [field]: undefined }));
     setAlert(null);
   };

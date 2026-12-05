@@ -729,7 +729,7 @@ export class MockApiServer {
           const createdAt = new Date().toISOString();
           const account: MockAccount = {
             user_id: Math.max(...this.accounts.map((a) => a.user_id)) + 1,
-            username,
+            username: username.toLowerCase(),
             email,
             password,
             avatar_url: AVATAR_PRESETS[0]?.avatar_url ?? '',
@@ -875,9 +875,9 @@ export class MockApiServer {
                 },
               );
             }
-            if (next !== account.username) {
-              account.username = next;
-              this.profileChanged(account, { username: next });
+            if (next.toLowerCase() !== account.username) {
+              account.username = next.toLowerCase();
+              this.profileChanged(account, { username: account.username });
             }
           }
           return ok(toOwnProfile(account, this.activeRoomId(account.user_id)));

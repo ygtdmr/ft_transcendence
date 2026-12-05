@@ -31,9 +31,9 @@ func NewUsernames(store UsernameStore, urls AvatarURLs) *Usernames {
 	return &Usernames{store: store, urls: urls}
 }
 
-// Rename trims raw and applies the registration username rule:
-// ^[A-Za-z0-9_]{3,20}$, unique without regard to letter case. A change of
-// letter case only is a change.
+// Rename trims raw, applies the registration username rule
+// ^[A-Za-z0-9_]{3,20}$ and stores the name in lowercase, so it is unique
+// without regard to letter case. A change of letter case only is no change.
 //
 // Errors:
 //
@@ -45,7 +45,7 @@ func (s *Usernames) Rename(ctx context.Context, userID int64, raw string) error 
 		return ErrInvalidUsername
 	}
 
-	return s.store.Rename(ctx, userID, username, s.event)
+	return s.store.Rename(ctx, userID, strings.ToLower(username), s.event)
 }
 
 func (s *Usernames) event(profile StoredProfile, recipients []int64) OutboxEvent {

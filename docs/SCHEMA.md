@@ -144,7 +144,7 @@ Keys and relations:
 
 ## User Service
 
-Database `users`, owned by the login role `users`; schema `users`; 8 migrations in `backend/user-service/migrations` (newest 000008). Foreign keys that leave this service's schema: **0**.
+Database `users`, owned by the login role `users`; schema `users`; 9 migrations in `backend/user-service/migrations` (newest 000009). Foreign keys that leave this service's schema: **0**.
 
 ### `blocks`
 

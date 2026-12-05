@@ -32,7 +32,8 @@ export function useUsernameEdit(current: string, onSaved: (profile: OwnProfile) 
   const changed = value.trim() !== current;
 
   const change = useCallback((next: string) => {
-    setDraft(next);
+    // Usernames are stored in lowercase; show what will be saved.
+    setDraft(next.toLowerCase());
     setError(null);
   }, []);
 

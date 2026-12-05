@@ -204,9 +204,9 @@ var latinFolds = func() map[rune]string {
 }()
 
 // usernameBase derives a username stem from the Google name, or else from the
-// email local part. Letters and digits are kept, accented Latin letters as
-// their ASCII spelling; spaces, dots and dashes become underscores; other
-// characters are dropped.
+// email local part, in lowercase. Letters and digits are kept, accented Latin
+// letters as their ASCII spelling; spaces, dots and dashes become underscores;
+// other characters are dropped.
 func usernameBase(name, email string) string {
 	for _, source := range []string{name, strings.SplitN(email, "@", 2)[0]} {
 		var b strings.Builder
@@ -227,7 +227,7 @@ func usernameBase(name, email string) string {
 			stem = strings.TrimRight(stem[:usernameMaxLength], "_")
 		}
 		if len(stem) >= 3 {
-			return stem
+			return strings.ToLower(stem)
 		}
 	}
 
