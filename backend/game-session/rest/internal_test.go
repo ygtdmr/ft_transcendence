@@ -34,7 +34,7 @@ func newInternalServers(t *testing.T) (public *httptest.Server, internal *httpte
 	actions := roomaction.New(svc, placeholderProfiles{})
 	handler := rest.NewHandler(svc, actions, websocketprotocol.NewCommandHandler(actions, store), store, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	access := rest.NewServiceAccessCheck(
-		map[string]string{"user-service": "secret", "auth-service": "auth-secret", "game-gateway": "gateway-secret"},
+		map[string][]string{"user-service": {"secret"}, "auth-service": {"auth-secret"}, "game-gateway": {"gateway-secret"}},
 		map[string][]string{"user-service": {"account.cleanup"}, "auth-service": {"session.departure"}, "game-gateway": {"room.socket"}},
 	)
 	public = httptest.NewServer(handler.Routes())
