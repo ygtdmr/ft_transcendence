@@ -74,6 +74,7 @@ for pair in \
 	auth-service-to-notification-gateway \
 	user-service-to-auth-service \
 	web-bff-to-auth-service \
+	web-bff-to-user-service \
 	user-service-to-game-gateway \
 	user-service-to-notification-gateway \
 	user-service-to-stats-service \

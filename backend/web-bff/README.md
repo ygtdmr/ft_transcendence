@@ -45,7 +45,14 @@ version.
 | User Service | `/api/v1/users/me` (`GET`, `PATCH`, `DELETE`), `/api/v1/users/me/avatar` (`POST`, `PUT`), `/api/v1/avatars/presets`, `/api/v1/users/search`, `/api/v1/users/{user_id}`, `/reports`, `/block`, `/api/v1/friends`, `/api/v1/friends/requests/*` |
 | Game Session | `POST /api/v2/rooms`, `GET /api/v2/rooms/lookup/{room_code}`, `GET /api/v2/rooms/{room_id}`, `POST /api/v2/rooms/{room_id}/members`, `DELETE /api/v2/rooms/{room_id}/members/me` |
 
-`GET /api/v2/rooms/{room_id}/presence` is not served yet.
+`GET /api/v2/rooms/{room_id}/presence` is the one route the BFF composes instead of
+forwarding. It reads the room snapshot from Game Session as the session's user, so Game
+Session decides access and its `403 NOT_ROOM_MEMBER`, `404 ROOM_NOT_FOUND` and
+`422 VALIDATION_ERROR` are returned unchanged. Only the members' user ids are taken from the
+snapshot. Their presence comes from User Service's private `GET /internal/v1/presence`
+(scope `presence.read`), and the answer is `data.members[]` with `user_id` and `is_online`,
+in ascending user id order. When either service cannot answer, or any member's presence is
+unknown, the route is `503 SERVICE_UNAVAILABLE`, never offline.
 
 ## Configuration
 
@@ -56,6 +63,7 @@ See `.env.example`. Settings follow `backend/shared/SKELETON.md`.
 | `PORT` | `8080` | Public listener. |
 | `PUBLIC_BASE_URL` | required | The public origin, such as `https://host:8443`. |
 | `AUTH_INTERNAL_URL`, `AUTH_SERVICE_OUTBOUND_CREDENTIAL_FILE`, `AUTH_INTERNAL_TIMEOUT` | required | Auth's private listener, the BFF's `session.validate` credential file and the call timeout. |
+| `USER_INTERNAL_URL`, `USER_SERVICE_OUTBOUND_CREDENTIAL_FILE`, `USER_INTERNAL_TIMEOUT` | required | User Service's private listener, the BFF's `presence.read` credential file and the call timeout. |
 | `AUTH_PUBLIC_URL`, `USER_PUBLIC_URL`, `STATS_PUBLIC_URL`, `GAME_PUBLIC_URL` | required | Each service's public listener origin, without a path. |
 | `UPSTREAM_TIMEOUT` | `10s` | Upper bound for a service's response headers (1s to 1m). |
 | `APP_ENV`, `LOG_FORMAT`, `LOG_LEVEL`, `SHUTDOWN_*` | shared defaults | Common settings. |

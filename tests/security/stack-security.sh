@@ -214,7 +214,9 @@ check "Auth: a valid credential without a session cookie still gets no session (
 check "Game Session: Stats' credential has no caller entry" "401" "$(private_call stats-service-to-auth-service GET http://game-session.private:8081/internal/v1/memberships/1)"
 check "Auth: the Web BFF's credential is accepted for session validation (scope session.validate)" "UNAUTHORIZED" "$(private_code web-bff-to-auth-service GET $SESS)"
 check "Auth: the Web BFF's credential is refused account metadata (scope)" "403 SERVICE_FORBIDDEN" "$(private_call web-bff-to-auth-service GET $ACCT) $(private_code web-bff-to-auth-service GET $ACCT)"
-check "User: the Web BFF's credential is refused (presence.read is not wired yet)" "401" "$(private_call web-bff-to-auth-service GET 'http://user-service.private:8081/internal/v1/presence?user_id=1')"
+check "User: the Web BFF's Auth credential is refused by User Service (one credential per receiver)" "401" "$(private_call web-bff-to-auth-service GET 'http://user-service.private:8081/internal/v1/presence?user_id=1')"
+check "User: the Web BFF's credential reads presence (scope presence.read)" "200" "$(private_call web-bff-to-user-service GET 'http://user-service.private:8081/internal/v1/presence?user_id=1')"
+check "User: the Web BFF's credential is refused profile reads (scope)" "403 SERVICE_FORBIDDEN" "$(private_call web-bff-to-user-service GET http://user-service.private:8081/internal/v1/profiles/1) $(private_code web-bff-to-user-service GET http://user-service.private:8081/internal/v1/profiles/1)"
 
 # ==================================================================================
 section "6. Abuse: injection, oversized input, rate limits"

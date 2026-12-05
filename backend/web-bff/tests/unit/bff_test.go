@@ -102,8 +102,13 @@ func (u *upstream) snapshot() (*http.Request, string, int) {
 type harness struct {
 	handler                 http.Handler
 	sessions                *fakeSessions
+	presence                *fakePresence
 	auth, user, stats, game *upstream
 	logs                    *bytes.Buffer
+
+	// gameHandler, when set, answers Game Session requests instead of the default echo.
+	gameMu      sync.Mutex
+	gameHandler http.HandlerFunc
 }
 
 func newHarness(t *testing.T) *harness {
@@ -125,13 +130,26 @@ func newHarness(t *testing.T) *harness {
 	})
 	h.user = newUpstream(t, "user-service", nil)
 	h.stats = newUpstream(t, "stats-service", nil)
-	h.game = newUpstream(t, "game-session", nil)
+	h.presence = &fakePresence{}
+	h.game = newUpstream(t, "game-session", func(w http.ResponseWriter, r *http.Request) {
+		h.gameMu.Lock()
+		custom := h.gameHandler
+		h.gameMu.Unlock()
+		if custom != nil {
+			custom(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("X-Request-ID", "upstream-echo")
+		_, _ = w.Write([]byte(`{"data":{"served_by":"game-session"}}`))
+	})
 
 	cfg := config.Config{PublicOrigin: origin, UpstreamTimeout: 5 * time.Second}
 	cfg.Upstreams = config.Upstreams{Auth: h.auth.url(t), User: h.user.url(t), Stats: h.stats.url(t), Game: h.game.url(t)}
 	logger := slog.New(slog.NewJSONHandler(h.logs, &slog.HandlerOptions{Level: slog.LevelDebug}))
 	bff, err := app.New(cfg, logger, app.Dependencies{
 		Sessions: h.sessions,
+		Presence: h.presence,
 		Now:      func() time.Time { return time.Date(2026, 11, 27, 12, 0, 0, 0, time.UTC) },
 	})
 	if err != nil {

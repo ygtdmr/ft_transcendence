@@ -39,6 +39,11 @@ type Route struct {
 	Access   Access
 }
 
+// RoomPresencePath is the one composed route, served by package presence
+// rather than forwarded: Game Session supplies the members and User Service
+// their presence. It requires a session like the forwarded room routes.
+const RoomPresencePath = "/api/v2/rooms/:room_id/presence"
+
 // Table returns every forwarded route.
 //
 // Room routes exist only in REST v2. /api/v1/rooms is not routed while the
