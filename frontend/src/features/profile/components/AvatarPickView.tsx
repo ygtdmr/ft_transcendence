@@ -2,7 +2,7 @@ import { useRef } from 'react';
 import type { KeyboardEvent, RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { Button, FieldMessage, Icon, Skeleton } from '@shared/ui';
+import { Button, FieldMessage, Icon, presetArtwork, Skeleton } from '@shared/ui';
 import { cn } from '@shared/utils';
 
 import { useAvatarPresets } from '../hooks/useAvatarPresets';
@@ -86,7 +86,7 @@ export function AvatarPickView({
                 className={styles.tile}
               >
                 <img
-                  src={preset.avatar_url}
+                  src={presetArtwork(preset.preset_id) ?? preset.avatar_url}
                   alt=""
                   className={cn(styles.tileImage, selected && styles.tileImageSelected)}
                 />
