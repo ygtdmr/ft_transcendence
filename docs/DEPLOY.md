@@ -296,8 +296,33 @@ instance or an upgrade with a new migration; the report says so.
 `make up` creates a self-signed certificate (`certs/`), which browsers warn about. For a real deployment put a CA
 certificate at `certs/server.crt` and `certs/server.key` (the same file names) and set `PUBLIC_BASE_URL` in `.env`
 to the public `https://` origin: the gateways refuse any other `Origin`, and Auth builds the Google redirect URI
-from it. Google sign-in is off until `GOOGLE_CLIENT_ID` is set in `.env` and the client secret is written to
-`secrets/google_client_secret`; Auth refuses to start with only one of the two.
+from it. Google sign-in then needs that origin's redirect URI, see below.
+
+## Google sign-in
+
+Google sign-in is off until `GOOGLE_CLIENT_ID` is set in `.env` and the client secret is written to
+`secrets/google_client_secret`; Auth refuses to start with only one of the two. To turn it on:
+
+1. In the Google Cloud console, create a project and configure the OAuth consent screen as **External**. Auth asks
+   only for `openid`, `email` and `profile`, which are not sensitive scopes, so the app can be set to
+   **In production** without Google's verification; while it is in **Testing**, only the listed test users can
+   sign in.
+2. Create an OAuth client ID of type **Web application** with this authorized redirect URI, built from
+   `PUBLIC_BASE_URL` (Google compares it exactly, port included):
+   `{PUBLIC_BASE_URL}/api/v1/auth/oauth/google/callback`, by default
+   `https://localhost:8443/api/v1/auth/oauth/google/callback`.
+3. Put `GOOGLE_CLIENT_ID=<id>.apps.googleusercontent.com` in `.env`.
+4. Write the client secret into `secrets/google_client_secret` with an editor, not with `echo`, so it stays out of
+   the shell history: `chmod 600` the file first, and `chmod 444` it afterwards so the service user in the
+   container can read it. Surrounding whitespace is ignored. Neither file is tracked by Git.
+5. Run `make up` (or `docker compose up -d auth-service` on a running stack).
+
+`curl -k -D - -o /dev/null https://localhost:8443/api/v1/auth/oauth/google/authorize` then answers `302` to
+`accounts.google.com` with that `redirect_uri`, PKCE (`S256`) and a `state`, and sets the `ft_oauth` cookie. A
+`redirect_uri_mismatch` page on Google means the registered URI and `PUBLIC_BASE_URL` differ. The first sign-in
+creates an account without a password and a lowercase username derived from the Google name; a later sign-in with
+the same Google account opens a new session of that account. No automated test signs in at Google: the provider is
+replaced by a stub in Auth's tests, and the full flow is checked by hand in a browser.
 
 ## Known gaps (stated, not hidden)
 
