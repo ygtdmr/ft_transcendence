@@ -35,6 +35,24 @@
       "auto_delete": false,
       "internal": false,
       "arguments": {}
+    },
+    {
+      "name": "room.events",
+      "vhost": "/",
+      "type": "topic",
+      "durable": true,
+      "auto_delete": false,
+      "internal": false,
+      "arguments": {}
+    },
+    {
+      "name": "room.events.dlx",
+      "vhost": "/",
+      "type": "fanout",
+      "durable": true,
+      "auto_delete": false,
+      "internal": false,
+      "arguments": {}
     }
   ],
   "queues": [
@@ -59,6 +77,15 @@
     },
     {
       "name": "user.events.dead-letter",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "classic"
+      }
+    },
+    {
+      "name": "room.events.dead-letter",
       "vhost": "/",
       "durable": true,
       "auto_delete": false,
@@ -104,6 +131,14 @@
       "source": "user.events.dlx",
       "vhost": "/",
       "destination": "user.events.dead-letter",
+      "destination_type": "queue",
+      "routing_key": "",
+      "arguments": {}
+    },
+    {
+      "source": "room.events.dlx",
+      "vhost": "/",
+      "destination": "room.events.dead-letter",
       "destination_type": "queue",
       "routing_key": "",
       "arguments": {}

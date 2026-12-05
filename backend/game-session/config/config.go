@@ -14,6 +14,7 @@ import (
 
 type Config struct {
 	DatabaseURL           string
+	RabbitMQURL           string
 	Port                  int
 	PublicHost            string
 	InternalPort          int
@@ -84,6 +85,7 @@ func loadUserServiceConfig(cfg *Config) error {
 func Load() (Config, error) {
 	cfg := Config{
 		DatabaseURL:   os.Getenv("DATABASE_URL"),
+		RabbitMQURL:   os.Getenv("RABBITMQ_URL"),
 		Port:          8083,
 		InternalPort:  8093,
 		TickInterval:  time.Second,
@@ -91,6 +93,9 @@ func Load() (Config, error) {
 	}
 	if cfg.DatabaseURL == "" {
 		return Config{}, errors.New("DATABASE_URL is required")
+	}
+	if cfg.RabbitMQURL == "" {
+		return Config{}, errors.New("RABBITMQ_URL is required")
 	}
 	if raw := os.Getenv("PORT"); raw != "" {
 		port, err := strconv.Atoi(raw)

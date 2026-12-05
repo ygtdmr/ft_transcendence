@@ -11,7 +11,9 @@ import (
 	"time"
 
 	"game-session/config"
+	"game-session/outboxrelay"
 	"game-session/postgres"
+	"game-session/publisher"
 	"game-session/rest"
 	"game-session/roomaction"
 	"game-session/service"
@@ -65,7 +67,7 @@ func shutdownServer(server *http.Server, name string, log *slog.Logger, shutdown
 	}
 }
 
-func shutdown(server, internalServer *http.Server, workerDone <-chan struct{}, log *slog.Logger) {
+func shutdown(server, internalServer *http.Server, workerDone, relayDone <-chan struct{}, log *slog.Logger) {
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
@@ -77,6 +79,13 @@ func shutdown(server, internalServer *http.Server, workerDone <-chan struct{}, l
 		log.Info("worker stopped")
 	case <-shutdownCtx.Done():
 		log.Error("worker shutdown timed out")
+	}
+
+	select {
+	case <-relayDone:
+		log.Info("outbox relay stopped")
+	case <-shutdownCtx.Done():
+		log.Error("outbox relay shutdown timed out")
 	}
 }
 
@@ -110,6 +119,12 @@ func main() {
 	handler := rest.NewHandler(svc, actions, commands, store, log)
 	deadlines := worker.New(store, svc, actions, log)
 
+	gamePub := publisher.New(cfg.RabbitMQURL, "game.events")
+	defer gamePub.Close()
+	roomPub := publisher.New(cfg.RabbitMQURL, "room.events")
+	defer roomPub.Close()
+	relay := outboxrelay.New(store, gamePub, roomPub, log)
+
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
@@ -119,11 +134,17 @@ func main() {
 		deadlines.Run(ctx, cfg.TickInterval)
 	}()
 
+	relayDone := make(chan struct{})
+	go func() {
+		defer close(relayDone)
+		relay.Run(ctx)
+	}()
+
 	server, internalServer := createServers(cfg, handler, log)
 	go startServer(server, "public", log, stop)
 	go startServer(internalServer, "internal", log, stop)
 
 	<-ctx.Done()
 	log.Info("shutting down")
-	shutdown(server, internalServer, workerDone, log)
+	shutdown(server, internalServer, workerDone, relayDone, log)
 }
