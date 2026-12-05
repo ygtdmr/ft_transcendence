@@ -124,7 +124,7 @@
 		"beatOtherTeamTitle": "Beat the other team",
 		"beatOtherTeamDescription": "Reveal your team's cards\nbefore your opponents.",
 		"community": "Join thousands of players online!\nPlay with friends or make new ones.",
-		"inviteFriends": "Invite Friends",
+		"joinNow": "Join Now",
 		"legalNavigation": "Legal",
 		"privacy": "Privacy Policy",
 		"terms": "Terms of Service",
@@ -325,8 +325,8 @@
 		},
 		"create": {
 			"title": "Create Room",
-			"descriptionShort": "Start a new game and invite your friends.",
-			"description": "Start a new game and\ninvite your friends.",
+			"descriptionShort": "Start a new game and share its code with friends.",
+			"description": "Start a new game and\nshare its code.",
 			"action": "Create Room"
 		},
 		"join": {
@@ -343,8 +343,8 @@
 			"showMore": "Show\nMore",
 			"showMoreLabel": "Show {{count}} more players",
 			"emptyTitle": "No players online right now",
-			"emptyBody": "Create a room and share its code, or invite a friend to play.",
-			"invite": "Invite Friends",
+			"emptyBody": "Create a room and share its code with friends to play together.",
+			"createRoom": "Create Room",
 			"errorTitle": "Couldn't load players online",
 			"errorBody": "Check your connection and try again."
 		}
@@ -352,10 +352,10 @@
 	"room": {
 		"create": {
 			"title": "Create a Room",
-			"subtitle": "Start a new game room and invite your friends.",
+			"subtitle": "Start a new game room and share its code with friends.",
 			"benefits": {
 				"newRoom": "New Game Room",
-				"inviteFriends": "Invite friends after creating.",
+				"shareCode": "Share the room code with friends.",
 				"chooseRole": "Choose your team and role inside."
 			},
 			"maxPlayers": "Max Players",

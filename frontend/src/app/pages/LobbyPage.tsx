@@ -117,7 +117,7 @@ export function LobbyPage() {
           ))}
         </div>
 
-        <OnlinePlayers onInvite={() => setDialog('create')} className={styles.players} />
+        <OnlinePlayers onCreateRoom={() => setDialog('create')} className={styles.players} />
       </div>
 
       {dialog === 'create' && <CreateRoomDialog onClose={closeDialog} />}

@@ -234,13 +234,9 @@ export function LandingPage({ authMode: linkedAuthMode }: { authMode?: AuthMode 
             <p id="landing-community" className={styles.communityMessage}>
               {t('landing.community')}
             </p>
-            <button
-              type="button"
-              onClick={() => openAuth('login')}
-              className={styles.inviteFriends}
-            >
+            <button type="button" onClick={() => openAuth('login')} className={styles.joinNow}>
               <Icon name="userAdd" className="text-[23px]" />
-              {t('landing.inviteFriends')}
+              {t('landing.joinNow')}
             </button>
           </section>
         </main>

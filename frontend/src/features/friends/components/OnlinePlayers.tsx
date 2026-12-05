@@ -21,8 +21,8 @@ const DESKTOP_VISIBLE = 4;
 const SKELETON_COUNT = 4;
 
 export interface OnlinePlayersProps {
-  /** The empty state's Invite Friends action. */
-  onInvite: () => void;
+  /** The empty state's Create Room action. */
+  onCreateRoom: () => void;
   className?: string;
 }
 
@@ -31,12 +31,12 @@ export interface OnlinePlayersProps {
  * that player's profile over the page.
  *
  * Loading shows placeholder cards and the loading ring beside the heading, so the section
- * keeps its place; an empty list says so and offers Invite Friends, and a failed load says
+ * keeps its place; an empty list says so and offers Create Room, and a failed load says
  * so and offers Try again. Desktop shows four cards and Show More; mobile and tablet scroll
  * the whole row sideways. Friends, beside the heading, opens the whole friend list and the
  * username search.
  */
-export function OnlinePlayers({ onInvite, className }: OnlinePlayersProps) {
+export function OnlinePlayers({ onCreateRoom, className }: OnlinePlayersProps) {
   const { t } = useTranslation();
   const id = useId();
   const { online, status, retry } = useOnlineFriends();
@@ -112,9 +112,9 @@ export function OnlinePlayers({ onInvite, className }: OnlinePlayersProps) {
           icon="playersOff"
           title={t('lobby.players.emptyTitle')}
           body={t('lobby.players.emptyBody')}
-          action={t('lobby.players.invite')}
-          actionIcon="userAdd"
-          onAction={onInvite}
+          action={t('lobby.players.createRoom')}
+          actionIcon="add"
+          onAction={onCreateRoom}
         />
       )}
 

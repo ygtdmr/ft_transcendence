@@ -161,7 +161,7 @@ export const communityMessage: string =
   'absolute top-[888px] left-[919px] w-[380px] text-xl leading-[22px] font-bold ' +
   'whitespace-pre-line text-text-ink';
 
-export const inviteFriends: string =
+export const joinNow: string =
   `${buttonInteraction} absolute top-[936px] left-[919px] flex h-[43px] w-[178px] ` +
   'items-start gap-[9px] rounded-[22px] bg-surface pt-[10px] pl-[14px] text-lg leading-tight ' +
   'font-bold whitespace-nowrap text-text-ink shadow-button-icon-secondary ' +
