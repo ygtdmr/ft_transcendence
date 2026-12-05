@@ -121,7 +121,9 @@ func NormalizeOperationID(raw string) (string, error) {
 //
 // Flow:
 //
-//  1. Validate every field. The username is trimmed and keeps its letter case.
+//  1. Validate every field. The username is trimmed; it is stored in
+//     lowercase, but the fingerprint covers it as sent, so a retry of an
+//     operation sent before names were lowercased still matches.
 //  2. Build the canonical request: lowercase operation id, created_at in UTC
 //     truncated to microseconds, and a fingerprint of user_id, username and created_at.
 //  3. Let the store apply the contract's decision order in one transaction.
@@ -157,7 +159,7 @@ func (s *ProfileService) Provision(ctx context.Context, in ProvisionInput) (Prov
 	return s.store.Provision(ctx, ProvisionRecord{
 		OperationID: operationID,
 		UserID:      in.UserID,
-		Username:    username,
+		Username:    strings.ToLower(username),
 		CreatedAt:   createdAt,
 		Fingerprint: fingerprint(in.UserID, username, createdAt),
 	})

@@ -900,7 +900,7 @@
 			"label": "Kullanıcı adı",
 			"save": "Kaydet",
 			"saving": "Kaydediliyor…",
-			"hint": "3–20 karakter: harf, rakam ve alt çizgi. Benzersiz olmalı.",
+			"hint": "3–20 karakter: küçük harf, rakam ve alt çizgi. Benzersiz olmalı.",
 			"error": {
 				"INVALID_USERNAME": "3–20 harf, rakam veya alt çizgi kullan.",
 				"USERNAME_TAKEN": "Bu kullanıcı adı zaten alınmış. Başka bir tane dene.",

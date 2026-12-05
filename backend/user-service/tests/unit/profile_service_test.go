@@ -98,7 +98,7 @@ func TestProvisionValidation(t *testing.T) {
 //
 // Expected output:
 //
-//   - The username is trimmed, the operation id lowercased and the time put in UTC
+//   - The username is trimmed and lowercased, the operation id lowercased and the time put in UTC
 //     at microsecond precision. The same payload always gives the same fingerprint
 //     and changing the user, username or time changes it.
 func TestProvisionNormalizesAndFingerprints(t *testing.T) {
@@ -113,8 +113,8 @@ func TestProvisionNormalizesAndFingerprints(t *testing.T) {
 	}
 
 	base := provision(input(validOperation, 7, "  Alice_1 ", validCreatedAt))
-	if base.Username != "Alice_1" || base.OperationID != strings.ToLower(validOperation) {
-		t.Fatalf("record = %+v, want trimmed username and lowercase operation id", base)
+	if base.Username != "alice_1" || base.OperationID != strings.ToLower(validOperation) {
+		t.Fatalf("record = %+v, want trimmed lowercase username and lowercase operation id", base)
 	}
 	if base.CreatedAt.Location() != time.UTC || base.CreatedAt.Nanosecond()%1000 != 0 {
 		t.Fatalf("created_at = %v, want UTC at microsecond precision", base.CreatedAt)
@@ -129,7 +129,10 @@ func TestProvisionNormalizesAndFingerprints(t *testing.T) {
 	for name, in := range map[string]service.ProvisionInput{
 		"user":     input(validOperation, 8, "Alice_1", validCreatedAt),
 		"username": input(validOperation, 7, "Alice_2", validCreatedAt),
-		"time":     input(validOperation, 7, "Alice_1", validCreatedAt.Add(time.Second)),
+		// The fingerprint covers the name as sent: a retry sent before names
+		// were lowercased must still match its first attempt.
+		"case": input(validOperation, 7, "alice_1", validCreatedAt),
+		"time": input(validOperation, 7, "Alice_1", validCreatedAt.Add(time.Second)),
 	} {
 		if provision(in).Fingerprint == base.Fingerprint {
 			t.Fatalf("changing the %s did not change the fingerprint", name)

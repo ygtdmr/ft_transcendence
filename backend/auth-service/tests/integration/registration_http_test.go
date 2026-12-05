@@ -183,7 +183,7 @@ func checkRegisteredRecords(t *testing.T, repo *testutil.MemoryRepository, passw
 	}
 
 	user, session, refresh := repo.Users[0], repo.Sessions[0], repo.Refresh[0]
-	if user.Email != "Player@Example.com" || user.Username != "Player_One" || session.UserID != user.ID || refresh.SessionID != session.ID {
+	if user.Email != "Player@Example.com" || user.Username != "player_one" || session.UserID != user.ID || refresh.SessionID != session.ID {
 		t.Fatal("incorrect identity normalization or record links")
 	}
 

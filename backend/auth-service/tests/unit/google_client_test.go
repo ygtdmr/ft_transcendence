@@ -185,16 +185,16 @@ func TestGoogleUsername(t *testing.T) {
 		attempt     int
 		want        string
 	}{
-		{"Ada Lovelace", "ada@example.com", 1, "Ada_Lovelace"},
-		{"Ada Lovelace", "ada@example.com", 2, "Ada_Lovelace_2"},
-		{"Zoë O'Brien-Smith", "z@example.com", 1, "Zoe_OBrien_Smith"},
-		{"Yiğit Demir", "y@example.com", 1, "Yigit_Demir"},
-		{"İŞÇİ Güngör Şahinoğlu", "x@example.com", 1, "ISCI_Gungor_Sahinogl"},
-		{"Østergaard Æsir Straße", "x@example.com", 1, "Ostergaard_AEsir_Str"},
+		{"Ada Lovelace", "ada@example.com", 1, "ada_lovelace"},
+		{"Ada Lovelace", "ada@example.com", 2, "ada_lovelace_2"},
+		{"Zoë O'Brien-Smith", "z@example.com", 1, "zoe_obrien_smith"},
+		{"Yiğit Demir", "y@example.com", 1, "yigit_demir"},
+		{"İŞÇİ Güngör Şahinoğlu", "x@example.com", 1, "isci_gungor_sahinogl"},
+		{"Østergaard Æsir Straße", "x@example.com", 1, "ostergaard_aesir_str"},
 		{"李", "first.last@example.com", 1, "first_last"},
 		{"", "a@example.com", 1, "player"},
-		{"Alexandria Ocasio Cortez", "x@example.com", 1, "Alexandria_Ocasio_Co"},
-		{"Alexandria Ocasio Cortez", "x@example.com", 10, "Alexandria_Ocasio_10"},
+		{"Alexandria Ocasio Cortez", "x@example.com", 1, "alexandria_ocasio_co"},
+		{"Alexandria Ocasio Cortez", "x@example.com", 10, "alexandria_ocasio_10"},
 	} {
 		if got := service.GoogleUsername(tt.name, tt.email, tt.attempt); got != tt.want || len(got) > 20 {
 			t.Errorf("GoogleUsername(%q, %q, %d) = %q, want %q", tt.name, tt.email, tt.attempt, got, tt.want)

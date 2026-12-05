@@ -58,7 +58,7 @@ func TestCanonicalProfileRead(t *testing.T) {
 	}
 
 	status, data, _ := read("/internal/v1/profiles/42")
-	if status != http.StatusOK || len(data) != 4 || data["user_id"] != float64(42) || data["username"] != "Alice_1" ||
+	if status != http.StatusOK || len(data) != 4 || data["user_id"] != float64(42) || data["username"] != "alice_1" ||
 		data["avatar_url"] != "https://example.com/static/avatars/default/42.svg" || data["created_at"] != accountCreated {
 		t.Fatalf("profile = %d %v", status, data)
 	}

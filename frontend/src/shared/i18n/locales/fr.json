@@ -900,7 +900,7 @@
 			"label": "Nom d'utilisateur",
 			"save": "Enregistrer",
 			"saving": "Enregistrement…",
-			"hint": "3 à 20 caractères : lettres, chiffres et tiret bas. Doit être unique.",
+			"hint": "3 à 20 caractères : lettres minuscules, chiffres et tiret bas. Doit être unique.",
 			"error": {
 				"INVALID_USERNAME": "Utilise 3 à 20 lettres, chiffres ou tirets bas.",
 				"USERNAME_TAKEN": "Ce nom d'utilisateur est déjà pris. Essaie-en un autre.",

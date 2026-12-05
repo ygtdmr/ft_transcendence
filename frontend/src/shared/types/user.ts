@@ -46,7 +46,8 @@ export interface PublicProfile {
 
 /**
  * Username rule shared by Register and `PATCH /api/v1/users/me`: trimmed, 3–20 letters,
- * digits or underscores. Uniqueness is case-insensitive and only the server can check it.
+ * digits or underscores. The server stores the name in lowercase, so the forms lowercase
+ * it while it is typed. Uniqueness is case-insensitive and only the server can check it.
  */
 export const USERNAME_PATTERN = /^[A-Za-z0-9_]{3,20}$/;
 
