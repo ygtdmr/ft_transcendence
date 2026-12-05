@@ -263,15 +263,65 @@ func (s *sock) stillOpen(t *testing.T, what string) {
 	}
 }
 
-// command sends a room command and returns the reply Game Session produced.
-func (s *sock) command(t *testing.T, id, typ, payload string) string {
+// until reads frames until every match has had its frame, in any order, and
+// returns the frame of the first match. It skips the others: Game Session's relay
+// publishes room events on its own schedule, so one caused by an earlier step can
+// reach a room socket while the test waits for something else.
+func (s *sock) until(t *testing.T, what string, matches ...func(string) bool) string {
+	t.Helper()
+	found := make([]string, len(matches))
+	for missing := len(matches); missing > 0; {
+		f := s.frame(t, what)
+		for i, match := range matches {
+			if found[i] == "" && match(f) {
+				found[i] = f
+				missing--
+			}
+		}
+	}
+
+	return found[0]
+}
+
+// command sends a room command and returns the reply Game Session produced. It
+// also waits for the room events that match also, which may arrive before or
+// after the reply.
+func (s *sock) command(t *testing.T, id, typ, payload string, also ...func(string) bool) string {
 	t.Helper()
 	msg := fmt.Sprintf(`{"type":%q,"request_id":%q,"payload":%s}`, typ, id, payload)
 	if err := s.conn.WriteMessage(websocket.TextMessage, []byte(msg)); err != nil {
 		t.Fatalf("send %s: %v", typ, err)
 	}
+	reply := func(f string) bool { return strings.Contains(f, fmt.Sprintf(`"request_id":%q`, id)) }
 
-	return s.frame(t, "reply to "+typ)
+	return s.until(t, "reply to "+typ, append([]func(string) bool{reply}, also...)...)
+}
+
+// roomStateWithTeam matches a room.state event that shows the user on the team.
+func roomStateWithTeam(userID int64, team string) func(string) bool {
+	return func(f string) bool {
+		var event struct {
+			Type    string `json:"type"`
+			Payload struct {
+				Room struct {
+					Players []struct {
+						UserID int64  `json:"user_id"`
+						Team   string `json:"team"`
+					} `json:"players"`
+				} `json:"room"`
+			} `json:"payload"`
+		}
+		if json.Unmarshal([]byte(f), &event) != nil || event.Type != "room.state" {
+			return false
+		}
+		for _, p := range event.Payload.Room.Players {
+			if p.UserID == userID {
+				return p.Team == team
+			}
+		}
+
+		return false
+	}
 }
 
 func (s *sock) close() { _ = s.conn.Close() }

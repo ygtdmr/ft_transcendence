@@ -175,9 +175,15 @@ func TestGatewayAndAuthAdmissionAndRevocation(t *testing.T) {
 	defer memberTab.close()
 
 	t.Run("revocation: sockets work before it", func(t *testing.T) {
-		if reply := hostTab1.command(t, "c1", "room.team.select", `{"team":"RED"}`); !strings.Contains(reply, `"request_id":"c1"`) {
-			t.Errorf("Game Session did not answer through the gateway: %s", reply)
+		// The command's room.state is the last event it causes, and a socket gets a
+		// room's events in order. Once both of the host's room tabs have it, nothing is
+		// still on its way to them: after the logout their first frame must be the
+		// revocation.
+		red := roomStateWithTeam(host.userID, "RED")
+		if reply := hostTab1.command(t, "c1", "room.role.select", `{"team":"RED","role":"OPERATIVE"}`, red); !strings.Contains(reply, `"ok":true`) {
+			t.Errorf("Game Session did not accept the command through the gateway: %s", reply)
 		}
+		hostTab2.until(t, "host tab 2: room.state after the command", red)
 		for name, s := range map[string]*sock{"host tab 1": hostTab1, "host tab 2": hostTab2, "host notifications": hostNote,
 			"second session notifications": host2Note, "member tab": memberTab, "stranger notifications": strangerNote} {
 			s.stillOpen(t, name)
@@ -199,8 +205,8 @@ func TestGatewayAndAuthAdmissionAndRevocation(t *testing.T) {
 		host2Note.stillOpen(t, "the same account's other session")
 		strangerNote.stillOpen(t, "an unrelated user")
 		memberTab.stillOpen(t, "a room member's socket")
-		if reply := memberTab.command(t, "m1", "room.team.select", `{"team":"BLUE"}`); !strings.Contains(reply, `"request_id":"m1"`) {
-			t.Errorf("the unrelated member's socket stopped answering: %s", reply)
+		if reply := memberTab.command(t, "m1", "room.role.select", `{"team":"BLUE","role":"OPERATIVE"}`); !strings.Contains(reply, `"ok":true`) {
+			t.Errorf("the unrelated member's command was not accepted: %s", reply)
 		}
 	})
 
