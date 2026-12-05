@@ -44,10 +44,10 @@ type EventPublisher interface {
 // It runs until ctx is cancelled. After a process restart, any events that were not
 // marked published (crashed before MarkPublished) are automatically re-sent.
 type Relay struct {
-	store            Store
-	gamePublisher    EventPublisher
-	roomPublisher    EventPublisher
-	log              *slog.Logger
+	store         Store
+	gamePublisher EventPublisher
+	roomPublisher EventPublisher
+	log           *slog.Logger
 }
 
 func New(store Store, gamePublisher, roomPublisher EventPublisher, log *slog.Logger) *Relay {
