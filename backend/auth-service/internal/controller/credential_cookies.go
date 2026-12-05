@@ -2,21 +2,24 @@ package controller
 
 import (
 	"net/http"
+	"strconv"
 	"time"
 
 	"github.com/melmut-42/ft_transcendence/backend/auth-service/internal/security"
 )
 
 // signedInCookie tells the SPA that a session may exist, so a signed-out visitor
-// skips the session read and refresh whose 401 the browser would log. It holds no
-// credential and nothing reads it here, so it is the one cookie scripts can see.
+// skips the session read and refresh whose 401 the browser would log. Its value is
+// the ft_session expiry in Unix seconds, so the SPA refreshes before the access
+// credential ends rather than after a 401. It holds no credential and nothing
+// reads it here, so it is the one cookie scripts can see.
 const signedInCookie = "ft_signed_in"
 
 func setCredentials(writer http.ResponseWriter, credentials security.Credentials) {
 	setCredentialCookie(writer, "ft_session", credentials.AccessToken, "/", credentials.AccessExpiresAt)
 	setCredentialCookie(writer, "ft_refresh", credentials.RefreshToken, "/api/v1/auth/refresh", credentials.Refresh.ExpiresAt)
 	http.SetCookie(writer, &http.Cookie{
-		Name: signedInCookie, Value: "1", Path: "/", Expires: credentials.Refresh.ExpiresAt,
+		Name: signedInCookie, Value: strconv.FormatInt(credentials.AccessExpiresAt.Unix(), 10), Path: "/", Expires: credentials.Refresh.ExpiresAt,
 		Secure: true, SameSite: http.SameSiteLaxMode,
 	})
 }
