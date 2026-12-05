@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -65,10 +66,15 @@ func credentialCookies(t *testing.T, response *httptest.ResponseRecorder) map[st
 }
 
 // checkSignedInHint checks the hint cookie issued beside the credentials: script-
-// readable, holding no credential, and living as long as the refresh credential.
+// readable, holding no credential but the access expiry in Unix seconds, and living
+// as long as the refresh credential.
 func checkSignedInHint(t *testing.T, cookie *http.Cookie) {
 	t.Helper()
-	if cookie.Value != "1" || cookie.HttpOnly || !cookie.Secure || cookie.SameSite != http.SameSiteLaxMode ||
+	expiry, err := strconv.ParseInt(cookie.Value, 10, 64)
+	if err != nil || expiry <= time.Now().Unix() || expiry > time.Now().Add(24*time.Hour).Unix() {
+		t.Fatalf("ft_signed_in value %q is not a near-future access expiry", cookie.Value)
+	}
+	if cookie.HttpOnly || !cookie.Secure || cookie.SameSite != http.SameSiteLaxMode ||
 		cookie.Path != "/" || !cookie.Expires.After(time.Now().Add(time.Hour)) {
 		t.Fatalf("invalid ft_signed_in hint: %+v", cookie)
 	}

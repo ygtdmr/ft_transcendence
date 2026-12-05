@@ -16,6 +16,7 @@ import { API_BASE_PATH, devFlags } from '@shared/constants';
 import type { ApiSuccess } from '@shared/types';
 
 import { ApiError, NETWORK_ERROR_CODE, normalizeErrorResponse } from './errors';
+import { signedInHintExpiry } from './signedInHint';
 
 /** Query values are serialized with `String()`; `undefined` entries are dropped. */
 export type QueryParams = Record<string, string | number | boolean | undefined>;
@@ -66,10 +67,42 @@ export function setRefreshHandler(handler: RefreshHandler | null): void {
   refreshHandler = handler;
 }
 
-/** Collapses concurrent 401s onto a single refresh attempt. */
-function runRefresh(): Promise<boolean> {
-  if (!refreshHandler) return Promise.resolve(false);
-  inFlightRefresh ??= refreshHandler().finally(() => {
+/** How close to its expiry the access credential counts as spent. */
+const REFRESH_MARGIN_MS = 60_000;
+
+/** Is the access credential, as the `ft_signed_in` hint gives its expiry, about to end? */
+export function accessCredentialSpent(): boolean {
+  const expiry = signedInHintExpiry();
+  return expiry !== null && expiry - REFRESH_MARGIN_MS <= Date.now();
+}
+
+/**
+ * Runs the refresh handler with the app's other tabs held off.
+ *
+ * Auth treats a refresh credential presented twice as stolen and revokes the whole
+ * session, and every tab holds the same one. So tabs refresh one at a time under a Web
+ * Lock, and a tab that gets the lock after another tab's refresh finds a new expiry in
+ * the `ft_signed_in` hint and does not refresh again.
+ */
+async function refreshAcrossTabs(handler: RefreshHandler): Promise<boolean> {
+  const seen = signedInHintExpiry();
+  const run = async (): Promise<boolean> => {
+    const current = signedInHintExpiry();
+    if (current !== null && current !== seen && !accessCredentialSpent()) return true;
+    return handler();
+  };
+  if (typeof navigator === 'undefined' || !navigator.locks) return run();
+  return navigator.locks.request('ft_transcendence.refresh', run);
+}
+
+/**
+ * Collapses concurrent 401s onto a single refresh attempt, in this tab and across tabs.
+ * The session keep-alive calls it too, so it renews the cookie before a request fails.
+ */
+export function refreshSessionOnce(): Promise<boolean> {
+  const handler = refreshHandler;
+  if (!handler) return Promise.resolve(false);
+  inFlightRefresh ??= refreshAcrossTabs(handler).finally(() => {
     inFlightRefresh = null;
   });
   return inFlightRefresh;
@@ -133,7 +166,7 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
     });
   }
 
-  if (response.status === 401 && !options.skipRefresh && (await runRefresh())) {
+  if (response.status === 401 && !options.skipRefresh && (await refreshSessionOnce())) {
     return apiRequest<T>(path, { ...options, skipRefresh: true });
   }
 

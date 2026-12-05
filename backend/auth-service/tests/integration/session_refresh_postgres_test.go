@@ -201,7 +201,7 @@ func assertHTTPSStatus(t *testing.T, response *http.Response, status int) string
 		t.Fatalf("status = %d, want %d: %s", response.StatusCode, status, body)
 	}
 	for _, cookie := range response.Cookies() {
-		// ft_signed_in holds no credential: its value "1" is not a secret to look for.
+		// ft_signed_in holds no credential, only the access expiry: not a secret to look for.
 		if cookie.Name != "ft_signed_in" && cookie.Value != "" && strings.Contains(string(body), cookie.Value) {
 			t.Fatalf("%s value exposed in response body", cookie.Name)
 		}
