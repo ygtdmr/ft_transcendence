@@ -4,7 +4,15 @@ import { useTranslation } from 'react-i18next';
 
 import { endSignedInState } from '@app/session/endSignedInState';
 import { fetchSession, refreshSession } from '@features/auth/api';
-import { ApiError, clearSignedInHint, hasSignedInHint, setRefreshHandler } from '@shared/api';
+import { useSessionKeepAlive } from '@app/session/useSessionKeepAlive';
+import {
+  ApiError,
+  accessCredentialSpent,
+  clearSignedInHint,
+  hasSignedInHint,
+  refreshSessionOnce,
+  setRefreshHandler,
+} from '@shared/api';
 import { useSessionStore } from '@shared/stores';
 import { LoadingState } from '@shared/ui';
 
@@ -18,9 +26,11 @@ import { LoadingState } from '@shared/ui';
  *      redirect on a session that is only still `UNKNOWN`.
  *
  * Without the `ft_signed_in` hint the visitor is signed out, and the read is skipped: the
- * `401`s of the read and its refresh would only be console errors.
+ * `401`s of the read and its refresh would only be console errors. When the hint says the
+ * access credential has ended, the refresh runs before the read instead of after its `401`,
+ * and while the user stays signed in `useSessionKeepAlive` renews it before it ends.
  *
- * A refresh that fails (`401 SESSION_EXPIRED`) while the user is signed in ends the
+ * A refresh answered `401 SESSION_EXPIRED` while the user is signed in ends the
  * signed-in state as expired: private state is cleared and the route guard sends the user
  * to Log In, which explains why. During bootstrap the same failure is simply the anonymous
  * state, since there was no session to lose.
@@ -33,6 +43,7 @@ import { LoadingState } from '@shared/ui';
 export function SessionBootstrap({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
   const status = useSessionStore((state) => state.status);
+  useSessionKeepAlive(status === 'AUTHENTICATED');
 
   useEffect(() => {
     let cancelled = false;
@@ -44,9 +55,13 @@ export function SessionBootstrap({ children }: { children: ReactNode }) {
       } catch (error) {
         // SESSION_EXPIRED: the refresh credential itself is dead — log in again. The hint
         // outlived it, so the next visit skips the bootstrap read.
-        if (error instanceof ApiError && error.code === 'SESSION_EXPIRED') clearSignedInHint();
-        if (useSessionStore.getState().status === 'AUTHENTICATED') endSignedInState('EXPIRED');
-        else useSessionStore.getState().setAnonymous();
+        // Any other failure (the network, a 5xx) is not the end of the session: the request
+        // that needed the refresh reports its own error.
+        const expired = error instanceof ApiError && error.code === 'SESSION_EXPIRED';
+        if (expired) clearSignedInHint();
+        if (useSessionStore.getState().status !== 'AUTHENTICATED') {
+          useSessionStore.getState().setAnonymous();
+        } else if (expired) endSignedInState('EXPIRED');
         return false;
       }
     });
@@ -59,6 +74,8 @@ export function SessionBootstrap({ children }: { children: ReactNode }) {
     }
 
     void (async () => {
+      // A failed refresh has already settled the session as anonymous.
+      if (accessCredentialSpent() && !(await refreshSessionOnce())) return;
       try {
         const session = await fetchSession();
         if (!cancelled) useSessionStore.getState().setSession(session);

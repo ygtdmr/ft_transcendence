@@ -249,8 +249,9 @@ export class MockApiServer {
 
     const auth = this.config.auth;
     this.sessionUserId = auth === 'logged-out' ? null : SELF_USER_ID;
+    // An expired session's hint says so, as Auth's would: the app refreshes first.
     if (auth === 'logged-out') clearSignedInHint();
-    else setSignedInHint();
+    else setSignedInHint(auth === 'session-expired' ? new Date(0).toISOString() : this.expiry());
     this.accessValid = auth !== 'session-expired';
     this.refreshValid = auth !== 'logged-out';
     if (auth === 'in-room') this.roomByCode('QWER12')?.server.playerJoin(this.selfPlayer());
@@ -553,8 +554,9 @@ export class MockApiServer {
     this.sessionUserId = userId;
     this.accessValid = true;
     this.refreshValid = true;
-    setSignedInHint();
-    return this.expiry();
+    const expiresAt = this.expiry();
+    setSignedInHint(expiresAt);
+    return expiresAt;
   }
 
   private expiry(): string {
@@ -806,7 +808,9 @@ export class MockApiServer {
             );
           }
           this.accessValid = true;
-          return ok({ access_token_expires_at: this.expiry() } satisfies RefreshResponse);
+          const expiresAt = this.expiry();
+          setSignedInHint(expiresAt);
+          return ok({ access_token_expires_at: expiresAt } satisfies RefreshResponse);
         },
         {
           unauthorized: () =>
