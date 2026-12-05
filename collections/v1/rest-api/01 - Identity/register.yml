@@ -111,7 +111,7 @@ examples:
         - {name: Content-Type, value: application/json}
         - {name: Set-Cookie, value: "ft_session=eyJhbGciOiJIUzI1NiJ9...; HttpOnly; Secure; SameSite=Lax; Path=/"}
         - {name: Set-Cookie, value: "ft_refresh=rtok_7Hk2mQ9vLc4R8pXaZq; HttpOnly; Secure; SameSite=Lax; Path=/api/v1/auth/refresh"}
-        - {name: Set-Cookie, value: "ft_signed_in=1; Secure; SameSite=Lax; Path=/"}
+        - {name: Set-Cookie, value: "ft_signed_in=1789031401; Secure; SameSite=Lax; Path=/"}
       body:
         type: json
         data: |-
