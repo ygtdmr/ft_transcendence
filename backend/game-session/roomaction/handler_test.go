@@ -446,6 +446,37 @@ func TestExpireStaffingDeadlineCancelsGameAndClosesRoom(t *testing.T) {
 	}
 }
 
+// TestExpireStaffingDeadlineInEmptyRoom checks a staffing deadline that expires
+// after every member is gone: the room has no member to view it from.
+//
+// Expected output: no error and no panic; nothing is written, because nobody is
+// left to receive an event.
+func TestExpireStaffingDeadlineInEmptyRoom(t *testing.T) {
+	h := newHarness(t)
+	roomID := readyRoom(t, h, nil)
+	startAt := now.Add(5 * time.Second)
+	if _, err := h.svc.StartGame(h.store, roomID, startAt); err != nil {
+		t.Fatalf("start: %v", err)
+	}
+	for _, userID := range []int64{2, 1, 3, 4} {
+		if _, err := h.run(func(tx service.RoomStore) (roomaction.Outcome, error) {
+			return h.actions.Leave(tx, roomID, userID, room.DepartureExited, startAt)
+		}); err != nil {
+			t.Fatalf("leave %d: %v", userID, err)
+		}
+	}
+	written := len(eventsAfter(t, h, roomID, 0))
+
+	if _, err := h.run(func(tx service.RoomStore) (roomaction.Outcome, error) {
+		return h.actions.RunDeadline(tx, roomaction.DeadlineExpireStaffing, roomID, 0, startAt.Add(121*time.Second))
+	}); err != nil && !errors.Is(err, room.ErrRoomNotFound) {
+		t.Fatalf("expire staffing in an empty room: %v", err)
+	}
+	if events := eventsAfter(t, h, roomID, written); len(events) != 0 {
+		t.Fatalf("nobody is left to receive events: %+v", events)
+	}
+}
+
 func TestExpirePostGameDeadlineRemovesUndecidedMembers(t *testing.T) {
 	h := newHarness(t)
 	roomID := readyRoom(t, h, nil)
@@ -476,6 +507,47 @@ func TestExpirePostGameDeadlineRemovesUndecidedMembers(t *testing.T) {
 	}
 	if countEvents(events, "room.state") != 1 || countEvents(events, "socket.close") != 3 {
 		t.Fatalf("one room.state for the host, three closures: %+v", events)
+	}
+}
+
+// TestMatchFinalizedCarriesTheRoster checks the integration record Stats
+// ingests when a game finishes.
+//
+// Expected output: one match.finalized whose players each carry user_id,
+// username, team and role; Stats keeps the username in the match history.
+func TestMatchFinalizedCarriesTheRoster(t *testing.T) {
+	h := newHarness(t)
+	roomID := readyRoom(t, h, nil)
+	startAt := now.Add(5 * time.Second)
+	if _, err := h.svc.StartGame(h.store, roomID, startAt); err != nil {
+		t.Fatalf("start: %v", err)
+	}
+	finishGame(t, h, roomID, startAt)
+
+	pending, err := h.store.PendingBroadcastEvents(50)
+	if err != nil {
+		t.Fatalf("pending: %v", err)
+	}
+	var finalized []map[string]any
+	for _, ev := range pending {
+		if ev.EventType != "match.finalized" {
+			continue
+		}
+		var payload struct {
+			Players []map[string]any `json:"players"`
+		}
+		if err := json.Unmarshal(ev.Payload, &payload); err != nil {
+			t.Fatalf("payload: %v", err)
+		}
+		finalized = append(finalized, payload.Players...)
+	}
+	if len(finalized) != 4 {
+		t.Fatalf("players in match.finalized = %+v, want the four seated members", finalized)
+	}
+	for _, player := range finalized {
+		if name, _ := player["username"].(string); name == "" || player["user_id"] == nil || player["team"] == nil || player["role"] == nil {
+			t.Fatalf("player %+v misses a field", player)
+		}
 	}
 }
 

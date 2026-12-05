@@ -26,9 +26,10 @@ type outboxRow struct {
 func (outboxRow) TableName() string { return "outbox_events" }
 
 type finalizedPlayerEvent struct {
-	UserID int64     `json:"user_id"`
-	Team   game.Team `json:"team"`
-	Role   game.Role `json:"role"`
+	UserID   int64     `json:"user_id"`
+	Username string    `json:"username"`
+	Team     game.Team `json:"team"`
+	Role     game.Role `json:"role"`
 }
 
 type matchFinalizedEvent struct {
@@ -56,7 +57,7 @@ func toMatchFinalizedEvent(lastGame *room.LastGameView) matchFinalizedEvent {
 		Players:    make([]finalizedPlayerEvent, len(lastGame.Players)),
 	}
 	for i, p := range lastGame.Players {
-		event.Players[i] = finalizedPlayerEvent{UserID: p.UserID, Team: p.Team, Role: p.Role}
+		event.Players[i] = finalizedPlayerEvent{UserID: p.UserID, Username: p.Username, Team: p.Team, Role: p.Role}
 	}
 	return event
 }
@@ -103,7 +104,7 @@ type OutboxEvent struct {
 	Payload         json.RawMessage
 }
 
-// SELECT event_id, event_type, outbox_content FROM outbox_events
+// SELECT event_id, event_type, occurred_at, room_id, room_version, outbox_content FROM outbox_events
 // WHERE recipient_user_id IS NULL AND published_at IS NULL
 // ORDER BY occurred_at LIMIT $1 FOR UPDATE SKIP LOCKED;
 //
@@ -111,7 +112,7 @@ type OutboxEvent struct {
 func (s *Store) PendingBroadcastEvents(limit int) ([]outboxrelay.BroadcastEvent, error) {
 	var rows []outboxRow
 	err := s.db.Raw(
-		`SELECT event_id, event_type, outbox_content FROM outbox_events
+		`SELECT event_id, event_type, occurred_at, room_id, room_version, outbox_content FROM outbox_events
 		 WHERE recipient_user_id IS NULL AND published_at IS NULL
 		 ORDER BY occurred_at LIMIT ? FOR UPDATE SKIP LOCKED`, limit,
 	).Scan(&rows).Error
@@ -121,23 +122,30 @@ func (s *Store) PendingBroadcastEvents(limit int) ([]outboxrelay.BroadcastEvent,
 	events := make([]outboxrelay.BroadcastEvent, 0, len(rows))
 	for _, row := range rows {
 		events = append(events, outboxrelay.BroadcastEvent{
-			EventID:   row.EventID,
-			EventType: row.EventType,
-			Payload:   []byte(row.OutboxContent),
+			EventID:     row.EventID,
+			EventType:   row.EventType,
+			OccurredAt:  row.OccurredAt,
+			RoomID:      row.RoomID,
+			RoomVersion: row.RoomVersion,
+			Payload:     []byte(row.OutboxContent),
 		})
 	}
 	return events, nil
 }
 
-// SELECT event_id, event_type, recipient_user_id, event_sequence, outbox_content FROM outbox_events
-// WHERE recipient_user_id IS NOT NULL AND published_at IS NULL
-// ORDER BY occurred_at LIMIT $1 FOR UPDATE SKIP LOCKED;
+// SELECT event_id, event_type, occurred_at, room_id, room_version, recipient_user_id, event_sequence, outbox_content
+// FROM outbox_events WHERE recipient_user_id IS NOT NULL AND published_at IS NULL
+// ORDER BY room_id, event_sequence LIMIT $1 FOR UPDATE SKIP LOCKED;
+//
+// Within a room, events go out in event_sequence order, the order the room's
+// row lock gave them. occurred_at is the transaction's start time, so two
+// transactions of one room can hold it in the opposite order.
 func (s *Store) PendingRecipientOutboxEvents(limit int) ([]outboxrelay.RecipientEvent, error) {
 	var rows []outboxRow
 	err := s.db.Raw(
-		`SELECT event_id, event_type, recipient_user_id, event_sequence, outbox_content FROM outbox_events
+		`SELECT event_id, event_type, occurred_at, room_id, room_version, recipient_user_id, event_sequence, outbox_content FROM outbox_events
 		 WHERE recipient_user_id IS NOT NULL AND published_at IS NULL
-		 ORDER BY occurred_at LIMIT ? FOR UPDATE SKIP LOCKED`, limit,
+		 ORDER BY room_id, event_sequence LIMIT ? FOR UPDATE SKIP LOCKED`, limit,
 	).Scan(&rows).Error
 	if err != nil {
 		return nil, err
@@ -155,6 +163,9 @@ func (s *Store) PendingRecipientOutboxEvents(limit int) ([]outboxrelay.Recipient
 		events = append(events, outboxrelay.RecipientEvent{
 			EventID:         row.EventID,
 			EventType:       row.EventType,
+			OccurredAt:      row.OccurredAt,
+			RoomID:          row.RoomID,
+			RoomVersion:     row.RoomVersion,
 			RecipientUserID: recipientID,
 			Sequence:        seq,
 			Payload:         []byte(row.OutboxContent),
