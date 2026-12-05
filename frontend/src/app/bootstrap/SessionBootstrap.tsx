@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 
 import { endSignedInState } from '@app/session/endSignedInState';
 import { fetchSession, refreshSession } from '@features/auth/api';
-import { ApiError, setRefreshHandler } from '@shared/api';
+import { ApiError, clearSignedInHint, hasSignedInHint, setRefreshHandler } from '@shared/api';
 import { useSessionStore } from '@shared/stores';
 import { LoadingState } from '@shared/ui';
 
@@ -16,6 +16,9 @@ import { LoadingState } from '@shared/ui';
  *      retries once after `POST /api/v1/auth/refresh` instead of logging the user out;
  *   2. read `GET /api/v1/auth/session` once before the router renders, so guards never
  *      redirect on a session that is only still `UNKNOWN`.
+ *
+ * Without the `ft_signed_in` hint the visitor is signed out, and the read is skipped: the
+ * `401`s of the read and its refresh would only be console errors.
  *
  * A refresh that fails (`401 SESSION_EXPIRED`) while the user is signed in ends the
  * signed-in state as expired: private state is cleared and the route guard sends the user
@@ -38,13 +41,22 @@ export function SessionBootstrap({ children }: { children: ReactNode }) {
       try {
         await refreshSession();
         return true;
-      } catch {
-        // SESSION_EXPIRED: the refresh credential itself is dead — log in again.
+      } catch (error) {
+        // SESSION_EXPIRED: the refresh credential itself is dead — log in again. The hint
+        // outlived it, so the next visit skips the bootstrap read.
+        if (error instanceof ApiError && error.code === 'SESSION_EXPIRED') clearSignedInHint();
         if (useSessionStore.getState().status === 'AUTHENTICATED') endSignedInState('EXPIRED');
         else useSessionStore.getState().setAnonymous();
         return false;
       }
     });
+
+    if (!hasSignedInHint()) {
+      useSessionStore.getState().setAnonymous();
+      return () => {
+        setRefreshHandler(null);
+      };
+    }
 
     void (async () => {
       try {

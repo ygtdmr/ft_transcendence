@@ -46,6 +46,7 @@ import {
 import type { MockPlayer } from '@shared/websocket/mock';
 
 import type { ApiRequestOptions } from '../client';
+import { clearSignedInHint, setSignedInHint } from '../signedInHint';
 import type { MockApiConfig, MockEndpoint, MockOutcome } from './config';
 import {
   AVATAR_PRESETS,
@@ -248,6 +249,8 @@ export class MockApiServer {
 
     const auth = this.config.auth;
     this.sessionUserId = auth === 'logged-out' ? null : SELF_USER_ID;
+    if (auth === 'logged-out') clearSignedInHint();
+    else setSignedInHint();
     this.accessValid = auth !== 'session-expired';
     this.refreshValid = auth !== 'logged-out';
     if (auth === 'in-room') this.roomByCode('QWER12')?.server.playerJoin(this.selfPlayer());
@@ -550,6 +553,7 @@ export class MockApiServer {
     this.sessionUserId = userId;
     this.accessValid = true;
     this.refreshValid = true;
+    setSignedInHint();
     return this.expiry();
   }
 
@@ -831,6 +835,7 @@ export class MockApiServer {
         if (roomId !== null) mockRooms.get(roomId)?.playerLeave(userId, 'SESSION_ENDED');
         this.sessionUserId = null;
         this.refreshValid = false;
+        clearSignedInHint();
         return noContent;
       }),
 
@@ -924,6 +929,7 @@ export class MockApiServer {
           this.requests = new Map();
           this.sessionUserId = null;
           this.refreshValid = false;
+          clearSignedInHint();
           return noContent;
         },
         {
