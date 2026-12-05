@@ -38,7 +38,7 @@ docs: |-
   2. Otherwise a user whose email matches the verified Google email (case-insensitive) is linked and signs in.
   3. Otherwise Auth creates an account with that email and no password, then coordinates the User profile with a deterministic default avatar and generated unique lowercase username that matches `^[a-z0-9_]{3,20}$` (derived from the Google name or email local part, with accented Latin letters spelled in ASCII and a numeric suffix on collision). User enforces username uniqueness and owns later Settings renames; Auth owns the Google link and session.
 
-  `302 Found` to the stored `return_to` (default `/lobby`). The response sets `ft_session` and `ft_refresh` exactly as Login does (`workspace.yml`, Session and Credential Model), clears `ft_oauth`, and puts no token in the URL or body. The SPA then bootstraps with `GET /api/v1/auth/session`.
+  `302 Found` to the stored `return_to` (default `/lobby`). The response sets `ft_session`, `ft_refresh` and `ft_signed_in` exactly as Login does (`workspace.yml`, Session and Credential Model), clears `ft_oauth`, and puts no token in the URL or body. The SPA then bootstraps with `GET /api/v1/auth/session`.
 
   ## Errors
 
@@ -59,6 +59,7 @@ examples:
         - {name: Location, value: /lobby}
         - {name: Set-Cookie, value: "ft_session=<jwt>; HttpOnly; Secure; SameSite=Lax; Path=/"}
         - {name: Set-Cookie, value: "ft_refresh=<opaque>; HttpOnly; Secure; SameSite=Lax; Path=/api/v1/auth/refresh"}
+        - {name: Set-Cookie, value: "ft_signed_in=1; Secure; SameSite=Lax; Path=/"}
         - {name: Set-Cookie, value: "ft_oauth=; HttpOnly; Secure; SameSite=Lax; Path=/api/v1/auth/oauth/google; Max-Age=0"}
       body: {type: text, data: ""}
   - name: Error - User cancelled on Google

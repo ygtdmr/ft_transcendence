@@ -58,7 +58,7 @@ docs: |-
 
   ## Success behavior and response fields
 
-  `201 Created` requires completed profile provisioning. Auth commits its account/session records locally; User commits its profile records in a separate local transaction, coordinated as described below. The response sets two cookies and returns no token value in the body (Session and Credential Model, `workspace.yml`): `ft_session` (HttpOnly, `Secure`, `SameSite=Lax`, `Path=/`, short-lived JWT access credential) and `ft_refresh` (HttpOnly, `Secure`, `SameSite=Lax`, `Path=/api/v1/auth/refresh`, long-lived opaque refresh credential). Only `ft_session` is sent on ordinary protected REST calls and WebSocket upgrades; `ft_refresh` is sent only to `/api/v1/auth/refresh` — no authentication header is used and no token value appears in JSON for any client, browser or non-browser; Bruno authenticates through its cookie jar exactly like a browser.
+  `201 Created` requires completed profile provisioning. Auth commits its account/session records locally; User commits its profile records in a separate local transaction, coordinated as described below. The response sets the two credential cookies, plus the `ft_signed_in` hint, and returns no token value in the body (Session and Credential Model, `workspace.yml`): `ft_session` (HttpOnly, `Secure`, `SameSite=Lax`, `Path=/`, short-lived JWT access credential) and `ft_refresh` (HttpOnly, `Secure`, `SameSite=Lax`, `Path=/api/v1/auth/refresh`, long-lived opaque refresh credential). Only `ft_session` is sent on ordinary protected REST calls and WebSocket upgrades; `ft_refresh` is sent only to `/api/v1/auth/refresh` — no authentication header is used and no token value appears in JSON for any client, browser or non-browser; Bruno authenticates through its cookie jar exactly like a browser.
 
   | Field | Type | Required | Nullable | Allowed values | Description |
   | --- | --- | ---: | ---: | --- | --- |
@@ -111,6 +111,7 @@ examples:
         - {name: Content-Type, value: application/json}
         - {name: Set-Cookie, value: "ft_session=eyJhbGciOiJIUzI1NiJ9...; HttpOnly; Secure; SameSite=Lax; Path=/"}
         - {name: Set-Cookie, value: "ft_refresh=rtok_7Hk2mQ9vLc4R8pXaZq; HttpOnly; Secure; SameSite=Lax; Path=/api/v1/auth/refresh"}
+        - {name: Set-Cookie, value: "ft_signed_in=1; Secure; SameSite=Lax; Path=/"}
       body:
         type: json
         data: |-

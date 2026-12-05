@@ -55,7 +55,7 @@ docs: |-
 
   ## Success behavior and response fields
 
-  `200 OK` issues a new session pair for the matched account and sets the same two cookies as Register (`ft_session`, `ft_refresh`), so the WebSocket upgrade and every following REST call authenticate without a custom header. No token value is returned in the body, on either client type.
+  `200 OK` issues a new session pair for the matched account and sets the same cookies as Register (`ft_session`, `ft_refresh` and the `ft_signed_in` hint), so the WebSocket upgrade and every following REST call authenticate without a custom header. No token value is returned in the body, on either client type.
 
   | Field | Type | Required | Nullable | Allowed values | Description |
   | --- | --- | ---: | ---: | --- | --- |
@@ -102,6 +102,7 @@ examples:
         - {name: Content-Type, value: application/json}
         - {name: Set-Cookie, value: "ft_session=eyJhbGciOiJIUzI1NiJ9...; HttpOnly; Secure; SameSite=Lax; Path=/"}
         - {name: Set-Cookie, value: "ft_refresh=rtok_9NqK2vLc4R8pXaZm; HttpOnly; Secure; SameSite=Lax; Path=/api/v1/auth/refresh"}
+        - {name: Set-Cookie, value: "ft_signed_in=1; Secure; SameSite=Lax; Path=/"}
       body:
         type: json
         data: |-

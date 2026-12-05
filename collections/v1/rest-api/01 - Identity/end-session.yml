@@ -16,7 +16,7 @@ docs: |-
 
   ## Purpose and preconditions
 
-  Revokes the current session (`ft_session` and `ft_refresh`, from Register, Login, or Refresh) and clears both cookies. The user account and persistent statistics remain. Logout is legal regardless of room membership (`workspace.yml`, Session and Credential Model / Reconnect Grace Period and Abandonment). Departure follows the membership's `active_room_api_version`: legacy Game v1 `IN_GAME` uses `PLAYER_FORFEIT`; Game v2 follows its leave and staffing rules. There is no `409 ALREADY_IN_ROOM` block. Logout also closes every open, authenticated WebSocket connection (room and notification) belonging to this session. In a Game v2 room, logout is a departure with reason `SESSION_ENDED` and follows the Game v2 leave rules instead of the forfeit: during `IN_GAME` a participant receives the leave penalty and team staffing is rechecked (`workspace.yml`, Leave Penalty).
+  Revokes the current session (`ft_session` and `ft_refresh`, from Register, Login, or Refresh) and clears both cookies, with `ft_signed_in`. The user account and persistent statistics remain. Logout is legal regardless of room membership (`workspace.yml`, Session and Credential Model / Reconnect Grace Period and Abandonment). Departure follows the membership's `active_room_api_version`: legacy Game v1 `IN_GAME` uses `PLAYER_FORFEIT`; Game v2 follows its leave and staffing rules. There is no `409 ALREADY_IN_ROOM` block. Logout also closes every open, authenticated WebSocket connection (room and notification) belonging to this session. In a Game v2 room, logout is a departure with reason `SESSION_ENDED` and follows the Game v2 leave rules instead of the forfeit: during `IN_GAME` a participant receives the leave penalty and team staffing is rechecked (`workspace.yml`, Leave Penalty).
 
   ## Request parameters
 
@@ -26,7 +26,7 @@ docs: |-
 
   ## Success, state changes, and events
 
-  `204 No Content` has no body. It revokes both `ft_session` and `ft_refresh`, clears both cookies, and closes open sockets for this session. For legacy Game v1 `IN_GAME` membership, departure emits `game.ended` with `end_reason:"PLAYER_FORFEIT"`. For Game v2 membership, logout removes the member with reason `SESSION_ENDED`, rechecks staffing and records the existing eligible-participant penalty; it does not declare a forfeit.
+  `204 No Content` has no body. It revokes both `ft_session` and `ft_refresh`, clears both cookies and `ft_signed_in`, and closes open sockets for this session. For legacy Game v1 `IN_GAME` membership, departure emits `game.ended` with `end_reason:"PLAYER_FORFEIT"`. For Game v2 membership, logout removes the member with reason `SESSION_ENDED`, rechecks staffing and records the existing eligible-participant penalty; it does not declare a forfeit.
 
   ## Errors
 
@@ -36,10 +36,10 @@ docs: |-
 examples:
   - name: Success - Session revoked, no active room
     request: {url: "{{baseUrl}}/api/{{apiVersion}}/auth/session", method: DELETE, headers: [{name: Accept, value: application/json, enabled: true}], params: [], body: {mode: none}}
-    response: {status: 204, headers: [{name: Set-Cookie, value: "ft_session=; Max-Age=0; HttpOnly; Secure; SameSite=Lax; Path=/"}, {name: Set-Cookie, value: "ft_refresh=; Max-Age=0; HttpOnly; Secure; SameSite=Lax; Path=/api/v1/auth/refresh"}], body: {type: text, data: ""}}
+    response: {status: 204, headers: [{name: Set-Cookie, value: "ft_session=; Max-Age=0; HttpOnly; Secure; SameSite=Lax; Path=/"}, {name: Set-Cookie, value: "ft_refresh=; Max-Age=0; HttpOnly; Secure; SameSite=Lax; Path=/api/v1/auth/refresh"}, {name: Set-Cookie, value: "ft_signed_in=; Max-Age=0; Secure; SameSite=Lax; Path=/"}], body: {type: text, data: ""}}
   - name: Success - Session revoked, legacy Game v1 forfeit
     request: {url: "{{baseUrl}}/api/{{apiVersion}}/auth/session", method: DELETE, headers: [{name: Accept, value: application/json, enabled: true}], params: [], body: {mode: none}}
-    response: {status: 204, headers: [{name: Set-Cookie, value: "ft_session=; Max-Age=0; HttpOnly; Secure; SameSite=Lax; Path=/"}, {name: Set-Cookie, value: "ft_refresh=; Max-Age=0; HttpOnly; Secure; SameSite=Lax; Path=/api/v1/auth/refresh"}], body: {type: text, data: ""}}
+    response: {status: 204, headers: [{name: Set-Cookie, value: "ft_session=; Max-Age=0; HttpOnly; Secure; SameSite=Lax; Path=/"}, {name: Set-Cookie, value: "ft_refresh=; Max-Age=0; HttpOnly; Secure; SameSite=Lax; Path=/api/v1/auth/refresh"}, {name: Set-Cookie, value: "ft_signed_in=; Max-Age=0; Secure; SameSite=Lax; Path=/"}], body: {type: text, data: ""}}
   - name: Error - Already revoked
     request: {url: "{{baseUrl}}/api/{{apiVersion}}/auth/session", method: DELETE, headers: [{name: Accept, value: application/json, enabled: true}, {name: Cookie, value: "ft_session=alreadyRevoked", enabled: true}], params: [], body: {mode: none}}
     response:

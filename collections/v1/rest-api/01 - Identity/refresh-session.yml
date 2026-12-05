@@ -36,7 +36,7 @@ docs: |-
 
   ## Success behavior and response fields
 
-  `200 OK` rotates the refresh credential (single-use — the presented `ft_refresh` is revoked the instant the new one is issued) and reissues both `ft_session` and `ft_refresh` cookies. No token value is returned in the body.
+  `200 OK` rotates the refresh credential (single-use — the presented `ft_refresh` is revoked the instant the new one is issued) and reissues both `ft_session` and `ft_refresh` cookies, with the `ft_signed_in` hint. No token value is returned in the body.
 
   | Field | Type | Required | Nullable | Allowed values | Description |
   | --- | --- | ---: | ---: | --- | --- |
@@ -67,6 +67,7 @@ examples:
         - {name: Content-Type, value: application/json}
         - {name: Set-Cookie, value: "ft_session=eyJhbGciOiJIUzI1NiJ9...; HttpOnly; Secure; SameSite=Lax; Path=/"}
         - {name: Set-Cookie, value: "ft_refresh=rtok_newRotated123; HttpOnly; Secure; SameSite=Lax; Path=/api/v1/auth/refresh"}
+        - {name: Set-Cookie, value: "ft_signed_in=1; Secure; SameSite=Lax; Path=/"}
       body:
         type: json
         data: |-

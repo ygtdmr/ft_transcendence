@@ -38,7 +38,7 @@ docs: |-
   1. Removes the user from any active room as a departure with reason `ACCOUNT_DELETED`. In a Game v2 room this emits `room.player.left` and rechecks staffing during `IN_GAME` (possibly `game.staffing.required`); no leave penalty is recorded. In a v1 `IN_GAME` room it applies the v1 `PLAYER_FORFEIT`.
   2. User deletes its profile/avatar and social relationships; Stats clears the user's penalty points. Each service deletes only its own records.
   3. Stats keeps other players' finalized match records; the deleted participant appears there as `user_id: null`, `username: "deleted_user"`.
-  4. Auth completes removal of its account/credentials/Google links after required cleanup. Its all-session revocation notifications close every user socket with `4401`; User's public response clears `ft_session` and `ft_refresh` on their original paths.
+  4. Auth completes removal of its account/credentials/Google links after required cleanup. Its all-session revocation notifications close every user socket with `4401`; User's public response clears `ft_session`, `ft_refresh` and `ft_signed_in` on their original paths.
 
   Game Session processes the `ACCOUNT_DELETED` departure exactly once and must not record a second logout/transport-abandonment penalty because Auth closed the sockets. The coordinator resumes from its durable progress after timeouts/restarts, even after the initiating session is revoked. See `workspace.yml`, Account Deletion.
 
@@ -55,7 +55,7 @@ docs: |-
 
   The authentication, confirmation and throttling errors listed above occur before deletion begins and leave the account unchanged. A timeout or dependency failure after a deletion operation begins does not imply rollback of already-completed cleanup; durable coordination continues until completion.
 
-  A `503` after the operation began also clears `ft_session` and `ft_refresh`, because Auth has already revoked every session. The client treats the account as being deleted, clears all private state and returns to Landing; it does not retry the request. User Service finishes the remaining steps in the background.
+  A `503` after the operation began also clears `ft_session`, `ft_refresh` and `ft_signed_in`, because Auth has already revoked every session. The client treats the account as being deleted, clears all private state and returns to Landing; it does not retry the request. User Service finishes the remaining steps in the background.
 examples:
   - name: Success - Account deleted
     request: {url: "{{baseUrl}}/api/{{apiVersion}}/users/me", method: DELETE, headers: [{name: Content-Type, value: application/json, enabled: true}], params: [], body: {mode: json, json: '{"confirm_username":"player_one"}'}}
@@ -64,6 +64,7 @@ examples:
       headers:
         - {name: Set-Cookie, value: "ft_session=; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=0"}
         - {name: Set-Cookie, value: "ft_refresh=; HttpOnly; Secure; SameSite=Lax; Path=/api/v1/auth/refresh; Max-Age=0"}
+        - {name: Set-Cookie, value: "ft_signed_in=; Secure; SameSite=Lax; Path=/; Max-Age=0"}
       body: {type: text, data: ""}
   - name: Error - Confirmation mismatch
     request: {url: "{{baseUrl}}/api/{{apiVersion}}/users/me", method: DELETE, headers: [{name: Content-Type, value: application/json, enabled: true}], params: [], body: {mode: json, json: '{"confirm_username":"player_two"}'}}
@@ -76,6 +77,7 @@ examples:
         - {name: Content-Type, value: application/json}
         - {name: Set-Cookie, value: "ft_session=; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=0"}
         - {name: Set-Cookie, value: "ft_refresh=; HttpOnly; Secure; SameSite=Lax; Path=/api/v1/auth/refresh; Max-Age=0"}
+        - {name: Set-Cookie, value: "ft_signed_in=; Secure; SameSite=Lax; Path=/; Max-Age=0"}
       body:
         type: json
         data: |-
