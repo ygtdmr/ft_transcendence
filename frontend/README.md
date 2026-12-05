@@ -135,9 +135,17 @@ Both console objects log a line when they install. Full reference:
 - **Network.** In mock mode, REST calls and sockets never appear in the Network tab:
   they are answered in memory. Any `/api` or `/ws` request there goes to the real
   Gateway. With the backend, filter on `WS` and open the `/ws/v2/rooms/{id}` or
-  `/ws/v2/channels` connection to read frames.
+  `/ws/v2/notifications` connection to read frames.
 - **Console.** `mockApi` and `mockSockets` live here. Enable the Verbose level to see
-  the `[mock api]` lines.
+  the `[mock api]` lines. The app itself writes no errors or warnings to a production
+  console, and the main flow (register, log in, create or join a room, play a match,
+  return to the Lobby, log out) leaves it empty. A request the server refuses because of
+  what the user entered, such as a wrong password, a taken email or username, an
+  unknown or full room code, too many attempts or an unreadable image, still adds one
+  `Failed to load resource: … 4xx` line: Chrome logs every failed response itself, and a
+  page cannot suppress it. The app shows the matching message and does not repeat the
+  request. A sign-in hint that outlived its session costs one `401` from the session read
+  and one from the refresh, once, after which the hint is deleted.
 - **Application.** The only key the frontend stores is
   `localStorage["ft_transcendence.language"]` (`en`, `fr` or `tr`). The session lives in
   the HttpOnly `ft_session` and `ft_refresh` cookies, set by the real backend only. Beside
