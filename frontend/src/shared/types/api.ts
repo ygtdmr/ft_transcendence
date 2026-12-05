@@ -41,8 +41,6 @@ export type RestErrorCode =
   | 'ROOM_NOT_FOUND'
   | 'ROOM_NOT_JOINABLE'
   | 'ROOM_FULL'
-  | 'USER_OFFLINE'
-  | 'USER_IN_ROOM'
   | 'ALREADY_IN_ROOM'
   | 'NOT_ROOM_MEMBER'
   | 'INVALID_IMAGE'
