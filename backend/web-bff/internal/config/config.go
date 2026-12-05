@@ -26,6 +26,8 @@ type Config struct {
 	// Auth is the Auth Service client for session validation (scope
 	// session.validate).
 	Auth privateclient.Config
+	// User is the User Service client for room presence (scope presence.read).
+	User privateclient.Config
 	// Upstreams are the public listeners of the services the BFF forwards to.
 	Upstreams Upstreams
 	// UpstreamTimeout bounds how long the BFF waits for a service's response
@@ -60,6 +62,8 @@ func Load(lookup sharedconfig.LookupFunc) (Config, error) {
 
 	cfg.Auth = privateclient.ConfigFromEnv(r, "AUTH_INTERNAL_URL", "AUTH_SERVICE_OUTBOUND_CREDENTIAL_FILE",
 		"AUTH_INTERNAL_TIMEOUT")
+	cfg.User = privateclient.ConfigFromEnv(r, "USER_INTERNAL_URL", "USER_SERVICE_OUTBOUND_CREDENTIAL_FILE",
+		"USER_INTERNAL_TIMEOUT")
 	cfg.Upstreams = Upstreams{
 		Auth:  upstream(r, "AUTH_PUBLIC_URL"),
 		User:  upstream(r, "USER_PUBLIC_URL"),

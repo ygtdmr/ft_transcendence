@@ -23,11 +23,18 @@ func validSettings(t *testing.T) map[string]string {
 	if err := os.WriteFile(credential, []byte(strings.Repeat("c", 64)+"\n"), 0o400); err != nil {
 		t.Fatal(err)
 	}
+	userCredential := filepath.Join(t.TempDir(), "web-bff-to-user-service")
+	if err := os.WriteFile(userCredential, []byte(strings.Repeat("u", 64)+"\n"), 0o400); err != nil {
+		t.Fatal(err)
+	}
 	return map[string]string{
 		"PUBLIC_BASE_URL":                       "https://localhost:8443",
 		"AUTH_INTERNAL_URL":                     "http://auth-service:8090",
 		"AUTH_SERVICE_OUTBOUND_CREDENTIAL_FILE": credential,
 		"AUTH_INTERNAL_TIMEOUT":                 "3s",
+		"USER_INTERNAL_URL":                     "http://user-service:8091",
+		"USER_SERVICE_OUTBOUND_CREDENTIAL_FILE": userCredential,
+		"USER_INTERNAL_TIMEOUT":                 "3s",
 		"AUTH_PUBLIC_URL":                       "http://auth-service:8080",
 		"USER_PUBLIC_URL":                       "http://user-service:8080",
 		"STATS_PUBLIC_URL":                      "http://stats-service:8080",
@@ -62,6 +69,9 @@ func TestLoadConfigRejects(t *testing.T) {
 		{"STATS_PUBLIC_URL", "ftp://stats-service"},
 		{"GAME_PUBLIC_URL", "http://user:pass@game-session:8080"},
 		{"AUTH_INTERNAL_TIMEOUT", ""},
+		{"USER_INTERNAL_URL", ""},
+		{"USER_SERVICE_OUTBOUND_CREDENTIAL_FILE", "/nonexistent/secret-path"},
+		{"USER_INTERNAL_TIMEOUT", ""},
 		{"UPSTREAM_TIMEOUT", "2h"},
 	} {
 		t.Run(tt.name+"="+tt.value, func(t *testing.T) {
