@@ -361,7 +361,13 @@ export function GameScreen({
                 <DecisionNote decision={decision} />
               )}
               <ActionFeedback actions={actions} action="guess" className={styles.guessFeedback} />
-              <GameBoard game={game} stage={stage} role={seat.role} actions={actions} />
+              <GameBoard
+                game={game}
+                stage={stage}
+                role={seat.role}
+                actions={actions}
+                language={room.language}
+              />
               <MatchLog
                 history={game.history}
                 currentName={(id) => room.players.find((p) => p.user_id === id)?.username}
