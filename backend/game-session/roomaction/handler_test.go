@@ -479,6 +479,47 @@ func TestExpirePostGameDeadlineRemovesUndecidedMembers(t *testing.T) {
 	}
 }
 
+// TestMatchFinalizedCarriesTheRoster checks the integration record Stats
+// ingests when a game finishes.
+//
+// Expected output: one match.finalized whose players each carry user_id,
+// username, team and role; Stats keeps the username in the match history.
+func TestMatchFinalizedCarriesTheRoster(t *testing.T) {
+	h := newHarness(t)
+	roomID := readyRoom(t, h, nil)
+	startAt := now.Add(5 * time.Second)
+	if _, err := h.svc.StartGame(h.store, roomID, startAt); err != nil {
+		t.Fatalf("start: %v", err)
+	}
+	finishGame(t, h, roomID, startAt)
+
+	pending, err := h.store.PendingBroadcastEvents(50)
+	if err != nil {
+		t.Fatalf("pending: %v", err)
+	}
+	var finalized []map[string]any
+	for _, ev := range pending {
+		if ev.EventType != "match.finalized" {
+			continue
+		}
+		var payload struct {
+			Players []map[string]any `json:"players"`
+		}
+		if err := json.Unmarshal(ev.Payload, &payload); err != nil {
+			t.Fatalf("payload: %v", err)
+		}
+		finalized = append(finalized, payload.Players...)
+	}
+	if len(finalized) != 4 {
+		t.Fatalf("players in match.finalized = %+v, want the four seated members", finalized)
+	}
+	for _, player := range finalized {
+		if name, _ := player["username"].(string); name == "" || player["user_id"] == nil || player["team"] == nil || player["role"] == nil {
+			t.Fatalf("player %+v misses a field", player)
+		}
+	}
+}
+
 func TestFinishedSnapshotJSONShowsEveryColor(t *testing.T) {
 	h := newHarness(t)
 	roomID := readyRoom(t, h, nil)

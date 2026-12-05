@@ -2,6 +2,8 @@ package outboxrelay
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
 	"log/slog"
 	"time"
 )
@@ -14,18 +16,69 @@ const (
 
 // BroadcastEvent is a pending outbox event with no specific recipient (broadcast to exchange).
 type BroadcastEvent struct {
-	EventID   string
-	EventType string
-	Payload   []byte
+	EventID     string
+	EventType   string
+	OccurredAt  time.Time
+	RoomID      int64
+	RoomVersion int64
+	Payload     []byte
 }
 
 // RecipientEvent is a pending outbox event addressed to a specific user (sent to room.events).
 type RecipientEvent struct {
 	EventID         string
 	EventType       string
+	OccurredAt      time.Time
+	RoomID          int64
+	RoomVersion     int64
 	RecipientUserID int64
 	Sequence        int64
 	Payload         []byte
+}
+
+// envelope is the message body consumers read. It is one outbox row:
+//
+//	{"event_id", "event_type", "occurred_at", "room_id", "room_version",
+//	 "event_sequence", "recipient_user_id", "payload"}
+//
+// event_sequence and recipient_user_id are present only on room.events, where
+// the Game Gateway needs them to address and order the room-socket frame.
+// event_id is what consumers deduplicate by; payload is the event itself.
+type envelope struct {
+	EventID         string          `json:"event_id"`
+	EventType       string          `json:"event_type"`
+	OccurredAt      string          `json:"occurred_at"`
+	RoomID          int64           `json:"room_id"`
+	RoomVersion     int64           `json:"room_version"`
+	EventSequence   int64           `json:"event_sequence,omitempty"`
+	RecipientUserID int64           `json:"recipient_user_id,omitempty"`
+	Payload         json.RawMessage `json:"payload"`
+}
+
+// Body returns the message body published for a broadcast event.
+func (ev BroadcastEvent) Body() ([]byte, error) {
+	return marshalEnvelope(envelope{
+		EventID: ev.EventID, EventType: ev.EventType, OccurredAt: formatTime(ev.OccurredAt),
+		RoomID: ev.RoomID, RoomVersion: ev.RoomVersion, Payload: ev.Payload,
+	})
+}
+
+// Body returns the message body published for a recipient event.
+func (ev RecipientEvent) Body() ([]byte, error) {
+	return marshalEnvelope(envelope{
+		EventID: ev.EventID, EventType: ev.EventType, OccurredAt: formatTime(ev.OccurredAt),
+		RoomID: ev.RoomID, RoomVersion: ev.RoomVersion, EventSequence: ev.Sequence,
+		RecipientUserID: ev.RecipientUserID, Payload: ev.Payload,
+	})
+}
+
+func formatTime(t time.Time) string { return t.UTC().Format(time.RFC3339Nano) }
+
+func marshalEnvelope(e envelope) ([]byte, error) {
+	if !json.Valid(e.Payload) {
+		return nil, fmt.Errorf("outbox event %s: payload is not JSON", e.EventID)
+	}
+	return json.Marshal(e)
 }
 
 // Store is the subset of postgres.Store the relay needs.
@@ -89,7 +142,11 @@ func (r *Relay) flushBroadcast(ctx context.Context) (int, error) {
 		return 0, err
 	}
 	for _, ev := range events {
-		if err := r.gamePublisher.Publish(ctx, ev.EventType, ev.Payload); err != nil {
+		body, err := ev.Body()
+		if err != nil {
+			return 0, err
+		}
+		if err := r.gamePublisher.Publish(ctx, ev.EventType, body); err != nil {
 			return 0, err
 		}
 		if err := r.store.MarkPublished(ev.EventID); err != nil {
@@ -108,7 +165,11 @@ func (r *Relay) flushRecipient(ctx context.Context) (int, error) {
 		return 0, err
 	}
 	for _, ev := range events {
-		if err := r.roomPublisher.Publish(ctx, ev.EventType, ev.Payload); err != nil {
+		body, err := ev.Body()
+		if err != nil {
+			return 0, err
+		}
+		if err := r.roomPublisher.Publish(ctx, ev.EventType, body); err != nil {
 			return 0, err
 		}
 		if err := r.store.MarkPublished(ev.EventID); err != nil {

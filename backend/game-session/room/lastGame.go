@@ -7,8 +7,11 @@ import (
 
 type FinalizedPlayer struct {
 	UserID int64
-	Team   game.Team
-	Role   game.Role
+	// Username is the name the player had when the match ended. It is set only
+	// when the match finishes, for match.finalized; a view loaded later leaves it empty.
+	Username string
+	Team     game.Team
+	Role     game.Role
 }
 
 type LastGameView struct {
@@ -36,9 +39,10 @@ func newLastGame(roomID int64, snapshot game.GameSnapshot, finishedAt time.Time,
 			continue
 		}
 		players = append(players, FinalizedPlayer{
-			UserID: member.UserID,
-			Team:   *member.Team,
-			Role:   *member.Role,
+			UserID:   member.UserID,
+			Username: member.Username,
+			Team:     *member.Team,
+			Role:     *member.Role,
 		})
 	}
 	return &LastGameView{

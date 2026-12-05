@@ -2,6 +2,7 @@ package integration
 
 import (
 	"context"
+	"encoding/json"
 	"log/slog"
 	"os"
 	"testing"
@@ -165,8 +166,18 @@ func TestOutboxRelayPublishesMatchFinalized(t *testing.T) {
 	if msg.RoutingKey != "match.finalized" {
 		t.Fatalf("want routing key match.finalized, got %q", msg.RoutingKey)
 	}
-	if len(msg.Body) == 0 {
-		t.Fatal("empty message body")
+	var envelope struct {
+		EventID    string          `json:"event_id"`
+		EventType  string          `json:"event_type"`
+		OccurredAt string          `json:"occurred_at"`
+		Payload    json.RawMessage `json:"payload"`
+	}
+	if err := json.Unmarshal(msg.Body, &envelope); err != nil || envelope.EventID != eventID ||
+		envelope.EventType != "match.finalized" || envelope.OccurredAt == "" || len(envelope.Payload) == 0 {
+		t.Fatalf("body %s is not the event envelope of %s", msg.Body, eventID)
+	}
+	if _, err := time.Parse(time.RFC3339Nano, envelope.OccurredAt); err != nil {
+		t.Fatalf("occurred_at %q: %v", envelope.OccurredAt, err)
 	}
 
 	// Give relay a moment to call MarkPublished, then verify no re-delivery.
@@ -250,7 +261,7 @@ func TestOutboxRelayRecipientEvent(t *testing.T) {
 	rabbitURL := os.Getenv("GS_RABBITMQ")
 
 	payload := []byte(`{"room_id":1,"game_id":7,"cards":[]}`)
-	insertRecipientOutboxEvent(t, pgConn, "room.player.left", 42, 1, payload)
+	eventID := insertRecipientOutboxEvent(t, pgConn, "room.player.left", 42, 1, payload)
 
 	gamePub := publisher.New(rabbitURL, "game.events")
 	defer gamePub.Close()
@@ -283,6 +294,19 @@ func TestOutboxRelayRecipientEvent(t *testing.T) {
 	case msg := <-msgs:
 		if msg.RoutingKey != "room.player.left" {
 			t.Fatalf("want room.player.left, got %q", msg.RoutingKey)
+		}
+		// The Game Gateway addresses and orders the frame from these fields.
+		var envelope struct {
+			EventID         string          `json:"event_id"`
+			EventType       string          `json:"event_type"`
+			EventSequence   int64           `json:"event_sequence"`
+			RecipientUserID int64           `json:"recipient_user_id"`
+			Payload         json.RawMessage `json:"payload"`
+		}
+		if err := json.Unmarshal(msg.Body, &envelope); err != nil || envelope.EventID != eventID ||
+			envelope.EventType != "room.player.left" || envelope.EventSequence != 1 ||
+			envelope.RecipientUserID != 42 || len(envelope.Payload) == 0 {
+			t.Fatalf("body %s is not the recipient envelope of %s", msg.Body, eventID)
 		}
 	case <-time.After(5 * time.Second):
 		t.Fatal("timed out waiting for recipient event on room.events")
