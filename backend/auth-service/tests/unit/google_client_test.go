@@ -187,7 +187,10 @@ func TestGoogleUsername(t *testing.T) {
 	}{
 		{"Ada Lovelace", "ada@example.com", 1, "Ada_Lovelace"},
 		{"Ada Lovelace", "ada@example.com", 2, "Ada_Lovelace_2"},
-		{"Zoë O'Brien-Smith", "z@example.com", 1, "Zo_OBrien_Smith"},
+		{"Zoë O'Brien-Smith", "z@example.com", 1, "Zoe_OBrien_Smith"},
+		{"Yiğit Demir", "y@example.com", 1, "Yigit_Demir"},
+		{"İŞÇİ Güngör Şahinoğlu", "x@example.com", 1, "ISCI_Gungor_Sahinogl"},
+		{"Østergaard Æsir Straße", "x@example.com", 1, "Ostergaard_AEsir_Str"},
 		{"李", "first.last@example.com", 1, "first_last"},
 		{"", "a@example.com", 1, "player"},
 		{"Alexandria Ocasio Cortez", "x@example.com", 1, "Alexandria_Ocasio_Co"},
