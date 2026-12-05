@@ -10,7 +10,8 @@
  * the room's occupancy and status. The preview only decides what the dialog offers; Join
  * is still sent to the server, which may answer that the room filled up or started in the
  * meantime, and that answer is what the dialog shows. A second Join while one is in flight
- * is dropped before it reaches the network.
+ * is dropped before it reaches the network. A code the server refused to find is not
+ * looked up again on Join: the dialog keeps showing that answer until the code changes.
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -57,6 +58,8 @@ export function useJoinRoom() {
   const mounted = useRef(true);
   /** Increases with every edit, so an answer for an older code is ignored. */
   const generation = useRef(0);
+  /** The code the server refused to find (`4xx`), with the answer the dialog showed. */
+  const refused = useRef<{ code: string; failure: EntryFailure } | null>(null);
 
   useEffect(() => {
     mounted.current = true;
@@ -75,7 +78,12 @@ export function useJoinRoom() {
       return room;
     } catch (error) {
       if (!mounted.current || request !== generation.current) return null;
-      setFailure(joinFailure(error));
+      const result = joinFailure(error);
+      // A network or server failure may pass; a refusal holds for this code.
+      if (error instanceof ApiError && error.status >= 400 && error.status < 500) {
+        refused.current = { code: roomCode, failure: result };
+      }
+      setFailure(result);
       setStatus('IDLE');
       return null;
     }
@@ -84,6 +92,7 @@ export function useJoinRoom() {
   const changeCode = useCallback((value: string) => {
     const next = normalizeRoomCode(value);
     generation.current += 1;
+    refused.current = null;
     setCode(next);
     setPreview(null);
     setFailure(null);
@@ -104,6 +113,10 @@ export function useJoinRoom() {
     if (pending.current) return;
     if (!ROOM_CODE_PATTERN.test(code)) {
       setFailure({ kind: 'field', message: 'room.join.errors.format' });
+      return;
+    }
+    if (refused.current?.code === code) {
+      setFailure(refused.current.failure);
       return;
     }
 
