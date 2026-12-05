@@ -59,7 +59,7 @@ examples:
         - {name: Location, value: /lobby}
         - {name: Set-Cookie, value: "ft_session=<jwt>; HttpOnly; Secure; SameSite=Lax; Path=/"}
         - {name: Set-Cookie, value: "ft_refresh=<opaque>; HttpOnly; Secure; SameSite=Lax; Path=/api/v1/auth/refresh"}
-        - {name: Set-Cookie, value: "ft_signed_in=1; Secure; SameSite=Lax; Path=/"}
+        - {name: Set-Cookie, value: "ft_signed_in=<access expiry, Unix seconds>; Secure; SameSite=Lax; Path=/"}
         - {name: Set-Cookie, value: "ft_oauth=; HttpOnly; Secure; SameSite=Lax; Path=/api/v1/auth/oauth/google; Max-Age=0"}
       body: {type: text, data: ""}
   - name: Error - User cancelled on Google
