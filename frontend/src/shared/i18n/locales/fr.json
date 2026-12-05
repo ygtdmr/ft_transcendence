@@ -124,7 +124,7 @@
 		"beatOtherTeamTitle": "Battez l'autre équipe",
 		"beatOtherTeamDescription": "Révélez les cartes de votre équipe\navant vos adversaires.",
 		"community": "Rejoignez des milliers de joueurs en ligne !\nJouez entre amis ou faites-vous-en de nouveaux.",
-		"inviteFriends": "Inviter des amis",
+		"joinNow": "Rejoindre",
 		"legalNavigation": "Mentions légales",
 		"privacy": "Politique de confidentialité",
 		"terms": "Conditions d'utilisation",
@@ -325,8 +325,8 @@
 		},
 		"create": {
 			"title": "Créer une salle",
-			"descriptionShort": "Lance une nouvelle partie et invite tes amis.",
-			"description": "Lance une nouvelle partie\net invite tes amis.",
+			"descriptionShort": "Lance une nouvelle partie et partage son code avec tes amis.",
+			"description": "Lance une nouvelle partie\net partage son code.",
 			"action": "Créer une salle"
 		},
 		"join": {
@@ -343,8 +343,8 @@
 			"showMore": "Voir\nplus",
 			"showMoreLabel": "Afficher {{count}} joueurs de plus",
 			"emptyTitle": "Aucun joueur en ligne pour le moment",
-			"emptyBody": "Crée une salle et partage son code, ou invite un ami à jouer.",
-			"invite": "Inviter des amis",
+			"emptyBody": "Crée une salle et partage son code avec tes amis pour jouer ensemble.",
+			"createRoom": "Créer une salle",
 			"errorTitle": "Impossible de charger les joueurs en ligne",
 			"errorBody": "Vérifie ta connexion et réessaie."
 		}
@@ -352,10 +352,10 @@
 	"room": {
 		"create": {
 			"title": "Créer une salle",
-			"subtitle": "Lance une nouvelle salle de jeu et invite tes amis.",
+			"subtitle": "Lance une nouvelle salle de jeu et partage son code avec tes amis.",
 			"benefits": {
 				"newRoom": "Nouvelle salle de jeu",
-				"inviteFriends": "Invite tes amis après la création.",
+				"shareCode": "Partage le code de la salle avec tes amis.",
 				"chooseRole": "Choisis ton équipe et ton rôle dans la salle."
 			},
 			"maxPlayers": "Joueurs max.",

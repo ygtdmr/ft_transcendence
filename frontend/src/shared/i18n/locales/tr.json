@@ -124,7 +124,7 @@
 		"beatOtherTeamTitle": "Rakip takımı yen",
 		"beatOtherTeamDescription": "Takımının kartlarını\nrakiplerinden önce aç.",
 		"community": "Binlerce çevrim içi oyuncuya katıl!\nArkadaşlarınla oyna ya da yenileriyle tanış.",
-		"inviteFriends": "Arkadaş Davet Et",
+		"joinNow": "Hemen Katıl",
 		"legalNavigation": "Yasal",
 		"privacy": "Gizlilik Politikası",
 		"terms": "Kullanım Koşulları",
@@ -325,8 +325,8 @@
 		},
 		"create": {
 			"title": "Oda Oluştur",
-			"descriptionShort": "Yeni bir oyun başlat ve arkadaşlarını davet et.",
-			"description": "Yeni bir oyun başlat ve\narkadaşlarını davet et.",
+			"descriptionShort": "Yeni bir oyun başlat ve kodunu arkadaşlarınla paylaş.",
+			"description": "Yeni bir oyun başlat ve\nkodunu paylaş.",
 			"action": "Oda Oluştur"
 		},
 		"join": {
@@ -343,8 +343,8 @@
 			"showMore": "Daha\nFazla",
 			"showMoreLabel": "{{count}} oyuncu daha göster",
 			"emptyTitle": "Şu anda çevrimiçi oyuncu yok",
-			"emptyBody": "Bir oda oluşturup kodunu paylaş ya da bir arkadaşını oyuna davet et.",
-			"invite": "Arkadaş Davet Et",
+			"emptyBody": "Bir oda oluştur ve birlikte oynamak için kodunu arkadaşlarınla paylaş.",
+			"createRoom": "Oda Oluştur",
 			"errorTitle": "Çevrimiçi oyuncular yüklenemedi",
 			"errorBody": "Bağlantını kontrol edip tekrar dene."
 		}
@@ -352,10 +352,10 @@
 	"room": {
 		"create": {
 			"title": "Oda Oluştur",
-			"subtitle": "Yeni bir oyun odası aç ve arkadaşlarını davet et.",
+			"subtitle": "Yeni bir oyun odası aç ve kodunu arkadaşlarınla paylaş.",
 			"benefits": {
 				"newRoom": "Yeni Oyun Odası",
-				"inviteFriends": "Oluşturduktan sonra arkadaşlarını davet et.",
+				"shareCode": "Oda kodunu arkadaşlarınla paylaş.",
 				"chooseRole": "Takımını ve rolünü odada seç."
 			},
 			"maxPlayers": "En Fazla Oyuncu",

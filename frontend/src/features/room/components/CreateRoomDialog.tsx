@@ -16,7 +16,7 @@ import * as styles from './CreateRoomDialog.styles';
 
 const BENEFITS: { key: string; icon: IconName; tile: string }[] = [
   { key: 'newRoom', icon: 'rules', tile: styles.benefitTile.primary },
-  { key: 'inviteFriends', icon: 'players', tile: styles.benefitTile.success },
+  { key: 'shareCode', icon: 'players', tile: styles.benefitTile.success },
   { key: 'chooseRole', icon: 'game', tile: styles.benefitTile.coral },
 ];
 

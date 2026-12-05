@@ -167,7 +167,7 @@ export function UIElements() {
       <Section title="Feedback">
         <div className="flex w-full max-w-sm flex-col gap-2">
           <Alert tone="success" title="Success">
-            Room created! Invite your friends.
+            Room created! Share the code with your friends.
           </Alert>
           <Alert tone="error" title="Error">
             This room code does not exist.
