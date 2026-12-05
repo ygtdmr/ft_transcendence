@@ -101,6 +101,7 @@ start_dependencies() {
 	export GS_DB="postgres://svc:itest-pass@127.0.0.1:$PGP/gs?sslmode=disable"
 	export RABBITMQ_TEST_URL="amqp://svc:itest-pass@127.0.0.1:$MQP/"
 	export STATS_TEST_RABBITMQ_URL=$RABBITMQ_TEST_URL RABBITMQ_TEST_CONTAINER=$MQ
+	export GS_RABBITMQ=$RABBITMQ_TEST_URL
 	export REDIS_TEST_URL="redis://:itest-pass@127.0.0.1:$RDP/0" REDIS_TEST_CONTAINER=$RD
 	export REDIS_TEST_URL_NO_AOF="redis://127.0.0.1:$RPP/0"
 }

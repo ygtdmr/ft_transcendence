@@ -90,6 +90,32 @@ func insertRecipientOutboxEvent(t *testing.T, conn *pgx.Conn, eventType string, 
 	return eventID
 }
 
+// setupBrokerTopology declares the exchanges and queues the relay tests need.
+// A fresh test broker has no topology; this mirrors the subset of definitions.json
+// that our tests consume from.
+func setupBrokerTopology(t *testing.T, conn *amqp.Connection) {
+	t.Helper()
+	ch, err := conn.Channel()
+	if err != nil {
+		t.Fatalf("setup topology channel: %v", err)
+	}
+	defer ch.Close()
+	if err := ch.ExchangeDeclare("game.events", "topic", true, false, false, false, nil); err != nil {
+		t.Fatalf("declare game.events: %v", err)
+	}
+	if _, err := ch.QueueDeclare("stats.game-events", true, false, false, false, nil); err != nil {
+		t.Fatalf("declare stats.game-events: %v", err)
+	}
+	for _, key := range []string{"match.finalized", "player.penalized", "game.cancelled"} {
+		if err := ch.QueueBind("stats.game-events", key, "game.events", false, nil); err != nil {
+			t.Fatalf("bind stats.game-events %s: %v", key, err)
+		}
+	}
+	if err := ch.ExchangeDeclare("room.events", "topic", true, false, false, false, nil); err != nil {
+		t.Fatalf("declare room.events: %v", err)
+	}
+}
+
 // consumeOne reads one message from the given queue with a short deadline.
 func consumeOne(t *testing.T, conn *amqp.Connection, queue string) amqp.Delivery {
 	t.Helper()
@@ -119,6 +145,7 @@ func TestOutboxRelayPublishesMatchFinalized(t *testing.T) {
 	s := openStore(t)
 	pgConn := openPgx(t)
 	amqpConn := dialRabbitMQ(t)
+	setupBrokerTopology(t, amqpConn)
 	rabbitURL := os.Getenv("GS_RABBITMQ")
 
 	payload := []byte(`{"game_id":42,"room_id":1,"winner":"RED","loser":"BLUE","end_reason":"ALL_TEAM_CARDS_REVEALED","score":{"red":8,"blue":4},"players":[]}`)
@@ -162,6 +189,7 @@ func TestOutboxRelayRecoverAfterRestart(t *testing.T) {
 	s := openStore(t)
 	pgConn := openPgx(t)
 	amqpConn := dialRabbitMQ(t)
+	setupBrokerTopology(t, amqpConn)
 	rabbitURL := os.Getenv("GS_RABBITMQ")
 
 	// Insert event BEFORE relay starts.
@@ -190,6 +218,7 @@ func TestOutboxRelayPlayerPenalized(t *testing.T) {
 	s := openStore(t)
 	pgConn := openPgx(t)
 	amqpConn := dialRabbitMQ(t)
+	setupBrokerTopology(t, amqpConn)
 	rabbitURL := os.Getenv("GS_RABBITMQ")
 
 	payload := []byte(`{"user_id":43,"room_id":1,"game_id":7,"role":"SPYMASTER","reason":"EXITED","points":30}`)
@@ -217,6 +246,7 @@ func TestOutboxRelayRecipientEvent(t *testing.T) {
 	s := openStore(t)
 	pgConn := openPgx(t)
 	amqpConn := dialRabbitMQ(t)
+	setupBrokerTopology(t, amqpConn)
 	rabbitURL := os.Getenv("GS_RABBITMQ")
 
 	payload := []byte(`{"room_id":1,"game_id":7,"cards":[]}`)
