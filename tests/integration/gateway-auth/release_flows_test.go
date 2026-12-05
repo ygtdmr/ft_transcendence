@@ -16,6 +16,9 @@ package gatewayauth_test
 //  5. Room presence (GET /api/v2/rooms/{room_id}/presence, composed by the Web BFF) lists the
 //     room's members with the same global presence, only to members, and is 503 while User
 //     Service is down (#88).
+//  6. A member the host kicks loses access at once: every room socket of theirs closes with the
+//     contract's 4403 KICKED_FROM_ROOM (Bruno: 01 - Room Lobby, kick-member), their other sockets
+//     and the host's stay open, and they may join again (#89).
 //
 // Everything goes through the real ingress, the Web BFF and the real services with the users'
 // own cookies. User Service and the Notification Gateway are stopped for real and started again
@@ -250,7 +253,56 @@ func TestReleaseFlows(t *testing.T) {
 		expectRoomPresence(t, p, room, map[int64]bool{p.userID: false, q.userID: true}, "once User Service is back")
 	})
 
-	t.Run("6. no service panicked", func(t *testing.T) {
+	mustRun(t, "6. a kicked member's room sockets close with 4403, and nothing else of theirs", func(t *testing.T) {
+		status, body := gameREST(t, p, "/api/v2/rooms", `{"max_players":4}`)
+		m := roomIDPattern.FindStringSubmatch(body)
+		if status != 201 || m == nil {
+			t.Fatalf("create room: %d %s", status, body)
+		}
+		room := m[1]
+		t.Cleanup(func() {
+			writeAs(q, "DELETE", "/api/v2/rooms/"+room+"/members/me")
+			writeAs(p, "DELETE", "/api/v2/rooms/"+room+"/members/me")
+		})
+		if status, body := gameREST(t, q, "/api/v2/rooms/"+room+"/members", `{}`); status != 201 {
+			t.Fatalf("%s joins: %d %s", q.name, status, body)
+		}
+		if got := activeRoom(q); got != room {
+			t.Fatalf("%s's active room is %s, want %s", q.name, got, room)
+		}
+
+		hostTab := openSocket(t, roomPrefix+room, p)
+		defer hostTab.close()
+		tab1, tab2 := openSocket(t, roomPrefix+room, q), openSocket(t, roomPrefix+room, q)
+		defer tab1.close()
+		defer tab2.close()
+		note := openSocket(t, notifications, q)
+		defer note.close()
+		note.frame(t, "notifications.ready")
+
+		ack := hostTab.command(t, "kick1", "room.member.kick", fmt.Sprintf(`{"user_id":%d}`, q.userID))
+		if !strings.Contains(ack, `"ok":true`) || !strings.Contains(ack, fmt.Sprintf(`"kicked_user_id":%d`, q.userID)) {
+			t.Fatalf("kick: %s, want an ack naming %d", ack, q.userID)
+		}
+		for name, tab := range map[string]*sock{"first tab": tab1, "second tab": tab2} {
+			if code, reason := tab.closed(t, q.name+"'s "+name); code != 4403 || reason != "KICKED_FROM_ROOM" {
+				t.Errorf("%s's %s closed with %d %q, want 4403 KICKED_FROM_ROOM", q.name, name, code, reason)
+			}
+		}
+		note.stillOpen(t, q.name+"'s notification socket")
+		hostTab.stillOpen(t, "the host's room socket")
+		if got := activeRoom(q); got != "null" {
+			t.Errorf("%s's active room after the kick is %s, want null", q.name, got)
+		}
+		if _, status, code := dial(roomPrefix+room, q.cookie(), base, nil); status != 403 || code != "NOT_ROOM_MEMBER" {
+			t.Errorf("%s reopening the room socket after the kick: %d %q, want 403 NOT_ROOM_MEMBER", q.name, status, code)
+		}
+		if status, body := gameREST(t, q, "/api/v2/rooms/"+room+"/members", `{}`); status != 201 {
+			t.Errorf("%s joins again after the kick (v2 has no ban list): %d %s, want 201", q.name, status, body)
+		}
+	})
+
+	t.Run("7. no service panicked", func(t *testing.T) {
 		cmd := exec.Command("docker", "compose", "logs", "--no-color", "--since", logsFrom)
 		cmd.Dir = repoRoot
 		logs, err := cmd.CombinedOutput()

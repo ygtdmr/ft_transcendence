@@ -212,7 +212,9 @@ pending request (it cannot be accepted, not even after the unblock), refuses req
 `403 RELATIONSHIP_BLOCKED`, suspends the friendship and reads as `NONE` to the blocked user, and the friendship comes
 back only when neither user blocks the other. Presence follows the user's notification and room sockets, in the
 profile and in the friend list; with the Notification Gateway stopped, a user holding a room socket is still online,
-and one with no socket is a `503 SERVICE_UNAVAILABLE`, never offline. It sends five registrations, Auth's limit per
+and one with no socket is a `503 SERVICE_UNAVAILABLE`, never offline. A member the host kicks over the room
+socket has every room socket closed with `4403 KICKED_FROM_ROOM` while their notification socket and the host's
+socket stay open, loses the membership (a new handshake is a `403 NOT_ROOM_MEMBER`) and may join again. It sends five registrations, Auth's limit per
 client, so it restarts Auth first; it stops User Service and the Notification Gateway for real and starts them again
 even when it fails, and takes about ten seconds. That a provisioning replay never brings back a deleted profile is
 proven against real PostgreSQL by User Service's `TestProvisionRespectsDeletion`, not on the stack. It does not cover
