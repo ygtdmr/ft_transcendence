@@ -5,7 +5,7 @@ import { WordCard } from '@shared/ui';
 import { cn } from '@shared/utils';
 
 import type { GameActions } from '../hooks/useGameActions';
-import { cardEmphasis, guessableSelection, isPickable } from '../model/gameView';
+import { canGuess, cardEmphasis, guessableSelection, isPickable } from '../model/gameView';
 import type { GameStage } from '../model/gameView';
 import * as styles from './GameBoard.styles';
 
@@ -15,7 +15,10 @@ import * as styles from './GameBoard.styles';
  * ones, so an Operative's hidden cards have no affiliation to draw. Only an Operative
  * whose team is guessing gets selectable cards; everyone else sees the same board as plain
  * tiles. Selecting a card only marks it on this client — another click moves the mark — and
- * nothing turns over until Confirm Guess sends it and the server reveals it.
+ * nothing turns over until Confirm Guess sends it and the server reveals it. Selecting the
+ * marked card again sends it too, so a keyboard player guesses from the board without
+ * travelling back to Confirm Guess. While the team guesses, a revealed card stays a
+ * disabled button rather than a plain tile, so the focus stays on the card just guessed.
  */
 export function GameBoard({
   game,
@@ -38,7 +41,13 @@ export function GameBoard({
 }) {
   const { t } = useTranslation();
   const picking = actions.pending !== null;
+  const guessing = canGuess(game, stage);
   const selected = guessableSelection(game, stage, actions.selectedCard);
+
+  const choose = (cardId: number): void => {
+    if (selected?.card_id === cardId) actions.confirmGuess();
+    else actions.selectCard(cardId);
+  };
 
   const labelFor = (card: Card, pickable: boolean): string => {
     if (!card.color) {
@@ -65,7 +74,7 @@ export function GameBoard({
               revealed={card.revealed}
               emphasis={cardEmphasis(card, stage, role)}
               selected={selected?.card_id === card.card_id}
-              onSelect={pickable ? () => actions.selectCard(card.card_id) : undefined}
+              onSelect={guessing ? () => choose(card.card_id) : undefined}
               disabled={picking}
               label={labelFor(card, pickable)}
             />

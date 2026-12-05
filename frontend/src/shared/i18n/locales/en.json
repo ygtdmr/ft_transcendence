@@ -686,7 +686,7 @@
 				"NEUTRAL": "Bystander",
 				"ASSASSIN": "Assassin"
 			},
-			"selected": "{{word}}, selected"
+			"selected": "{{word}}, selected, select again to guess it"
 		},
 		"leave": "Leave Game",
 		"results": {
@@ -746,7 +746,7 @@
 			"confirm": "Confirm Guess",
 			"confirming": "Confirming…",
 			"confirmLabel": "Confirm guess: {{word}}",
-			"selected": "Selected: {{word}}. Confirm to guess it."
+			"selected": "Selected: {{word}}. Select it again or confirm to guess it."
 		},
 		"log": {
 			"title": "Match History",
