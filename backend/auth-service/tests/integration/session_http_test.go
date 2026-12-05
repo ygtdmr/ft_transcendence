@@ -140,10 +140,16 @@ func checkLogoutResponse(t *testing.T, response *httptest.ResponseRecorder) {
 		t.Fatalf("logout failed: %d %s", response.Code, response.Body)
 	}
 	cookies := response.Result().Cookies()
-	if len(cookies) != 2 {
-		t.Fatal("logout must expire both cookies")
+	if len(cookies) != 3 {
+		t.Fatal("logout must expire both credential cookies and the ft_signed_in hint")
 	}
 	for _, cookie := range cookies {
+		if cookie.Name == "ft_signed_in" {
+			if cookie.Value != "" || cookie.MaxAge != -1 || cookie.Path != "/" || !cookie.Secure || cookie.HttpOnly {
+				t.Fatalf("ft_signed_in was not expired on its path: %+v", cookie)
+			}
+			continue
+		}
 		if cookie.Value != "" || cookie.MaxAge != -1 || !cookie.Expires.Before(time.Now()) || !cookie.Secure || !cookie.HttpOnly {
 			t.Fatalf("cookie was not safely expired: %s", cookie.Name)
 		}
