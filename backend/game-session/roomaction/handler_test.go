@@ -446,6 +446,37 @@ func TestExpireStaffingDeadlineCancelsGameAndClosesRoom(t *testing.T) {
 	}
 }
 
+// TestExpireStaffingDeadlineInEmptyRoom checks a staffing deadline that expires
+// after every member is gone: the room has no member to view it from.
+//
+// Expected output: no error and no panic; nothing is written, because nobody is
+// left to receive an event.
+func TestExpireStaffingDeadlineInEmptyRoom(t *testing.T) {
+	h := newHarness(t)
+	roomID := readyRoom(t, h, nil)
+	startAt := now.Add(5 * time.Second)
+	if _, err := h.svc.StartGame(h.store, roomID, startAt); err != nil {
+		t.Fatalf("start: %v", err)
+	}
+	for _, userID := range []int64{2, 1, 3, 4} {
+		if _, err := h.run(func(tx service.RoomStore) (roomaction.Outcome, error) {
+			return h.actions.Leave(tx, roomID, userID, room.DepartureExited, startAt)
+		}); err != nil {
+			t.Fatalf("leave %d: %v", userID, err)
+		}
+	}
+	written := len(eventsAfter(t, h, roomID, 0))
+
+	if _, err := h.run(func(tx service.RoomStore) (roomaction.Outcome, error) {
+		return h.actions.RunDeadline(tx, roomaction.DeadlineExpireStaffing, roomID, 0, startAt.Add(121*time.Second))
+	}); err != nil && !errors.Is(err, room.ErrRoomNotFound) {
+		t.Fatalf("expire staffing in an empty room: %v", err)
+	}
+	if events := eventsAfter(t, h, roomID, written); len(events) != 0 {
+		t.Fatalf("nobody is left to receive events: %+v", events)
+	}
+}
+
 func TestExpirePostGameDeadlineRemovesUndecidedMembers(t *testing.T) {
 	h := newHarness(t)
 	roomID := readyRoom(t, h, nil)

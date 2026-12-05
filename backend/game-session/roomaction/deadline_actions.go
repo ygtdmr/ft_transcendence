@@ -97,6 +97,11 @@ func (handler *Handler) expireStaffing(tx service.RoomStore, roomID int64, now t
 		return Outcome{}, nil
 	}
 	cancelledGame := context.before.Game
+	if cancelledGame == nil || cancelledGame.Staffing == nil {
+		// Every member is gone, so the room had no one to view it from and no one
+		// is left to receive the cancellation.
+		return handler.complete(tx, context, actionResult{})
+	}
 	red := cancelledGame.Staffing.Red.DeadlineAt
 	blue := cancelledGame.Staffing.Blue.DeadlineAt
 	deficient := game.TeamRed
