@@ -34,7 +34,7 @@ docs: |-
   | `Authorization` | header | yes | string | `Bearer` + Auth-to-User credential | no | Service credential | local secret |
   | `Content-Type` | header | yes | string | `application/json` | no | Request media type | `application/json` |
   | `user_id` | body | yes | integer | positive | no | Auth-assigned user ID | `42` |
-  | `username` | body | yes | string | after trimming: 3 to 20 of `A-Z`, `a-z`, `0-9`, `_` | no | Requested canonical username | `player_one` |
+  | `username` | body | yes | string | after trimming: 3 to 20 of `A-Z`, `a-z`, `0-9`, `_`; stored in lowercase, while the operation's payload comparison uses the value as sent | no | Requested canonical username | `player_one` |
   | `created_at` | body | yes | string | ISO 8601 with offset | no | Auth account creation time | `2026-11-05T09:30:00.123456Z` |
 
   The body is exactly one JSON object with these three fields. Unknown or missing fields, malformed JSON and additional JSON values return `400 VALIDATION_ERROR`.
