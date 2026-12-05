@@ -686,7 +686,7 @@
 				"NEUTRAL": "Passant",
 				"ASSASSIN": "Assassin"
 			},
-			"selected": "{{word}}, sélectionné"
+			"selected": "{{word}}, sélectionné, sélectionnez-le à nouveau pour le proposer"
 		},
 		"leave": "Quitter la partie",
 		"results": {
@@ -746,7 +746,7 @@
 			"confirm": "Confirmer",
 			"confirming": "Confirmation…",
 			"confirmLabel": "Confirmer la proposition : {{word}}",
-			"selected": "Sélectionné : {{word}}. Confirmez pour le proposer."
+			"selected": "Sélectionné : {{word}}. Sélectionnez-le à nouveau ou confirmez pour le proposer."
 		},
 		"log": {
 			"title": "Historique de la partie",

@@ -686,7 +686,7 @@
 				"NEUTRAL": "Masum",
 				"ASSASSIN": "Suikastçı"
 			},
-			"selected": "{{word}}, seçildi"
+			"selected": "{{word}}, seçildi, tahmin etmek için tekrar seç"
 		},
 		"leave": "Oyundan Çık",
 		"results": {
@@ -746,7 +746,7 @@
 			"confirm": "Tahmini Onayla",
 			"confirming": "Onaylanıyor…",
 			"confirmLabel": "Tahmini onayla: {{word}}",
-			"selected": "Seçildi: {{word}}. Tahmin etmek için onayla."
+			"selected": "Seçildi: {{word}}. Tahmin etmek için tekrar seç ya da onayla."
 		},
 		"log": {
 			"title": "Maç Geçmişi",
