@@ -14,7 +14,7 @@ import type { CardColor } from '@shared/types';
 export type WordCardFace = CardColor | 'HIDDEN';
 
 export const card: string =
-  'relative flex w-full min-w-0 items-center justify-center overflow-hidden rounded-sm ' +
+  '@container relative flex w-full min-w-0 items-center justify-center overflow-hidden rounded-sm ' +
   'text-center uppercase leading-none aspect-[66/72] md:aspect-[138/96] md:rounded-md ' +
   'desktop:aspect-[190/112] desktop:rounded-[11px] ' +
   'transition-[translate,scale,box-shadow,opacity,border-color] duration-200 ease-pop';
@@ -43,9 +43,21 @@ export const innerFaces: Partial<Record<WordCardFace, string>> = {
   RED: 'border-(length:--stroke-medium) border-surface/92',
 };
 
+/**
+ * The word, at the design's size when it fits. A longer word shrinks until its longest
+ * part fits the card's width on one line: `--word-chars` is that part's length, set by
+ * `WordCard`, the card is the container whose width (`cqw`) the size is measured
+ * against, and 0.72em is the widest letter of the board font with some room. The size
+ * stops at 7px on a phone and 12px above it, to stay readable; the few words still too
+ * long there break with a hyphen, by the page language's hyphenation, rather than
+ * between any two letters.
+ */
 export const word: string =
-  'relative block max-w-full px-[3px] text-[10px] break-words [overflow-wrap:anywhere] ' +
-  'md:px-2 md:text-lg desktop:text-lg';
+  'relative block max-w-full px-[3px] break-words hyphens-auto ' +
+  '[--word-fit:calc((100cqw-6px)/var(--word-chars)/0.72)] ' +
+  'text-[clamp(7px,var(--word-fit),10px)] ' +
+  'md:px-2 md:[--word-fit:calc((100cqw-16px)/var(--word-chars)/0.72)] ' +
+  'md:text-[clamp(12px,var(--word-fit),18px)]';
 
 export const skull: string = 'relative mb-[3px] h-[36%] w-auto md:mb-1 desktop:mb-[5px]';
 

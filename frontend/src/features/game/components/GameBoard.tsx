@@ -22,12 +22,18 @@ export function GameBoard({
   stage,
   role,
   actions,
+  language,
   className,
 }: {
   game: Game;
   stage: GameStage;
   role: PlayingRole | null;
   actions: GameActions;
+  /**
+   * The words' language, which can differ from the interface's; a word too long for its
+   * card is hyphenated by its rules.
+   */
+  language?: string | undefined;
   className?: string;
 }) {
   const { t } = useTranslation();
@@ -48,7 +54,7 @@ export function GameBoard({
   };
 
   return (
-    <ul aria-label={t('game.board')} className={cn(styles.board, className)}>
+    <ul lang={language} aria-label={t('game.board')} className={cn(styles.board, className)}>
       {game.board.map((card) => {
         const pickable = isPickable(card, game, stage);
         return (

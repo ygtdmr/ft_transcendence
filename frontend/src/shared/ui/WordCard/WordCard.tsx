@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import type { CSSProperties } from 'react';
 
 import cardPattern from '@assets/game/card-pattern.svg';
 import assassinSkull from '@assets/game/assassin-skull.svg';
@@ -27,6 +28,11 @@ export interface WordCardProps {
   /** Accessible name; defaults to the word. */
   label?: string | undefined;
   className?: string | undefined;
+}
+
+/** Letters in the word's longest part; a line may break only at a space or a hyphen. */
+function longestPart(word: string): number {
+  return Math.max(1, ...word.split(/[\s-]+/).map((part) => part.length));
 }
 
 /**
@@ -69,7 +75,11 @@ export function WordCard({
       {face === 'ASSASSIN' && (
         <img src={assassinSkull} alt="" aria-hidden="true" className={styles.skull} />
       )}
-      <span aria-hidden={label ? true : undefined} className={styles.word}>
+      <span
+        aria-hidden={label ? true : undefined}
+        className={styles.word}
+        style={{ '--word-chars': longestPart(word) } as CSSProperties}
+      >
         {word}
       </span>
     </>
