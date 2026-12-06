@@ -97,9 +97,6 @@ The message format is **proposed, not agreed**: see the comment on #89.
 
 ## Not done yet
 
-- **Publisher.** Nothing publishes to `room.events` yet: the relay is #171 and the exchange is #189 (#330).
-  Until both exist a room socket is admitted but receives nothing.
-
 Game Session serves the `room.socket` routes (`PUT`/`DELETE
 /internal/v1/rooms/{room_id}/connections/{user_id}`, `DELETE
 /internal/v1/room-connections`, `POST /internal/v1/rooms/{room_id}/commands`).

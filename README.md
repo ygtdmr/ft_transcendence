@@ -50,9 +50,9 @@ self-signed certificate. `make help` lists every target.
 
 The services build, start and pass the suites above on one machine. That is not "complete":
 
-- **Events do not flow end to end yet.** The RabbitMQ topology (#189), the publishers of User Service's and Game
-  Session's outbox events (#141, #171) and their consumers are being built; until they land, room sockets are
-  admitted but receive no room events and the notification socket receives no social events.
+- **Social events do not flow yet.** Game Session's outbox relay publishes room and match events to RabbitMQ, and
+  the Game Gateway and Stats consume them. User Service has no relay yet (#141): its outbox rows are never
+  published, so the notification socket receives no friend or profile events.
 - **The frontend is served by the stack**, but the full evaluation flow has not been checked against it end to end
   (#26).
 - The remaining gaps are in the *Known gaps* table of `docs/DEPLOY.md`, each with its owner.

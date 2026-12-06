@@ -61,14 +61,15 @@ make restart
 
 `make clean` (removes all volumes) also resets it, but loses all broker state.
 
-**Dead-letter queues** — rejected or expired messages land in `game.events.dead-letter` (from Stats) and `user.events.dead-letter` (from Notification Gateway). To replay them, re-publish each message to the original exchange with its original routing key (the `x-death` header records both). To purge without replaying:
+**Dead-letter queues** — rejected or expired messages land in `game.events.dead-letter` (from Stats), `user.events.dead-letter` (from Notification Gateway) and `room.events.dead-letter` (from Game Gateway). To replay them, re-publish each message to the original exchange with its original routing key (the `x-death` header records both). To purge without replaying:
 
 ```sh
 docker compose exec rabbitmq rabbitmqctl purge_queue game.events.dead-letter
 docker compose exec rabbitmq rabbitmqctl purge_queue user.events.dead-letter
+docker compose exec rabbitmq rabbitmqctl purge_queue room.events.dead-letter
 ```
 
-There is no TTL or max-length on either dead-letter queue. If a consumer is down for an extended period the queue grows unbounded. Inspect depths with:
+There is no TTL or max-length on any dead-letter queue. If a consumer is down for an extended period the queue grows unbounded. Inspect depths with:
 
 ```sh
 docker compose exec rabbitmq rabbitmqctl list_queues name messages
@@ -145,8 +146,8 @@ standard input, so it never shows in a process list); the operator account (`rab
 - The tests in `backend/stats-service`, `backend/notification-gateway` and `backend/game-gateway` log in with exactly the account the file
   describes and prove both halves: the consumer works, and every other operation is refused with `403`.
 - **The Game Gateway** has the same kind of account for `room.events` and `room.events.dlx`.
-- User Service and Game Session get theirs with their relays (#141, #171): until then they do not connect to the
-  broker.
+- **Game Session** may publish to `game.events` and `room.events` only: it cannot declare, delete or consume.
+- User Service gets its account with its relay (#141): until then it does not connect to the broker.
 - **Rotation:** change `secrets/rabbitmq/<service>.password` (and the service's `env/<service>.env`) and
   `make restart`. An existing stack's environment files that still name the operator account are moved to the
   service's own account by the next `make up`.
@@ -330,7 +331,8 @@ replaced by a stub in Auth's tests, and the full flow is checked by hand in a br
 
 | Gap | Effect | Owner |
 | --- | --- | --- |
-| No service publishes yet (#171, #141) | Topology is in place: exchanges, dead-letter routing, Stats bindings, and TTL policy. Notification Gateway binds its own queue at runtime. No service publishes yet — Game Session's outbox relay (#171) and User Service's (#141) don't exist, so no event flows: room events never reach the room socket and social events never reach the notification socket. The Game Gateway (#89) declares its own queue and binds it to `room.events`; until that exchange exists and Game Session's relay publishes to it, it logs `room_event_consumer_disconnected` with backoff, and room sockets are admitted but receive nothing. Pending for #189: retry/backoff, dead-letter replay tooling, and the Game Gateway's room.events (#89, #341). | zehraxaa |
+| User Service does not publish (#141) | Its outbox rows are never sent, so the notification socket receives no friend or profile events. The Notification Gateway binds its own queue to `user.events` and waits. | zehraxaa |
+| Game Session's relay is not safe for more than one instance, and a bad row stops it (#171) | It claims rows with `FOR UPDATE SKIP LOCKED` outside a transaction, so two instances would publish the same rows. A row whose payload is not JSON is retried forever and holds back every later event; `outbox_events` records no attempts or error. A message no queue receives (for `room.events`, while no Game Gateway is connected) is still marked published. With one instance and the next `room.state` on reconnect, players see no effect. | BercemES, zehraxaa |
 | Game Session trusts `X-User-Id` on its public listener, with no service credential (decision on #304, option A) | Isolation holds the line: only the Web BFF can connect (`PUBLIC_HOST` on `game-rest`, see Networks), and `make security-test` checks it. What it does not cover is the Web BFF itself: a compromised BFF could act as any user in the room routes. If that is not acceptable later, the BFF sends a credential and Game Session checks it with its existing `RequireScope`. `PUBLIC_HOST` is a Game Session change that the stack depends on. | ygtdmr (BFF), BercemES (Game Session) |
 | REST services have not adopted the shared origin guard (#2) | The ingress enforces the contract's cross-site rule; the services behind it do not. | service owners |
 | `DATABASE_URL` and `RABBITMQ_URL` come from the environment (#157 F4) | Visible to anyone who can run `docker inspect` on the host. Auth's signing key and Google secret are files since #303; User, Stats and Game Session have no `_FILE` form for the database URL yet. | service owners |
