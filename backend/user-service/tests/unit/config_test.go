@@ -31,7 +31,7 @@ func setEnvironment(t *testing.T, values map[string]string) {
 		"NOTIFICATION_GATEWAY_INTERNAL_URLS", "NOTIFICATION_GATEWAY_OUTBOUND_CREDENTIAL_FILE", "GATEWAY_INTERNAL_TIMEOUT",
 		"STATS_INTERNAL_URL", "STATS_SERVICE_OUTBOUND_CREDENTIAL_FILE", "STATS_INTERNAL_TIMEOUT",
 		"GAME_INTERNAL_URL", "GAME_SERVICE_OUTBOUND_CREDENTIAL_FILE", "GAME_INTERNAL_TIMEOUT",
-		"ACCOUNT_DELETION_RATE_LIMIT", "REPORT_RATE_LIMIT"} {
+		"ACCOUNT_DELETION_RATE_LIMIT", "REPORT_RATE_LIMIT", "RABBITMQ_URL"} {
 		t.Setenv(name, values[name])
 	}
 }
@@ -90,6 +90,7 @@ func TestLoadEnvironmentDefaults(t *testing.T) {
 				"STATS_SERVICE_OUTBOUND_CREDENTIAL_FILE":        writeSecret(t, strings.Repeat("t", 40)),
 				"GAME_INTERNAL_URL":                             "http://game-session:8093",
 				"GAME_SERVICE_OUTBOUND_CREDENTIAL_FILE":         writeSecret(t, strings.Repeat("m", 40)),
+				"RABBITMQ_URL":                                  "amqp://user:secret@rabbitmq:5672/",
 			})
 
 			cfg, err := config.Load()

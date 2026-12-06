@@ -92,6 +92,7 @@ services:
       - rabbitmq-account-notification-gateway
       - rabbitmq-account-game-gateway
       - rabbitmq-account-game-session
+      - rabbitmq-account-user-service
     # The definitions are imported once the broker is up, on every start (an import
     # only adds and is repeatable), then the service accounts are created or brought up
     # to date (create-accounts.sh, repeatable too). The broker's own load_definitions
@@ -248,11 +249,13 @@ services:
       - user-service-to-notification-gateway
       - user-service-to-stats-service
       - user-service-to-game-session
+      - rabbitmq-account-user-service
     volumes:
       # Uploaded avatars; the image creates the directory owned by the service user.
       - user-avatars:/var/lib/user-service/avatars
     depends_on:
       postgres: {condition: service_healthy}
+      rabbitmq: {condition: service_healthy}
     networks:
       edge:
       private:
@@ -494,6 +497,7 @@ secrets:
   rabbitmq-account-notification-gateway:   {file: ./secrets/rabbitmq/notification-gateway.password}
   rabbitmq-account-game-gateway:           {file: ./secrets/rabbitmq/game-gateway.password}
   rabbitmq-account-game-session:           {file: ./secrets/rabbitmq/game-session.password}
+  rabbitmq-account-user-service:           {file: ./secrets/rabbitmq/user-service.password}
   jwt_secret:                {file: ./secrets/jwt_secret}
   google_client_secret:      {file: ./secrets/google_client_secret}
   web-bff-to-auth-service:                {file: ./secrets/credentials/web-bff-to-auth-service}

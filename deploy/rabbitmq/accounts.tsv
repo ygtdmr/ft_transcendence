@@ -13,8 +13,9 @@
 #                          from user.events, and names user.events.dlx as that queue's dead-letter exchange.
 # game-gateway             the same for room.events and room.events.dlx.
 #
-# User Service gets its account with its relay (#141).
 stats-service	^$	^$	^stats\.game-events$
+# user-service publishes user events to user.events; never consumes.
+user-service	^$	^user\.events$	^$
 # game-session publishes broadcast events to game.events and recipient events to room.events; never consumes.
 game-session	^$	^(game\.events|room\.events)$	^$
 notification-gateway	^amq\.gen-.*$	^(amq\.gen-.*|user\.events\.dlx)$	^(amq\.gen-.*|user\.events)$

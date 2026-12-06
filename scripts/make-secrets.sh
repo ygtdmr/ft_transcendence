@@ -41,7 +41,7 @@ create "$dir/postgres_superuser" random_hex
 create "$dir/rabbitmq_password" random_hex 0600
 # One broker account per service that connects, with its own password: the broker reads these files
 # (deploy/rabbitmq/create-accounts.sh), so a container's unprivileged user must be able to read them.
-for service in stats-service notification-gateway game-gateway game-session; do
+for service in stats-service notification-gateway game-gateway game-session user-service; do
 	create "$dir/rabbitmq/$service.password" random_hex
 done
 # Auth reads the signing key from this file (JWT_SECRET_FILE), so a container's
@@ -117,7 +117,7 @@ if grep -q '^JWT_SECRET=' "$dir/env/auth-service.env"; then
 	chmod 0600 "$dir/env/auth-service.env"
 	echo "updated $dir/env/auth-service.env (JWT_SECRET is a file now)"
 fi
-write_env user-service users
+write_env user-service users "$(broker_url user-service)"
 broker_url() { # broker_url <service>: the URL that logs in as the service's own account
 	printf 'RABBITMQ_URL=amqp://%s:%s@rabbitmq:5672/' "$1" "$(cat "$dir/rabbitmq/$1.password")"
 }
@@ -140,6 +140,12 @@ file="$dir/env/game-session.env"
 if [ -s "$file" ] && ! grep -q '^RABBITMQ_URL=' "$file"; then
 	printf '%s\n' "$(broker_url game-session)" >>"$file"
 	echo "updated $file (added RABBITMQ_URL for game-session relay)"
+fi
+# Add RABBITMQ_URL to user-service env file if it was created before the relay (#141).
+file="$dir/env/user-service.env"
+if [ -s "$file" ] && ! grep -q '^RABBITMQ_URL=' "$file"; then
+	printf '%s\n' "$(broker_url user-service)" >>"$file"
+	echo "updated $file (added RABBITMQ_URL for user-service relay)"
 fi
 
 for service in stats-service notification-gateway game-gateway; do
