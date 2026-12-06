@@ -377,7 +377,7 @@ Keys and relations:
 
 ## Game Session
 
-Database `gamesession`, owned by the login role `gamesession`; schema `public`; 3 migrations in `backend/game-session/migrations` (newest 000005). Foreign keys that leave this service's schema: **0**.
+Database `gamesession`, owned by the login role `gamesession`; schema `public`; 4 migrations in `backend/game-session/migrations` (newest 000006). Foreign keys that leave this service's schema: **0**.
 
 ### `account_cleanups`
 
@@ -504,6 +504,9 @@ Keys and relations:
 | `room_version` | bigint | no |  |
 | `recipient_user_id` | bigint | yes |  |
 | `event_sequence` | bigint | yes |  |
+| `claimed_at` | timestamp with time zone | yes |  |
+| `attempts` | integer | no | `0` |
+| `last_error` | text | yes |  |
 
 Keys and relations:
 

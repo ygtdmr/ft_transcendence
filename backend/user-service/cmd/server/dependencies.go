@@ -181,13 +181,6 @@ func setup(ctx context.Context, cfg config.Config, logger *slog.Logger) ([]*http
 	return []*http.Server{server.New(cfg.Port, healthController, logger, public...), internal}, cleanup, nil
 }
 
-// newPresence returns presence over every configured Gateway instance, or
-// NoPresence when cfg has no Gateway registry, which Load allows only outside
-// production.
-//
-// Errors:
-//
-//   - A Gateway client cannot be created; see gatewayclient.New.
 func newPresence(cfg config.Config) (service.PresenceReader, error) {
 	if cfg.Gateways == nil {
 		return service.NoPresence{}, nil
@@ -206,10 +199,8 @@ func newPresence(cfg config.Config) (service.PresenceReader, error) {
 	return service.NewPresence(instances...), nil
 }
 
-// publicStats adapts the Stats client to the counters a public profile shows.
 type publicStats struct{ client *statsclient.Client }
 
-// PublicStats implements service.StatsReader. Penalty points are dropped.
 func (p publicStats) PublicStats(ctx context.Context, userID int64) (service.PublicStats, error) {
 	stats, err := p.client.UserStats(ctx, userID)
 	if err != nil {
@@ -220,10 +211,8 @@ func (p publicStats) PublicStats(ctx context.Context, userID int64) (service.Pub
 		MatchesPlayed: stats.MatchesPlayed}, nil
 }
 
-// ownStats adapts the Stats client to the counters an own profile shows.
 type ownStats struct{ client *statsclient.Client }
 
-// OwnStats implements service.OwnStatsReader, keeping penalty points.
 func (o ownStats) OwnStats(ctx context.Context, userID int64) (service.OwnStats, error) {
 	stats, err := o.client.UserStats(ctx, userID)
 	if err != nil {
@@ -234,10 +223,8 @@ func (o ownStats) OwnStats(ctx context.Context, userID int64) (service.OwnStats,
 		MatchesPlayed: stats.MatchesPlayed}, PenaltyPoints: stats.PenaltyPoints}, nil
 }
 
-// accounts adapts the Auth client to the account metadata an own profile shows.
 type accounts struct{ client *authclient.Client }
 
-// Account implements service.AccountReader.
 func (a accounts) Account(ctx context.Context, userID int64) (service.Account, error) {
 	account, err := a.client.AccountMetadata(ctx, userID)
 	switch {
@@ -252,13 +239,6 @@ func (a accounts) Account(ctx context.Context, userID int64) (service.Account, e
 	return service.Account{Email: account.Email, Status: account.Status, CreatedAt: account.CreatedAt}, nil
 }
 
-// newMemberships returns the Game Session membership reader, or NoMembership
-// when cfg has no Game Session settings, which Load allows only outside
-// production.
-//
-// Errors:
-//
-//   - The Game client cannot be created; see gameclient.New.
 func newMemberships(cfg config.Config) (service.MembershipReader, error) {
 	if cfg.GameInternalURL == "" {
 		return service.NoMembership{}, nil
@@ -267,13 +247,6 @@ func newMemberships(cfg config.Config) (service.MembershipReader, error) {
 	return gameclient.New(cfg.GameInternalURL, cfg.GameServiceCredential, cfg.GameInternalTimeout)
 }
 
-// newAccountDeletions returns the deletion coordinator. Without Game Session
-// settings, which Load allows only outside production, the Game step is
-// skipped.
-//
-// Errors:
-//
-//   - The Game client cannot be created; see gameclient.New.
 func newAccountDeletions(cfg config.Config, pool *pgxpool.Pool, auth *authclient.Client, stats *statsclient.Client,
 	files *avatarfiles.Store, logger *slog.Logger) (*service.AccountDeletions, error) {
 	var game service.AccountCleaner
@@ -299,11 +272,8 @@ func newAccountDeletions(cfg config.Config, pool *pgxpool.Pool, auth *authclient
 	return deletions, nil
 }
 
-// deletionWorkerInterval is how often the worker looks for due operations.
 const deletionWorkerInterval = 10 * time.Second
 
-// startDeletionWorker resumes unfinished deletions until shutdown. The
-// returned cleanup stops the worker, waits for it, then runs next.
 func startDeletionWorker(ctx context.Context, deletions *service.AccountDeletions, next func(),
 	logger *slog.Logger) func() {
 	workerCtx, cancel := context.WithCancel(context.WithoutCancel(ctx))
@@ -331,7 +301,6 @@ func startDeletionWorker(ctx context.Context, deletions *service.AccountDeletion
 	}
 }
 
-// deletionAuth maps Auth client errors to the coordinator's error classes.
 type deletionAuth struct{ client *authclient.Client }
 
 func (d deletionAuth) BeginDeletion(ctx context.Context, operationID string, userID int64) error {
@@ -342,15 +311,12 @@ func (d deletionAuth) CompleteDeletion(ctx context.Context, operationID string) 
 	return participantError(d.client.CompleteDeletion(ctx, operationID), authclient.ErrUnavailable)
 }
 
-// statsCleaner maps Stats client errors to the coordinator's error classes.
 type statsCleaner struct{ client *statsclient.Client }
 
 func (s statsCleaner) CleanUpAccount(ctx context.Context, operationID string, userID int64) error {
 	return participantError(s.client.CleanUpAccount(ctx, operationID, userID), statsclient.ErrUnavailable)
 }
 
-// participantError keeps an outage retryable and turns every other failure
-// into a permanent rejection.
 func participantError(err, unavailable error) error {
 	switch {
 	case err == nil:
@@ -362,13 +328,8 @@ func participantError(err, unavailable error) error {
 	}
 }
 
-// outboxRelayInterval is how often the relay checks for pending events when
-// the previous batch was not full. It bounds how late a social notification
-// reaches the sockets; a check with nothing due is one indexed query.
 const outboxRelayInterval = 500 * time.Millisecond
 
-// startOutboxRelay publishes pending outbox events until shutdown. The
-// returned cleanup stops the relay, closes the publisher, then runs next.
 func startOutboxRelay(ctx context.Context, relay *service.OutboxRelay, pub *publisher.Publisher,
 	next func(), logger *slog.Logger) func() {
 	relayCtx, cancel := context.WithCancel(context.WithoutCancel(ctx))
@@ -387,12 +348,8 @@ func startOutboxRelay(ctx context.Context, relay *service.OutboxRelay, pub *publ
 	}
 }
 
-// avatarSweepInterval is how often unreferenced avatar files are removed.
 const avatarSweepInterval = time.Hour
 
-// startAvatarSweep removes unreferenced avatar files at startup and then every
-// avatarSweepInterval until shutdown. The returned cleanup stops the sweep,
-// waits for it, then runs next.
 func startAvatarSweep(ctx context.Context, sweep *service.AvatarSweep, next func(), logger *slog.Logger) func() {
 	sweepCtx, cancel := context.WithCancel(context.WithoutCancel(ctx))
 	done := make(chan struct{})

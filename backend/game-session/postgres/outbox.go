@@ -11,6 +11,8 @@ import (
 	"gorm.io/gorm"
 )
 
+const maxAttempts = 10
+
 type outboxRow struct {
 	EventID         string `gorm:"primaryKey;default:gen_random_uuid()"`
 	RoomID          int64
@@ -18,6 +20,9 @@ type outboxRow struct {
 	OutboxContent   jsonb
 	OccurredAt      time.Time `gorm:"autoCreateTime"`
 	PublishedAt     *time.Time
+	ClaimedAt       *time.Time
+	Attempts        int
+	LastError       *string
 	RoomVersion     int64
 	RecipientUserID *int64
 	EventSequence   *int64
@@ -104,17 +109,28 @@ type OutboxEvent struct {
 	Payload         json.RawMessage
 }
 
-// SELECT event_id, event_type, occurred_at, room_id, room_version, outbox_content FROM outbox_events
-// WHERE recipient_user_id IS NULL AND published_at IS NULL
-// ORDER BY occurred_at LIMIT $1 FOR UPDATE SKIP LOCKED;
-//
-// Returns outboxrelay.BroadcastEvent so postgres.Store satisfies outboxrelay.Store directly.
+// PendingBroadcastEvents atomically claims up to limit rows via a single
+// UPDATE…RETURNING CTE, so two concurrent relay workers never receive the same
+// row. Claims that are not followed by MarkPublished expire after 30 s.
 func (s *Store) PendingBroadcastEvents(limit int) ([]outboxrelay.BroadcastEvent, error) {
 	var rows []outboxRow
-	err := s.db.Raw(
-		`SELECT event_id, event_type, occurred_at, room_id, room_version, outbox_content FROM outbox_events
-		 WHERE recipient_user_id IS NULL AND published_at IS NULL
-		 ORDER BY occurred_at LIMIT ? FOR UPDATE SKIP LOCKED`, limit,
+	err := s.db.Raw(`
+		WITH claimed AS (
+			UPDATE outbox_events
+			SET claimed_at = now(), attempts = attempts + 1
+			WHERE event_id IN (
+				SELECT event_id FROM outbox_events
+				WHERE recipient_user_id IS NULL
+				  AND published_at IS NULL
+				  AND attempts < ?
+				  AND (claimed_at IS NULL OR claimed_at < now() - interval '30 seconds')
+				ORDER BY occurred_at
+				LIMIT ?
+				FOR UPDATE SKIP LOCKED
+			)
+			RETURNING event_id, event_type, occurred_at, room_id, room_version, outbox_content
+		)
+		SELECT * FROM claimed ORDER BY occurred_at`, maxAttempts, limit,
 	).Scan(&rows).Error
 	if err != nil {
 		return nil, err
@@ -133,19 +149,28 @@ func (s *Store) PendingBroadcastEvents(limit int) ([]outboxrelay.BroadcastEvent,
 	return events, nil
 }
 
-// SELECT event_id, event_type, occurred_at, room_id, room_version, recipient_user_id, event_sequence, outbox_content
-// FROM outbox_events WHERE recipient_user_id IS NOT NULL AND published_at IS NULL
-// ORDER BY room_id, event_sequence LIMIT $1 FOR UPDATE SKIP LOCKED;
-//
-// Within a room, events go out in event_sequence order, the order the room's
-// row lock gave them. occurred_at is the transaction's start time, so two
-// transactions of one room can hold it in the opposite order.
+// PendingRecipientOutboxEvents atomically claims up to limit recipient events.
+// Within a room, events are ordered by event_sequence (the order the room's row
+// lock assigned them). See PendingBroadcastEvents for the claim strategy.
 func (s *Store) PendingRecipientOutboxEvents(limit int) ([]outboxrelay.RecipientEvent, error) {
 	var rows []outboxRow
-	err := s.db.Raw(
-		`SELECT event_id, event_type, occurred_at, room_id, room_version, recipient_user_id, event_sequence, outbox_content FROM outbox_events
-		 WHERE recipient_user_id IS NOT NULL AND published_at IS NULL
-		 ORDER BY room_id, event_sequence LIMIT ? FOR UPDATE SKIP LOCKED`, limit,
+	err := s.db.Raw(`
+		WITH claimed AS (
+			UPDATE outbox_events
+			SET claimed_at = now(), attempts = attempts + 1
+			WHERE event_id IN (
+				SELECT event_id FROM outbox_events
+				WHERE recipient_user_id IS NOT NULL
+				  AND published_at IS NULL
+				  AND attempts < ?
+				  AND (claimed_at IS NULL OR claimed_at < now() - interval '30 seconds')
+				ORDER BY room_id, event_sequence
+				LIMIT ?
+				FOR UPDATE SKIP LOCKED
+			)
+			RETURNING event_id, event_type, occurred_at, room_id, room_version, recipient_user_id, event_sequence, outbox_content
+		)
+		SELECT * FROM claimed ORDER BY room_id, event_sequence`, maxAttempts, limit,
 	).Scan(&rows).Error
 	if err != nil {
 		return nil, err
@@ -177,6 +202,13 @@ func (s *Store) PendingRecipientOutboxEvents(limit int) ([]outboxrelay.Recipient
 // UPDATE outbox_events SET published_at = now() WHERE event_id = $1;
 func (s *Store) MarkPublished(eventID string) error {
 	return s.db.Exec("UPDATE outbox_events SET published_at = now() WHERE event_id = ?", eventID).Error
+}
+
+func (s *Store) RecordError(eventID string, errMsg string) error {
+	return s.db.Exec(
+		"UPDATE outbox_events SET last_error = ?, claimed_at = NULL WHERE event_id = ?",
+		errMsg, eventID,
+	).Error
 }
 
 // SELECT recipient_user_id, event_sequence, event_type, outbox_content FROM outbox_events WHERE room_id = 1 AND recipient_user_id IS NOT NULL AND published_at IS NULL ORDER BY event_sequence;

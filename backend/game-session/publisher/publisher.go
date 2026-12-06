@@ -15,6 +15,7 @@ type Publisher struct {
 	exchange string
 	conn     *amqp.Connection
 	ch       *amqp.Channel
+	returns  <-chan amqp.Return
 }
 
 func New(url, exchange string) *Publisher {
@@ -38,6 +39,7 @@ func (p *Publisher) connect() error {
 	}
 	p.conn = conn
 	p.ch = ch
+	p.returns = ch.NotifyReturn(make(chan amqp.Return, 1))
 	return nil
 }
 
@@ -58,6 +60,7 @@ func (p *Publisher) close() {
 		p.conn.Close()
 		p.conn = nil
 	}
+	p.returns = nil
 }
 
 // Close releases the connection. Safe to call multiple times.
@@ -85,6 +88,16 @@ func (p *Publisher) Publish(ctx context.Context, routingKey string, body []byte)
 	case <-ctx.Done():
 		return ctx.Err()
 	case <-confirm.Done():
+		// Basic.Return arrives before Basic.Ack for the same message, so if a
+		// return was sent it is already buffered in p.returns by the time we
+		// reach here. A non-blocking drain tells us the message was unroutable.
+		select {
+		case ret := <-p.returns:
+			p.close()
+			return fmt.Errorf("message returned unroutable: exchange=%q routing_key=%q %d %s",
+				ret.Exchange, ret.RoutingKey, ret.ReplyCode, ret.ReplyText)
+		default:
+		}
 		if !confirm.Acked() {
 			p.close()
 			return fmt.Errorf("broker nacked message with routing key %q", routingKey)

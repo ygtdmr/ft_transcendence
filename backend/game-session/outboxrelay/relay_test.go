@@ -15,6 +15,7 @@ type fakeStore struct {
 	broadcast []BroadcastEvent
 	recipient []RecipientEvent
 	published []string
+	errors    []string
 }
 
 func (f *fakeStore) PendingBroadcastEvents(int) ([]BroadcastEvent, error) {
@@ -37,6 +38,13 @@ func (f *fakeStore) MarkPublished(id string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.published = append(f.published, id)
+	return nil
+}
+
+func (f *fakeStore) RecordError(id string, _ string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.errors = append(f.errors, id)
 	return nil
 }
 
@@ -126,15 +134,23 @@ func TestRelayPublishesEnvelopes(t *testing.T) {
 }
 
 // TestRelayKeepsUnpublishableEvent checks that a row whose payload is not JSON
-// is neither sent nor marked published, so it stays visible in the outbox.
+// is neither sent nor marked published, and that RecordError is called so the
+// failure is visible in the database without blocking the relay.
 func TestRelayKeepsUnpublishableEvent(t *testing.T) {
 	store := &fakeStore{broadcast: []BroadcastEvent{{EventID: "b-1", EventType: "match.finalized", Payload: []byte(`{`)}}}
 	game := &fakePublisher{}
 	relay := New(store, game, &fakePublisher{}, slog.New(slog.NewTextHandler(io.Discard, nil)))
-	if _, err := relay.flushBroadcast(context.Background()); err == nil {
-		t.Fatal("flushBroadcast accepted a payload that is not JSON")
+	n, err := relay.flushBroadcast(context.Background())
+	if err != nil {
+		t.Fatalf("flushBroadcast returned error for unpublishable event: %v", err)
+	}
+	if n != 0 {
+		t.Fatalf("expected 0 published, got %d", n)
 	}
 	if len(game.sent) != 0 || len(store.published) != 0 {
 		t.Fatalf("sent=%v published=%v, want neither", game.sent, store.published)
+	}
+	if len(store.errors) != 1 || store.errors[0] != "b-1" {
+		t.Fatalf("errors=%v, want [b-1]", store.errors)
 	}
 }
