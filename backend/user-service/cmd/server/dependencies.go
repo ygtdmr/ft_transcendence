@@ -17,6 +17,7 @@ import (
 	"github.com/melmut-42/ft_transcendence/backend/user-service/internal/config"
 	"github.com/melmut-42/ft_transcendence/backend/user-service/internal/controller"
 	"github.com/melmut-42/ft_transcendence/backend/user-service/internal/middleware/serviceauth"
+	"github.com/melmut-42/ft_transcendence/backend/user-service/internal/publisher"
 	"github.com/melmut-42/ft_transcendence/backend/user-service/internal/repository/avatarfiles"
 	userpostgres "github.com/melmut-42/ft_transcendence/backend/user-service/internal/repository/postgres"
 	"github.com/melmut-42/ft_transcendence/backend/user-service/internal/server"
@@ -83,6 +84,13 @@ func setup(ctx context.Context, cfg config.Config, logger *slog.Logger) ([]*http
 		controller.NewInternalPresence(presence, auth))
 
 	cleanup := pool.Close
+	if cfg.BrokerURL != "" {
+		pub := publisher.New(cfg.BrokerURL)
+		relay := service.NewOutboxRelay(userpostgres.NewOutbox(pool), pub)
+		cleanup = startOutboxRelay(ctx, relay, pub, cleanup, logger)
+	} else {
+		logger.WarnContext(ctx, "RABBITMQ_URL is not set; user events are not published")
+	}
 	var avatarStorage *avatarfiles.Store
 	var avatarReader controller.AvatarFileReader
 	if cfg.AvatarStorageDir != "" {
@@ -351,6 +359,30 @@ func participantError(err, unavailable error) error {
 		return fmt.Errorf("%w: %w", service.ErrUnavailable, err)
 	default:
 		return fmt.Errorf("%w: %w", service.ErrParticipantRejected, err)
+	}
+}
+
+// outboxRelayInterval is how often the relay checks for pending events when
+// the previous batch was not full.
+const outboxRelayInterval = 5 * time.Second
+
+// startOutboxRelay publishes pending outbox events until shutdown. The
+// returned cleanup stops the relay, closes the publisher, then runs next.
+func startOutboxRelay(ctx context.Context, relay *service.OutboxRelay, pub *publisher.Publisher,
+	next func(), logger *slog.Logger) func() {
+	relayCtx, cancel := context.WithCancel(context.WithoutCancel(ctx))
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		relay.Run(relayCtx, outboxRelayInterval, func(err error) {
+			logger.ErrorContext(relayCtx, "outbox_relay_failed", "error", err)
+		})
+	}()
+	return func() {
+		cancel()
+		<-done
+		pub.Close()
+		next()
 	}
 }
 

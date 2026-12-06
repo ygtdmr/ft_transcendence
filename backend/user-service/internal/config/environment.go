@@ -60,6 +60,8 @@ type Config struct {
 	AccountDeletionRateLimit RateLimit
 	ReportRateLimit          RateLimit
 	MigrateOnStart           bool
+	// BrokerURL is the amqp:// URL for the outbox relay; required in production.
+	BrokerURL string `json:"-"`
 }
 
 // Load reads and validates application settings from the process environment.
@@ -138,6 +140,9 @@ func Load() (Config, error) {
 		return Config{}, err
 	}
 	if err := cfg.loadGameService(); err != nil {
+		return Config{}, err
+	}
+	if err := cfg.loadBroker(); err != nil {
 		return Config{}, err
 	}
 
