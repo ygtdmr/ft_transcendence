@@ -49,6 +49,7 @@ environment only and does not load `.env` itself.
 | `STATS_INTERNAL_TIMEOUT` | `5s` | Upper bound for one call to Stats, as a Go duration. |
 | `GAME_INTERNAL_URL`, `GAME_SERVICE_OUTBOUND_CREDENTIAL_FILE` | none | Game Session's private listener and this service's credential for it. Required in production; without them the own profile reports no active room. |
 | `GAME_INTERNAL_TIMEOUT` | `5s` | Upper bound for one call to Game Session, as a Go duration. |
+| `RABBITMQ_URL` | none | Broker for the outbox relay (`amqp://` or `amqps://`). Required in production; without it the relay does not start and no event is published. |
 
 ## Internal API
 
@@ -295,8 +296,11 @@ side of their pending requests.
 - Several relays may run at once; `FOR UPDATE SKIP LOCKED` keeps them apart.
 
 The published envelope is `{ "event_id", "event_type", "occurred_at", "payload" }`.
-The RabbitMQ publisher and its exchange and routing are not implemented yet, so
-the relay is not started by the server.
+The server starts the relay when `RABBITMQ_URL` is set. It publishes to the
+topic exchange `user.events` with the event type as routing key, persistent and
+with publisher confirms, and checks for due events every 500 ms (at once again
+after a full batch), so a notification reaches the sockets within about half a
+second of its commit. Notification Gateway consumes the exchange.
 
 Accepting a request: in one transaction, set the request to `accepted`, then
 insert the friendship. The database refuses a new pending request while an

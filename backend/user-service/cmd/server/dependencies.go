@@ -363,8 +363,9 @@ func participantError(err, unavailable error) error {
 }
 
 // outboxRelayInterval is how often the relay checks for pending events when
-// the previous batch was not full.
-const outboxRelayInterval = 5 * time.Second
+// the previous batch was not full. It bounds how late a social notification
+// reaches the sockets; a check with nothing due is one indexed query.
+const outboxRelayInterval = 500 * time.Millisecond
 
 // startOutboxRelay publishes pending outbox events until shutdown. The
 // returned cleanup stops the relay, closes the publisher, then runs next.
