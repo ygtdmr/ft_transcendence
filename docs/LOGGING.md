@@ -44,7 +44,7 @@ no session or refresh cookie value appears in any container log after a full run
 | --- | --- | --- | --- |
 | Game Session logs through the shared logger (#322) but ignores the settings | Its records carry `service` and `request_id` and are redacted like the others, but have no `environment` field and it ignores `APP_ENV`, `LOG_FORMAT` and `LOG_LEVEL`: always JSON at `info`. | Read the three settings with `shared/config`, as the other services do. | BercemES |
 | The 14-day limit holds only while `make prune-logs` is scheduled | Nothing runs it by itself. If nobody does, a quiet service keeps its logs until its container is next recreated, and only the size bound (3 files of 10 MB per container) applies. | Run it daily from cron or a systemd timer (example below). | whoever operates the stack |
-| Request-id propagation to asynchronous messages | The header is carried by `shared/rabbitmq` (#297); no service publishes or consumes yet. | Adoption with #189/#171. | zehraxaa |
+| Request-id propagation to asynchronous messages | `shared/rabbitmq` (#297) has `Inject` and `ContextFrom` for the header, but no service calls them: Game Session's relay publishes without a request id, its consumers (Stats, Game Gateway) do not read one, and User Service does not publish yet (#141). | Call `Inject` when publishing and `ContextFrom` when consuming. | zehraxaa |
 
 ## Retention
 

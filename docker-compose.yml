@@ -389,7 +389,7 @@ services:
       GAME_SERVICE_OUTBOUND_CREDENTIAL_FILE: /run/secrets/game-gateway-to-game-session
       GAME_INTERNAL_TIMEOUT: 3s
       # RABBITMQ_URL is in the env file. The gateway declares its own exclusive queue and
-      # binds it to room.events (#89); until that exchange exists it logs and reconnects
+      # binds it to room.events (#89); while the broker is unreachable it logs and reconnects
       # with backoff, and its sockets keep working.
       ROOM_EVENTS_EXCHANGE: ${ROOM_EVENTS_EXCHANGE:-room.events}
       USER_SERVICE_CREDENTIAL_FILE: /run/secrets/user-service-to-game-gateway
