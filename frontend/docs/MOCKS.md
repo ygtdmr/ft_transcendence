@@ -21,7 +21,7 @@ VITE_MOCK_SOCKETS=true      # mock room and notification sockets
 Restart `npm run dev` after every change. On startup the console logs:
 
 ```text
-[mock api] installed (auth: logged-in, latency: 250ms) — control it with `mockApi` in the console. Seeded accounts use the password 'codenames42'.
+[mock api] installed (auth: logged-in, latency: 250ms) — control it with `mockApi` in the console. Seeded accounts use the password 'transcendence42'.
 [mock sockets] installed (default room scenario: room-waiting; available: …) — control them with `mockSockets` in the console.
 ```
 
@@ -60,7 +60,7 @@ Behavior:
 
 ### Accounts
 
-Every account uses the password `codenames42`. Emails replace `_` with `.` in the
+Every account uses the password `transcendence42`. Emails replace `_` with `.` in the
 username and end in `@example.com`. These are mock-only values; they do not exist on
 the backend.
 

@@ -133,8 +133,8 @@
 		"accountDeleted": "Votre compte a été supprimé."
 	},
 	"legal": {
-		"wordmark": "Codenames Online",
-		"home": "Accueil de Codenames Online",
+		"wordmark": "ft_transcendence",
+		"home": "Accueil de ft_transcendence",
 		"navigation": "Principale",
 		"legalNavigation": "Mentions légales",
 		"howToPlay": "Comment jouer",
@@ -144,12 +144,12 @@
 		"termsOfService": "Conditions d'utilisation",
 		"logIn": "Se connecter",
 		"lastUpdated": "Dernière mise à jour le 28 novembre 2026",
-		"footer": "Codenames Online · Un projet de l'école 42",
+		"footer": "ft_transcendence · Un projet de l'école 42",
 		"repository": "Dépôt du projet sur GitHub (s'ouvre dans un nouvel onglet)"
 	},
 	"privacy": {
 		"title": "Politique de confidentialité",
-		"intro": "Cette page explique ce que Codenames Online conserve à votre sujet, pourquoi ces données sont conservées et pendant combien de temps. Codenames Online est un projet étudiant réalisé dans le cadre du cursus 42, et ne collecte que ce dont il a besoin pour faire fonctionner les comptes, les parties et les amis.",
+		"intro": "Cette page explique ce que ft_transcendence conserve à votre sujet, pourquoi ces données sont conservées et pendant combien de temps. ft_transcendence est un projet étudiant réalisé dans le cadre du cursus 42, et ne collecte que ce dont il a besoin pour faire fonctionner les comptes, les parties et les amis.",
 		"sections": [
 			{
 				"id": "what-we-store",
@@ -239,14 +239,13 @@
 	},
 	"terms": {
 		"title": "Conditions d'utilisation",
-		"intro": "Ces conditions encadrent l'utilisation de Codenames Online. Créer un compte signifie que vous les acceptez. Le jeu est un projet étudiant réalisé dans le cadre du cursus 42 et est proposé pour jouer entre amis.",
+		"intro": "Ces conditions encadrent l'utilisation de ft_transcendence. Créer un compte signifie que vous les acceptez. Le jeu est un projet étudiant réalisé dans le cadre du cursus 42 et est proposé pour jouer entre amis.",
 		"sections": [
 			{
 				"id": "about-the-game",
 				"title": "À propos du jeu",
 				"paragraphs": [
-					"Codenames Online est un jeu de mots multijoueur en temps réel. Il propose des comptes, des profils, des salons de jeu, des amis, un historique des parties et des statistiques.",
-					"C'est un projet éducatif indépendant inspiré du jeu de société Codenames. Il n'est ni affilié, ni approuvé, ni lié à Czech Games Edition ou à la marque Codenames."
+					"ft_transcendence est un jeu de mots multijoueur en temps réel. Il propose des comptes, des profils, des salons de jeu, des amis, un historique des parties et des statistiques."
 				]
 			},
 			{
@@ -291,8 +290,8 @@
 				"id": "intellectual-property",
 				"title": "Propriété intellectuelle",
 				"paragraphs": [
-					"Le code et le design de l'interface propres au projet appartiennent à l'équipe du projet. Les illustrations, avatars et mascottes ont été créés pour ce projet par l'équipe dans l'outil de design pen.dev, avec sa génération assistée par IA.",
-					"Les icônes de l'interface proviennent de Font Awesome Free (CC BY 4.0), la police de texte est Baloo 2 (SIL Open Font License 1.1) et le badge de déconnexion utilise un glyphe Material Symbols (Apache License 2.0). Le logo Google du bouton de connexion est une marque de Google LLC. Les autres bibliothèques tierces restent soumises à leurs propres licences ; la liste complète se trouve dans le dépôt du projet. Le nom Codenames et le jeu original appartiennent à leurs propriétaires respectifs."
+					"Le code et le design de l'interface propres au projet appartiennent à l'équipe du projet. Les illustrations, avatars et mascottes ont été créés pour ce projet par l'équipe dans l'outil de design pen.dev.",
+					"Les icônes de l'interface proviennent de Font Awesome Free (CC BY 4.0), la police de texte est Baloo 2 (SIL Open Font License 1.1) et le badge de déconnexion utilise un glyphe Material Symbols (Apache License 2.0). Le logo Google du bouton de connexion est une marque de Google LLC. Les autres bibliothèques tierces restent soumises à leurs propres licences ; la liste complète se trouve dans le dépôt du projet."
 				]
 			},
 			{

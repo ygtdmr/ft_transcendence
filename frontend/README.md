@@ -1,6 +1,6 @@
 # Frontend Developer Guide
 
-React single-page application for Codenames Online. This guide covers running the
+React single-page application for ft_transcendence. This guide covers running the
 frontend locally, the development and mock modes, and how to test every supported
 flow without a backend.
 
@@ -37,7 +37,7 @@ npm run dev
 
 Open <http://localhost:5173> (the Vite default; Vite prints another port when 5173 is
 busy). You are logged in as `player_one`. Every seeded account uses the password
-`codenames42`.
+`transcendence42`.
 
 Stop the server with `Ctrl+C`. Mock state lives in memory only: a page reload restores
 the seed data (see [Resetting mock state](docs/MOCKS.md#resetting-mock-state)).
@@ -108,7 +108,7 @@ The project has no automated test runner. Testing is manual, with the mocks. See
 | Item                                     | Value                                                     |
 | ---------------------------------------- | --------------------------------------------------------- |
 | Default user                             | `player_one` (id `42`), email `player.one@example.com`    |
-| Password of every seeded account         | `codenames42`                                             |
+| Password of every seeded account         | `transcendence42`                                             |
 | Waiting room with free seats             | `QWER12`                                                  |
 | Full room (4 of 4)                       | `FULL44`                                                  |
 | Room with a match running (not joinable) | `BUSY77`                                                  |
@@ -161,7 +161,7 @@ Both console objects log a line when they install. Full reference:
 | --------------------------------------------------------------- | -------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
 | `mockApi` or `mockSockets` is `undefined`                       | Variable not exactly `true`, `.env` edited while the server ran, or a production build | Set `VITE_MOCK_API=true` / `VITE_MOCK_SOCKETS=true`, restart `npm run dev`   |
 | Console shows proxy errors (`ECONNREFUSED`) for `/api` or `/ws` | A layer is not mocked and no Gateway runs at `VITE_DEV_PROXY_TARGET`                   | Start the backend or enable both mocks                                       |
-| Mock mode starts on the Landing page                            | `VITE_MOCK_AUTH=logged-out`                                                            | Log in as `player_one` / `codenames42`, or change the variable and restart   |
+| Mock mode starts on the Landing page                            | `VITE_MOCK_AUTH=logged-out`                                                            | Log in as `player_one` / `transcendence42`, or change the variable and restart   |
 | `mockSockets.room()` throws `no room socket has connected yet`  | No room page was opened                                                                | Create or join a room first                                                  |
 | A console action throws `MockActionError`                       | The move breaks a room rule (`ROOM_FULL`, `ROLE_CONFLICT`, `NOT_YOUR_TURN`, …)         | Read `error.code`; set up a valid state first, for example with `scenario()` |
 | Room shows the Reconnecting overlay forever                     | `mockSockets.offline()` without a duration                                             | Run `mockSockets.online()`                                                   |
