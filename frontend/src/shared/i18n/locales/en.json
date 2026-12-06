@@ -133,8 +133,8 @@
 		"accountDeleted": "Your account was deleted."
 	},
 	"legal": {
-		"wordmark": "Codenames Online",
-		"home": "Codenames Online home",
+		"wordmark": "ft_transcendence",
+		"home": "ft_transcendence home",
 		"navigation": "Main",
 		"legalNavigation": "Legal",
 		"howToPlay": "How to Play",
@@ -144,12 +144,12 @@
 		"termsOfService": "Terms of Service",
 		"logIn": "Log In",
 		"lastUpdated": "Last updated 28 November 2026",
-		"footer": "Codenames Online · A 42 school project",
+		"footer": "ft_transcendence · A 42 school project",
 		"repository": "Project repository on GitHub (opens in a new tab)"
 	},
 	"privacy": {
 		"title": "Privacy Policy",
-		"intro": "This page explains what Codenames Online stores about you, why it is stored, and how long it is kept. Codenames Online is a student project built for the 42 curriculum, and it only collects what it needs to run accounts, matches and friends.",
+		"intro": "This page explains what ft_transcendence stores about you, why it is stored, and how long it is kept. ft_transcendence is a student project built for the 42 curriculum, and it only collects what it needs to run accounts, matches and friends.",
 		"sections": [
 			{
 				"id": "what-we-store",
@@ -239,14 +239,13 @@
 	},
 	"terms": {
 		"title": "Terms of Service",
-		"intro": "These terms cover the use of Codenames Online. Creating an account means you accept them. The game is a student project built for the 42 curriculum and is offered for friendly play.",
+		"intro": "These terms cover the use of ft_transcendence. Creating an account means you accept them. The game is a student project built for the 42 curriculum and is offered for friendly play.",
 		"sections": [
 			{
 				"id": "about-the-game",
 				"title": "About the game",
 				"paragraphs": [
-					"Codenames Online is a real-time multiplayer word game. It offers accounts, profiles, game rooms, friends, match history and statistics.",
-					"It is an independent educational project inspired by the Codenames board game. It is not affiliated with, endorsed by or connected to Czech Games Edition or the Codenames brand."
+					"ft_transcendence is a real-time multiplayer word game. It offers accounts, profiles, game rooms, friends, match history and statistics."
 				]
 			},
 			{
@@ -291,8 +290,8 @@
 				"id": "intellectual-property",
 				"title": "Intellectual property",
 				"paragraphs": [
-					"The project's own code and interface design belong to the project team. The illustrations, avatars and mascots were created for this project by the team in the pen.dev design tool, using its AI-assisted generation.",
-					"Interface icons come from Font Awesome Free (CC BY 4.0), the text font is Baloo 2 (SIL Open Font License 1.1), and the disconnection badge uses a Material Symbols glyph (Apache License 2.0). The Google logo on the sign-in button is a trademark of Google LLC. Other third-party libraries keep their own licenses; the full list is in the project repository. The Codenames name and the original game belong to their respective owners."
+					"The project's own code and interface design belong to the project team. The illustrations, avatars and mascots were created for this project by the team in the pen.dev design tool.",
+					"Interface icons come from Font Awesome Free (CC BY 4.0), the text font is Baloo 2 (SIL Open Font License 1.1), and the disconnection badge uses a Material Symbols glyph (Apache License 2.0). The Google logo on the sign-in button is a trademark of Google LLC. Other third-party libraries keep their own licenses; the full list is in the project repository."
 				]
 			},
 			{

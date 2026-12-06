@@ -8,7 +8,7 @@ console commands are listed in [Mock System](MOCKS.md).
 Conventions:
 
 - "Console" means the browser DevTools console.
-- `player_one` is you. Every seeded password is `codenames42`.
+- `player_one` is you. Every seeded password is `transcendence42`.
 - Reload the page to return to the seed data.
 - Check each screen at phone and desktop widths, and check that the console shows no
   errors.
@@ -37,7 +37,7 @@ Start with `VITE_MOCK_AUTH=logged-out` and restart `npm run dev`.
 ### Successful login
 
 1. Open `/`. Click **Log In** (or open `/login`).
-2. Email `player.one@example.com`, password `codenames42`. Submit.
+2. Email `player.one@example.com`, password `transcendence42`. Submit.
 3. Expected: the Lobby opens; the header shows `player_one`.
 
 ### Invalid credentials

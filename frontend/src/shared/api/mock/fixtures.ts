@@ -39,7 +39,7 @@ export const AVATAR_PRESETS: AvatarPreset[] = AVATAR_PRESET_IDS.map((preset_id) 
 }));
 
 /** Password shared by every seeded account. */
-export const MOCK_PASSWORD = 'codenames42';
+export const MOCK_PASSWORD = 'transcendence42';
 
 export const SELF_USER_ID = 42;
 

@@ -1,6 +1,6 @@
 # ft_transcendence — Frontend
 
-React SPA for Codenames Online, with feature flows, API clients, domain stores, design tokens and REST/WebSocket mocks. Source and mock behavior do not establish real backend integration or module completion. Feature work and integration are tracked in GitHub Issues.
+React SPA for ft_transcendence, with feature flows, API clients, domain stores, design tokens and REST/WebSocket mocks. Source and mock behavior do not establish real backend integration or module completion. Feature work and integration are tracked in GitHub Issues.
 
 ## Stack
 

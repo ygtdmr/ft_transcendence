@@ -133,8 +133,8 @@
 		"accountDeleted": "Hesabın silindi."
 	},
 	"legal": {
-		"wordmark": "Codenames Online",
-		"home": "Codenames Online ana sayfa",
+		"wordmark": "ft_transcendence",
+		"home": "ft_transcendence ana sayfa",
 		"navigation": "Ana menü",
 		"legalNavigation": "Yasal",
 		"howToPlay": "Nasıl Oynanır",
@@ -144,12 +144,12 @@
 		"termsOfService": "Hizmet Koşulları",
 		"logIn": "Giriş Yap",
 		"lastUpdated": "Son güncelleme 28 Kasım 2026",
-		"footer": "Codenames Online · Bir 42 okul projesi",
+		"footer": "ft_transcendence · Bir 42 okul projesi",
 		"repository": "GitHub'daki proje deposu (yeni sekmede açılır)"
 	},
 	"privacy": {
 		"title": "Gizlilik Politikası",
-		"intro": "Bu sayfa, Codenames Online'ın hakkınızda neleri sakladığını, bunları neden sakladığını ve ne kadar süre tuttuğunu açıklar. Codenames Online, 42 müfredatı için geliştirilmiş bir öğrenci projesidir ve yalnızca hesapları, maçları ve arkadaşlıkları çalıştırmak için gereken bilgileri toplar.",
+		"intro": "Bu sayfa, ft_transcendence'ın hakkınızda neleri sakladığını, bunları neden sakladığını ve ne kadar süre tuttuğunu açıklar. ft_transcendence, 42 müfredatı için geliştirilmiş bir öğrenci projesidir ve yalnızca hesapları, maçları ve arkadaşlıkları çalıştırmak için gereken bilgileri toplar.",
 		"sections": [
 			{
 				"id": "what-we-store",
@@ -239,14 +239,13 @@
 	},
 	"terms": {
 		"title": "Hizmet Koşulları",
-		"intro": "Bu koşullar Codenames Online'ın kullanımını kapsar. Hesap oluşturmak, bu koşulları kabul ettiğiniz anlamına gelir. Oyun, 42 müfredatı için geliştirilmiş bir öğrenci projesidir ve dostça oyun için sunulur.",
+		"intro": "Bu koşullar ft_transcendence'ın kullanımını kapsar. Hesap oluşturmak, bu koşulları kabul ettiğiniz anlamına gelir. Oyun, 42 müfredatı için geliştirilmiş bir öğrenci projesidir ve dostça oyun için sunulur.",
 		"sections": [
 			{
 				"id": "about-the-game",
 				"title": "Oyun hakkında",
 				"paragraphs": [
-					"Codenames Online gerçek zamanlı, çok oyunculu bir kelime oyunudur. Hesaplar, profiller, oyun odaları, arkadaşlar, maç geçmişi ve istatistikler sunar.",
-					"Codenames masa oyunundan esinlenen bağımsız bir eğitim projesidir. Czech Games Edition veya Codenames markasıyla bir bağlantısı yoktur ve onlar tarafından onaylanmamıştır."
+					"ft_transcendence gerçek zamanlı, çok oyunculu bir kelime oyunudur. Hesaplar, profiller, oyun odaları, arkadaşlar, maç geçmişi ve istatistikler sunar."
 				]
 			},
 			{
@@ -291,8 +290,8 @@
 				"id": "intellectual-property",
 				"title": "Fikri mülkiyet",
 				"paragraphs": [
-					"Projenin kendi kodu ve arayüz tasarımı proje ekibine aittir. Çizimler, avatarlar ve maskotlar bu proje için ekip tarafından pen.dev tasarım aracında, aracın yapay zekâ destekli üretim özelliğiyle oluşturuldu.",
-					"Arayüz ikonları Font Awesome Free'den (CC BY 4.0) gelir, metin yazı tipi Baloo 2'dir (SIL Open Font License 1.1) ve bağlantı kopma rozeti bir Material Symbols glifi (Apache License 2.0) kullanır. Giriş düğmesindeki Google logosu Google LLC'nin ticari markasıdır. Diğer üçüncü taraf kütüphaneler kendi lisanslarına tabidir; tam liste proje deposundadır. Codenames adı ve orijinal oyun, ilgili sahiplerine aittir."
+					"Projenin kendi kodu ve arayüz tasarımı proje ekibine aittir. Çizimler, avatarlar ve maskotlar bu proje için ekip tarafından pen.dev tasarım aracında oluşturuldu.",
+					"Arayüz ikonları Font Awesome Free'den (CC BY 4.0) gelir, metin yazı tipi Baloo 2'dir (SIL Open Font License 1.1) ve bağlantı kopma rozeti bir Material Symbols glifi (Apache License 2.0) kullanır. Giriş düğmesindeki Google logosu Google LLC'nin ticari markasıdır. Diğer üçüncü taraf kütüphaneler kendi lisanslarına tabidir; tam liste proje deposundadır."
 				]
 			},
 			{
