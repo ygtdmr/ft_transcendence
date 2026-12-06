@@ -7,10 +7,6 @@ import (
 	"strings"
 )
 
-// loadBroker reads RABBITMQ_URL for the outbox relay.
-//
-// The URL is required in production. When absent outside production the relay
-// is not started and user events are not published. Errors never contain the URL.
 func (cfg *Config) loadBroker() error {
 	cfg.BrokerURL = strings.TrimSpace(os.Getenv("RABBITMQ_URL"))
 	if cfg.BrokerURL == "" {

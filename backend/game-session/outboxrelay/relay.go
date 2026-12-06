@@ -86,6 +86,7 @@ type Store interface {
 	PendingBroadcastEvents(limit int) ([]BroadcastEvent, error)
 	PendingRecipientOutboxEvents(limit int) ([]RecipientEvent, error)
 	MarkPublished(eventID string) error
+	RecordError(eventID string, errMsg string) error
 }
 
 // EventPublisher publishes a single event to the broker and waits for a confirm.
@@ -141,21 +142,27 @@ func (r *Relay) flushBroadcast(ctx context.Context) (int, error) {
 	if err != nil {
 		return 0, err
 	}
+	published := 0
 	for _, ev := range events {
 		body, err := ev.Body()
 		if err != nil {
-			return 0, err
+			r.log.Error("broadcast event has invalid payload; skipping", "event_id", ev.EventID, "err", err)
+			if rerr := r.store.RecordError(ev.EventID, err.Error()); rerr != nil {
+				r.log.Error("record error failed", "event_id", ev.EventID, "err", rerr)
+			}
+			continue
 		}
 		if err := r.gamePublisher.Publish(ctx, ev.EventType, body); err != nil {
-			return 0, err
+			return published, err
 		}
 		if err := r.store.MarkPublished(ev.EventID); err != nil {
 			r.log.Error("mark published failed; event will be re-delivered", "event_id", ev.EventID, "err", err)
-			return 0, err
+			return published, err
 		}
 		r.log.Info("broadcast event published", "event_id", ev.EventID, "routing_key", ev.EventType)
+		published++
 	}
-	return len(events), nil
+	return published, nil
 }
 
 // flushRecipient publishes one batch of pending recipient events (room.events). Returns the number published.
@@ -164,21 +171,27 @@ func (r *Relay) flushRecipient(ctx context.Context) (int, error) {
 	if err != nil {
 		return 0, err
 	}
+	published := 0
 	for _, ev := range events {
 		body, err := ev.Body()
 		if err != nil {
-			return 0, err
+			r.log.Error("recipient event has invalid payload; skipping", "event_id", ev.EventID, "err", err)
+			if rerr := r.store.RecordError(ev.EventID, err.Error()); rerr != nil {
+				r.log.Error("record error failed", "event_id", ev.EventID, "err", rerr)
+			}
+			continue
 		}
 		if err := r.roomPublisher.Publish(ctx, ev.EventType, body); err != nil {
-			return 0, err
+			return published, err
 		}
 		if err := r.store.MarkPublished(ev.EventID); err != nil {
 			r.log.Error("mark published failed; event will be re-delivered", "event_id", ev.EventID, "err", err)
-			return 0, err
+			return published, err
 		}
 		r.log.Info("recipient event published", "event_id", ev.EventID, "routing_key", ev.EventType, "recipient_user_id", ev.RecipientUserID)
+		published++
 	}
-	return len(events), nil
+	return published, nil
 }
 
 func min(a, b time.Duration) time.Duration {

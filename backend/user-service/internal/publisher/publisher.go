@@ -12,9 +12,6 @@ import (
 
 const exchange = "user.events"
 
-// Publisher sends OutboxMessages to the user.events topic exchange with
-// publisher confirms. A single Publisher is not safe for concurrent use; the
-// outbox relay uses one goroutine.
 type Publisher struct {
 	url  string
 	conn *amqp.Connection
@@ -64,14 +61,10 @@ func (p *Publisher) close() {
 	}
 }
 
-// Close releases the connection. Safe to call multiple times.
 func (p *Publisher) Close() {
 	p.close()
 }
 
-// Publish sends message to user.events using message.EventType as the routing
-// key and message.Body() as the envelope. Returns nil only after the broker
-// confirms receipt.
 func (p *Publisher) Publish(ctx context.Context, message service.OutboxMessage) error {
 	body, err := message.Body()
 	if err != nil {
