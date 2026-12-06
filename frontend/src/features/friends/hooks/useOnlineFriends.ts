@@ -6,6 +6,10 @@
  * loads when Room Discovery opens, again on Try again after a failure, and again, without
  * the loading placeholders, when the realtime connection comes back after a drop: whatever
  * changed while it was down is read fresh rather than trusted from before.
+ *
+ * A friend added by a social event (`friend.request.resolved` with `ACCEPTED`, or
+ * `friend.restored`) may arrive without `is_online`. Its presence is then unknown, so the
+ * list is read again, quietly, instead of showing the new friend as offline.
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -54,6 +58,18 @@ export function useOnlineFriends() {
           state.notifications.status === 'OPEN' &&
           previous.notifications.status === 'RECONNECTING'
         ) {
+          void load(true);
+        }
+      }),
+    [load],
+  );
+
+  // Presence the notification socket did not carry is read over REST.
+  useEffect(
+    () =>
+      useFriendsStore.subscribe((state, previous) => {
+        if (state.friends === previous.friends) return;
+        if (state.friends.some((friend) => typeof friend.is_online !== 'boolean')) {
           void load(true);
         }
       }),
