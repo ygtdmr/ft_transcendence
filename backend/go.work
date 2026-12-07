@@ -1,0 +1,12 @@
+go 1.27.4
+
+use (
+	./auth-service
+	./game-gateway
+	./game-session
+	./notification-gateway
+	./shared
+	./stats-service
+	./user-service
+	./web-bff
+)

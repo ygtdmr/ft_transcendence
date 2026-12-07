@@ -1,0 +1,159 @@
+{
+  "exchanges": [
+    {
+      "name": "game.events",
+      "vhost": "/",
+      "type": "topic",
+      "durable": true,
+      "auto_delete": false,
+      "internal": false,
+      "arguments": {}
+    },
+    {
+      "name": "user.events",
+      "vhost": "/",
+      "type": "topic",
+      "durable": true,
+      "auto_delete": false,
+      "internal": false,
+      "arguments": {}
+    },
+    {
+      "name": "game.events.dlx",
+      "vhost": "/",
+      "type": "fanout",
+      "durable": true,
+      "auto_delete": false,
+      "internal": false,
+      "arguments": {}
+    },
+    {
+      "name": "user.events.dlx",
+      "vhost": "/",
+      "type": "fanout",
+      "durable": true,
+      "auto_delete": false,
+      "internal": false,
+      "arguments": {}
+    },
+    {
+      "name": "room.events",
+      "vhost": "/",
+      "type": "topic",
+      "durable": true,
+      "auto_delete": false,
+      "internal": false,
+      "arguments": {}
+    },
+    {
+      "name": "room.events.dlx",
+      "vhost": "/",
+      "type": "fanout",
+      "durable": true,
+      "auto_delete": false,
+      "internal": false,
+      "arguments": {}
+    }
+  ],
+  "queues": [
+    {
+      "name": "stats.game-events",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-dead-letter-exchange": "game.events.dlx",
+        "x-queue-type": "classic"
+      }
+    },
+    {
+      "name": "game.events.dead-letter",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "classic"
+      }
+    },
+    {
+      "name": "user.events.dead-letter",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "classic"
+      }
+    },
+    {
+      "name": "room.events.dead-letter",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "classic"
+      }
+    }
+  ],
+  "bindings": [
+    {
+      "source": "game.events",
+      "vhost": "/",
+      "destination": "stats.game-events",
+      "destination_type": "queue",
+      "routing_key": "match.finalized",
+      "arguments": {}
+    },
+    {
+      "source": "game.events",
+      "vhost": "/",
+      "destination": "stats.game-events",
+      "destination_type": "queue",
+      "routing_key": "player.penalized",
+      "arguments": {}
+    },
+    {
+      "source": "game.events",
+      "vhost": "/",
+      "destination": "stats.game-events",
+      "destination_type": "queue",
+      "routing_key": "game.cancelled",
+      "arguments": {}
+    },
+    {
+      "source": "game.events.dlx",
+      "vhost": "/",
+      "destination": "game.events.dead-letter",
+      "destination_type": "queue",
+      "routing_key": "",
+      "arguments": {}
+    },
+    {
+      "source": "user.events.dlx",
+      "vhost": "/",
+      "destination": "user.events.dead-letter",
+      "destination_type": "queue",
+      "routing_key": "",
+      "arguments": {}
+    },
+    {
+      "source": "room.events.dlx",
+      "vhost": "/",
+      "destination": "room.events.dead-letter",
+      "destination_type": "queue",
+      "routing_key": "",
+      "arguments": {}
+    }
+  ],
+  "policies": [
+    {
+      "vhost": "/",
+      "name": "game-events-ttl",
+      "pattern": "^stats\\.",
+      "apply-to": "queues",
+      "definition": {
+        "message-ttl": 86400000
+      },
+      "priority": 0
+    }
+  ]
+}

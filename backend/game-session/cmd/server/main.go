@@ -1,0 +1,150 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"game-session/config"
+	"game-session/outboxrelay"
+	"game-session/postgres"
+	"game-session/publisher"
+	"game-session/rest"
+	"game-session/roomaction"
+	"game-session/service"
+	"game-session/userclient"
+	"game-session/websocketprotocol"
+	"game-session/worker"
+	"github.com/melmut-42/ft_transcendence/backend/shared/logging"
+)
+
+func createServers(cfg config.Config, handler *rest.Handler, log *slog.Logger) (*http.Server, *http.Server) {
+	server := &http.Server{
+		Addr:              cfg.PublicAddress(),
+		Handler:           handler.Routes(),
+		ReadHeaderTimeout: 5 * time.Second,
+	}
+
+	serviceScopes := map[string][]string{
+		"auth-service": {"membership.read", "session.departure"},
+		"user-service": {"membership.read", "account.cleanup"},
+		"game-gateway": {"room.socket"},
+	}
+	if len(cfg.ServiceTokens) == 0 {
+		log.Warn("no service credential files configured, internal API will reject every caller")
+	}
+	access := rest.NewServiceAccessCheck(cfg.ServiceTokens, serviceScopes)
+	internal := &http.Server{
+		Addr:              cfg.InternalAddress(),
+		Handler:           handler.InternalRoutes(access),
+		ReadHeaderTimeout: 5 * time.Second,
+	}
+	return server, internal
+}
+
+func startServer(server *http.Server, name string, log *slog.Logger, stop context.CancelFunc) {
+	log.Info("starting HTTP server", "server", name, "addr", server.Addr)
+
+	err := server.ListenAndServe()
+	if err != nil && !errors.Is(err, http.ErrServerClosed) {
+		log.Error("HTTP server failed", "server", name, "err", err)
+		stop()
+	}
+}
+
+func shutdownServer(server *http.Server, name string, log *slog.Logger, shutdownCtx context.Context) {
+	err := server.Shutdown(shutdownCtx)
+	if err != nil {
+		log.Error("HTTP server shutdown failed, closing", "server", name, "err", err)
+		if err := server.Close(); err != nil {
+			log.Error("HTTP server close failed", "server", name, "err", err)
+		}
+	}
+}
+
+func shutdown(server, internalServer *http.Server, workerDone, relayDone <-chan struct{}, log *slog.Logger) {
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	shutdownServer(server, "public", log, shutdownCtx)
+	shutdownServer(internalServer, "internal", log, shutdownCtx)
+
+	select {
+	case <-workerDone:
+		log.Info("worker stopped")
+	case <-shutdownCtx.Done():
+		log.Error("worker shutdown timed out")
+	}
+
+	select {
+	case <-relayDone:
+		log.Info("outbox relay stopped")
+	case <-shutdownCtx.Done():
+		log.Error("outbox relay shutdown timed out")
+	}
+}
+
+func main() {
+	log, err := logging.New(logging.Config{Service: "game-session", Format: "json"}, os.Stdout)
+	if err != nil {
+		slog.Error("logger configuration failed", "err", err)
+		os.Exit(1)
+	}
+	slog.SetDefault(log)
+
+	cfg, err := config.Load()
+	if err != nil {
+		log.Error("config", "err", err)
+		os.Exit(1)
+	}
+
+	store, err := postgres.Open(cfg.DatabaseURL)
+	if err != nil {
+		log.Error("database open", "err", err)
+		os.Exit(1)
+	}
+
+	profiles := userclient.New(cfg.UserServiceURL, cfg.UserServiceCredential)
+	if cfg.Penalty == nil {
+		log.Warn("leave penalty is not configured, penalties will not be recorded")
+	}
+	svc := service.NewRoomService(profiles, cfg.Penalty)
+	actions := roomaction.New(svc, profiles)
+	commands := websocketprotocol.NewCommandHandler(actions, store)
+	handler := rest.NewHandler(svc, actions, commands, store, log)
+	deadlines := worker.New(store, svc, actions, log)
+
+	gamePub := publisher.New(cfg.RabbitMQURL, "game.events")
+	defer gamePub.Close()
+	roomPub := publisher.New(cfg.RabbitMQURL, "room.events")
+	defer roomPub.Close()
+	relay := outboxrelay.New(store, gamePub, roomPub, log)
+
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
+
+	workerDone := make(chan struct{})
+	go func() {
+		defer close(workerDone)
+		deadlines.Run(ctx, cfg.TickInterval)
+	}()
+
+	relayDone := make(chan struct{})
+	go func() {
+		defer close(relayDone)
+		relay.Run(ctx)
+	}()
+
+	server, internalServer := createServers(cfg, handler, log)
+	go startServer(server, "public", log, stop)
+	go startServer(internalServer, "internal", log, stop)
+
+	<-ctx.Done()
+	log.Info("shutting down")
+	shutdown(server, internalServer, workerDone, relayDone, log)
+}

@@ -1,0 +1,4 @@
+# Advisories the scan reports and the team accepts, one per line: "GO-ID  reason".
+# An entry is a decision, not a silence: it names why the advisory does not apply, and it
+# goes when the reason stops being true (the fix is released, or the code starts to use it).
+GO-2026-6278  gorilla/websocket 1.5.3: the weak PRNG is the CLIENT's mask-key generator; the services only accept sockets and only tests dial. The fix is on master after the last release (no tag to move to).

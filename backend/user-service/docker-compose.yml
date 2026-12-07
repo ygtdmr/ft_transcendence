@@ -1,0 +1,51 @@
+# Local development only: PostgreSQL plus the user-service.
+# Run from backend/user-service:  docker compose up --build
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: user
+      POSTGRES_PASSWORD: change-me-local-only
+      POSTGRES_DB: user
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - user-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U user -d user"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  user-service:
+    build:
+      context: ..
+      dockerfile: user-service/Dockerfile
+    environment:
+      PORT: "8080"
+      APP_ENV: development
+      DATABASE_URL: postgres://user:change-me-local-only@postgres:5432/user?sslmode=disable
+      MIGRATE_ON_START: "true"
+      INTERNAL_PORT: "8090"
+      AUTH_SERVICE_CREDENTIAL_FILE: /run/secrets/auth_to_user_credential
+      AVATAR_STORAGE_DIR: /var/lib/user-service/avatars
+    secrets:
+      - auth_to_user_credential
+    volumes:
+      - user-service-avatars:/var/lib/user-service/avatars
+    ports:
+      - "127.0.0.1:8081:8080"
+      # Local testing only; in deployment the private port stays on the private network.
+      - "127.0.0.1:8091:8090"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+secrets:
+  # Create locally, never commit: openssl rand -hex 32 > .secrets/auth_to_user_credential
+  auth_to_user_credential:
+    file: .secrets/auth_to_user_credential
+
+volumes:
+  user-postgres-data:
+  user-service-avatars:
