@@ -87,6 +87,7 @@ type Store interface {
 	PendingRecipientOutboxEvents(limit int) ([]RecipientEvent, error)
 	MarkPublished(eventID string) error
 	RecordError(eventID string, errMsg string) error
+	RecordTransientError(eventID string, errMsg string) error
 }
 
 // EventPublisher publishes a single event to the broker and waits for a confirm.
@@ -153,6 +154,9 @@ func (r *Relay) flushBroadcast(ctx context.Context) (int, error) {
 			continue
 		}
 		if err := r.gamePublisher.Publish(ctx, ev.EventType, body); err != nil {
+			if rerr := r.store.RecordTransientError(ev.EventID, err.Error()); rerr != nil {
+				r.log.Error("record transient error failed", "event_id", ev.EventID, "err", rerr)
+			}
 			return published, err
 		}
 		if err := r.store.MarkPublished(ev.EventID); err != nil {
@@ -182,6 +186,9 @@ func (r *Relay) flushRecipient(ctx context.Context) (int, error) {
 			continue
 		}
 		if err := r.roomPublisher.Publish(ctx, ev.EventType, body); err != nil {
+			if rerr := r.store.RecordTransientError(ev.EventID, err.Error()); rerr != nil {
+				r.log.Error("record transient error failed", "event_id", ev.EventID, "err", rerr)
+			}
 			return published, err
 		}
 		if err := r.store.MarkPublished(ev.EventID); err != nil {
