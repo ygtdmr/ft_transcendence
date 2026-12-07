@@ -627,8 +627,10 @@ before the team relied on it.
 
 - Notification Gateway sends a new friend without `is_online` in `friend.request.resolved` and `friend.restored`,
   while the contract includes it. The frontend reads the friend list again in that case, so the lobby stays correct.
-- Game Session's outbox relay is safe with one instance only. A row it cannot encode stops the relay, and a message no
-  queue receives is still marked published. With the single instance the stack runs, players see no effect.
+- Game Session and User Service relays are safe with one instance only. A second instance could publish consecutive
+  batches of the same room interleaved; the stack runs one instance per service. A row whose payload is permanently
+  unserializable is parked after 10 failures (`attempts = 10`, `last_error` set) and skipped by the relay; operator
+  resets it with `UPDATE outbox_events SET attempts = 0, last_error = NULL WHERE event_id = '<id>'`.
 - The stack is designed and tested for one instance of each service on one host.
 - The full list, with an owner for each gap, is the *Known gaps* table in [`docs/DEPLOY.md`](docs/DEPLOY.md#known-gaps-stated-not-hidden).
 

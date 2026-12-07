@@ -117,7 +117,7 @@ func (s *Store) PendingBroadcastEvents(limit int) ([]outboxrelay.BroadcastEvent,
 	err := s.db.Raw(`
 		WITH claimed AS (
 			UPDATE outbox_events
-			SET claimed_at = now(), attempts = attempts + 1
+			SET claimed_at = now()
 			WHERE event_id IN (
 				SELECT event_id FROM outbox_events
 				WHERE recipient_user_id IS NULL
@@ -157,7 +157,7 @@ func (s *Store) PendingRecipientOutboxEvents(limit int) ([]outboxrelay.Recipient
 	err := s.db.Raw(`
 		WITH claimed AS (
 			UPDATE outbox_events
-			SET claimed_at = now(), attempts = attempts + 1
+			SET claimed_at = now()
 			WHERE event_id IN (
 				SELECT event_id FROM outbox_events
 				WHERE recipient_user_id IS NOT NULL
@@ -205,6 +205,13 @@ func (s *Store) MarkPublished(eventID string) error {
 }
 
 func (s *Store) RecordError(eventID string, errMsg string) error {
+	return s.db.Exec(
+		"UPDATE outbox_events SET last_error = ?, claimed_at = NULL, attempts = attempts + 1 WHERE event_id = ?",
+		errMsg, eventID,
+	).Error
+}
+
+func (s *Store) RecordTransientError(eventID string, errMsg string) error {
 	return s.db.Exec(
 		"UPDATE outbox_events SET last_error = ?, claimed_at = NULL WHERE event_id = ?",
 		errMsg, eventID,
