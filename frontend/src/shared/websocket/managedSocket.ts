@@ -41,10 +41,16 @@ export interface ManagedSocketOptions<TInbound> extends ManagedSocketHandlers<TI
  * server is going away, not the client, so this is a transport drop worth retrying.
  */
 const WS_CLOSE_GOING_AWAY = 1001;
+/**
+ * A gateway closes a socket whose send queue is full with 1013 SLOW_CONSUMER. The
+ * client missed events, so it reconnects and receives a fresh snapshot.
+ */
+const WS_CLOSE_TRY_AGAIN_LATER = 1013;
 
 function closeReasonFor(code: number, wasClean: boolean): ConnectionCloseReason {
   switch (code) {
     case WS_CLOSE_GOING_AWAY:
+    case WS_CLOSE_TRY_AGAIN_LATER:
       return 'TRANSPORT_DROP';
     case WS_CLOSE_UNAUTHORIZED:
       return 'SESSION_INVALID';
