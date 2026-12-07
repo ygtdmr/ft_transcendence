@@ -36,8 +36,16 @@ export interface ManagedSocketOptions<TInbound> extends ManagedSocketHandlers<TI
   name: string;
 }
 
+/**
+ * A gateway that shuts down or restarts closes every socket cleanly with 1001. The
+ * server is going away, not the client, so this is a transport drop worth retrying.
+ */
+const WS_CLOSE_GOING_AWAY = 1001;
+
 function closeReasonFor(code: number, wasClean: boolean): ConnectionCloseReason {
   switch (code) {
+    case WS_CLOSE_GOING_AWAY:
+      return 'TRANSPORT_DROP';
     case WS_CLOSE_UNAUTHORIZED:
       return 'SESSION_INVALID';
     case WS_CLOSE_ROOM_NOT_FOUND:
