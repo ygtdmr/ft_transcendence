@@ -625,12 +625,14 @@ before the team relied on it.
 
 ## Known Limitations
 
-- Notification Gateway sends a new friend without `is_online` in `friend.request.resolved` and `friend.restored`,
-  while the contract includes it. The frontend reads the friend list again in that case, so the lobby stays correct.
-- Game Session and User Service relays are safe with one instance only. A second instance could publish consecutive
-  batches of the same room interleaved; the stack runs one instance per service. A row whose payload is permanently
-  unserializable is parked after 10 failures (`attempts = 10`, `last_error` set) and skipped by the relay; operator
-  resets it with `UPDATE outbox_events SET attempts = 0, last_error = NULL WHERE event_id = '<id>'`.
+- Game Session's outbox relay is safe with one instance only. Its claim is atomic, so no row is sent twice, but a
+  second instance could interleave batches of the same room; the stack runs one. A broker outage does not count as a
+  failure: rows wait and are sent when RabbitMQ returns. A row whose payload cannot be encoded is parked after 10
+  failures (`attempts = 10`, `last_error` set) and skipped; an operator resets it with
+  `UPDATE outbox_events SET attempts = 0, last_error = NULL WHERE event_id = '<id>'`.
+- The post-game results window (60 s) counts from the end of the game. Consumers reconnect to RabbitMQ every 30 s, so
+  after an outage of more than about a minute players return to the lobby without the results screen. The match is
+  still recorded in Stats.
 - The stack is designed and tested for one instance of each service on one host.
 - The full list, with an owner for each gap, is the *Known gaps* table in [`docs/DEPLOY.md`](docs/DEPLOY.md#known-gaps-stated-not-hidden).
 
