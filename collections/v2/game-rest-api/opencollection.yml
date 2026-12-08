@@ -25,7 +25,7 @@ docs:
 
     Room endpoints use `{{baseUrl}}/api/{{gameApiVersion}}`, with `gameApiVersion=v2`. They reuse the existing HttpOnly `ft_session` cookie and the v1 identity/session endpoints. Token refresh therefore remains `POST /api/v1/auth/refresh`.
 
-    **Service hop.** The browser never reaches Game Session directly. Web BFF validates `ft_session` through Auth, removes any client-supplied `X-User-Id`, `X-Session-Id`, `Authorization` and cookies, and forwards the request with `X-User-Id` set to the validated session's user. Game Session takes the acting user from that header only. The trust rests on network isolation: Game Session's public listener publishes no host port and is reachable only from Web BFF, not from the reverse proxy, the gateways or other services. A request that reaches it without `X-User-Id` is `401 UNAUTHORIZED`.
+    **Service hop.** The browser never reaches Game Session directly. Web BFF validates `ft_session` through Auth, removes any client-supplied `X-User-Id`, `X-Session-Id`, `Authorization` and cookies, and forwards the request with `X-User-Id` set to the validated session's user. Game Session takes the acting user from that header only, and only from a caller that presents Web BFF's service credential: Web BFF sends `Authorization: Bearer <credential>` (scope `room.rest`, see the internal service API's authorization matrix) on every forwarded room request. A request without a valid credential is `401 SERVICE_UNAUTHENTICATED`, and another service's credential is `403 SERVICE_FORBIDDEN`, before `X-User-Id` is read. Game Session's public listener also publishes no host port and is reachable only from Web BFF. A credentialed request without `X-User-Id` is `401 UNAUTHORIZED`.
 
     ## Endpoint matrix
 
