@@ -122,7 +122,7 @@ overwrites anything. Nothing secret is in an image, a Compose file or `VITE_*`.
 | --- | --- |
 | `credentials/<caller>-to-<receiver>` (16) | the caller's outbound credential and the receiver's inbound credential for that caller |
 | `db/<service>.password` (4), `postgres_superuser` | PostgreSQL roles |
-| `env/<service>.env` | `DATABASE_URL`, and `RABBITMQ_URL` (the service's own broker account) for Stats; the two gateways have no database, their files hold only `RABBITMQ_URL` |
+| `urls/<service>.database_url` (4), `urls/<service>.rabbitmq_url` (5) | the service's PostgreSQL URL and broker URL (its own account), mounted as `DATABASE_URL_FILE` and `RABBITMQ_URL_FILE`, so `docker inspect` shows a path, never a password; rewritten from the password files on every `make up` |
 | `rabbitmq/<service>.password` (3) | the service's broker account, read by the broker (below) |
 | `jwt_secret` | Auth's signing key, mounted as `JWT_SECRET_FILE` |
 | `google_client_secret` | Auth's Google client secret, mounted as `GOOGLE_CLIENT_SECRET_FILE` (empty: sign-in off) |
@@ -149,9 +149,8 @@ standard input, so it never shows in a process list); the operator account (`rab
 - **The Game Gateway** has the same kind of account for `room.events` and `room.events.dlx`.
 - **Game Session** may publish to `game.events` and `room.events` only: it cannot declare, delete or consume.
 - User Service gets its account with its relay (#141): until then it does not connect to the broker.
-- **Rotation:** change `secrets/rabbitmq/<service>.password` (and the service's `env/<service>.env`) and
-  `make restart`. An existing stack's environment files that still name the operator account are moved to the
-  service's own account by the next `make up`.
+- **Rotation:** change `secrets/rabbitmq/<service>.password`, run `make secrets` (it rewrites the service's
+  `urls/<service>.rabbitmq_url` from the new password), then `make restart`.
 
 **Changing a queue that already exists (#189).** The broker imports `deploy/rabbitmq/definitions.json` at every start,
 and an import only adds: it never changes the arguments of a queue (a dead-letter exchange, a type) that is already
@@ -335,7 +334,6 @@ replaced by a stub in Auth's tests, and the full flow is checked by hand in a br
 | Game Session's relay assumes a single instance (#171) | The claim is atomic, so no row is sent twice, but two instances could publish consecutive batches of the same room interleaved; a second instance would need the claim extended to whole rooms. After a publish error the other rows of that batch stay claimed for up to 30 s, so an event the room produces in that window can overtake them. A broker outage does not increase `attempts`; rows wait and `last_error` shows the broker error, and it stays set after the row is published. A row whose payload is permanently bad (10 `Body()` failures) is parked with `attempts = 10` and `last_error` set; to replay it after fixing the root cause: `UPDATE outbox_events SET attempts = 0, last_error = NULL WHERE event_id = '<id>';` | BercemES, zehraxaa |
 | Results screen after a long RabbitMQ outage (#171) | The post-game window (60 s) counts from the end of the game, and consumers reconnect to RabbitMQ every 30 s. After an outage of more than about a minute, `room.post_game.started` and the `POST_GAME_TIMEOUT` close arrive together and players return to the lobby without the results screen. Stats still records the match. | BercemES |
 | REST services have not adopted the shared origin guard (#2) | The ingress enforces the contract's cross-site rule; the services behind it do not. | service owners |
-| `DATABASE_URL` and `RABBITMQ_URL` come from the environment (#157 F4) | Visible to anyone who can run `docker inspect` on the host. Auth's signing key and Google secret are files since #303; User, Stats and Game Session have no `_FILE` form for the database URL yet. | service owners |
 | One instance of each service | The Game Gateway contract assumes a single instance. | contract |
 
 ## Repository access (issue #191, handover item)

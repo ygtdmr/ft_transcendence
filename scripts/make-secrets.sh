@@ -8,13 +8,13 @@
 # files that containers read (password and credential files) are mode 0444,
 # because Compose mounts them as plain bind mounts and a container's unprivileged
 # user must be able to read them; the 0700 directory is what keeps other users of
-# the host out. The environment files, which only Compose reads, are 0600.
+# the host out.
 #
 #   secrets/db/<service>.password          one PostgreSQL password per service role
 #   secrets/credentials/<caller>-to-<receiver>
 #                                          one service credential per caller/receiver pair
-#   secrets/env/<service>.env              DATABASE_URL (and RABBITMQ_URL for Stats); the two gateways
-#                                          have no database, their files hold only RABBITMQ_URL
+#   secrets/urls/<service>.database_url    the service's PostgreSQL URL, mounted as DATABASE_URL_FILE
+#   secrets/urls/<service>.rabbitmq_url    the service's broker URL (its own account), as RABBITMQ_URL_FILE
 #   secrets/jwt_secret                     Auth's signing key, mounted as JWT_SECRET_FILE
 #   secrets/google_client_secret           Auth's Google client secret (empty: Google sign-in off)
 #   secrets/rabbitmq/<service>.password    the service's own broker account (deploy/rabbitmq/accounts.tsv)
@@ -23,7 +23,7 @@ set -eu
 umask 077
 
 dir=${SECRETS_DIR:-secrets}
-mkdir -p "$dir/db" "$dir/credentials" "$dir/env" "$dir/rabbitmq"
+mkdir -p "$dir/db" "$dir/credentials" "$dir/urls" "$dir/rabbitmq"
 chmod 0700 "$dir"
 
 random_hex() { openssl rand -hex 32; }
@@ -88,78 +88,41 @@ for pair in \
 	create "$dir/credentials/$pair" random_hex
 done
 
-# Environment files carry the values a service reads from its environment rather
-# than from a file. They are derived from the files above and only created once.
+# Connection URLs carry a password, so they are files too: Compose mounts each one and
+# the service reads it through DATABASE_URL_FILE or RABBITMQ_URL_FILE, so `docker inspect`
+# shows a path, never the URL. A URL file is derived from the password file it names
+# and rewritten whenever that password changes, so a rotation edits one file only.
 database_url() { # database_url <role/database> <password file>
 	printf 'postgres://%s:%s@postgres:5432/%s?sslmode=disable' "$1" "$(cat "$2")" "$1"
 }
-
-write_env() { # write_env <service> <database> <extra lines...>
-	file="$dir/env/$1.env"
-	[ -s "$file" ] && return 0
-	service=$1
-	database=$2
-	shift 2
-	{
-		printf 'DATABASE_URL=%s\n' "$(database_url "$database" "$dir/db/$service.password")"
-		for line in "$@"; do printf '%s\n' "$line"; done
-	} >"$file"
-	chmod 0600 "$file"
-	echo "created $file"
-}
-
-write_env auth-service auth
-# An environment file made before Auth read JWT_SECRET_FILE still carries the key
-# as a plain value, and Auth refuses to start with both set. The line is dropped;
-# the key itself stays in secrets/jwt_secret.
-if grep -q '^JWT_SECRET=' "$dir/env/auth-service.env"; then
-	grep -v '^JWT_SECRET=' "$dir/env/auth-service.env" >"$dir/env/auth-service.env.new"
-	mv "$dir/env/auth-service.env.new" "$dir/env/auth-service.env"
-	chmod 0600 "$dir/env/auth-service.env"
-	echo "updated $dir/env/auth-service.env (JWT_SECRET is a file now)"
-fi
-write_env user-service users "$(broker_url user-service)"
 broker_url() { # broker_url <service>: the URL that logs in as the service's own account
-	printf 'RABBITMQ_URL=amqp://%s:%s@rabbitmq:5672/' "$1" "$(cat "$dir/rabbitmq/$1.password")"
+	printf 'amqp://%s:%s@rabbitmq:5672/' "$1" "$(cat "$dir/rabbitmq/$1.password")"
 }
-write_env stats-service stats "$(broker_url stats-service)"
-write_env game-session gamesession "$(broker_url game-session)"
 
-# The gateways have no database: their environment file is the broker URL.
-for gateway in notification-gateway game-gateway; do
-	if [ ! -s "$dir/env/$gateway.env" ]; then
-		printf '%s\n' "$(broker_url "$gateway")" >"$dir/env/$gateway.env"
-		chmod 0600 "$dir/env/$gateway.env"
-		echo "created $dir/env/$gateway.env"
+write_url() { # write_url <file> <url>
+	if [ ! -s "$1" ] || [ "$(cat "$1")" != "$2" ]; then
+		printf '%s\n' "$2" >"$1"
+		chmod 0444 "$1"
+		echo "wrote $1"
 	fi
+}
+
+for pair in auth-service:auth user-service:users stats-service:stats game-session:gamesession; do
+	service=${pair%%:*}
+	write_url "$dir/urls/$service.database_url" "$(database_url "${pair##*:}" "$dir/db/$service.password")"
+done
+for service in user-service stats-service game-session notification-gateway game-gateway; do
+	write_url "$dir/urls/$service.rabbitmq_url" "$(broker_url "$service")"
 done
 
-# An environment file made when every service shared the operator account (amqp://ft:...)
-# moves to the service's own account. Nothing else in the file changes.
-# Add RABBITMQ_URL to game-session env file if it was created before the relay (#171).
-file="$dir/env/game-session.env"
-if [ -s "$file" ] && ! grep -q '^RABBITMQ_URL=' "$file"; then
-	printf '%s\n' "$(broker_url game-session)" >>"$file"
-	echo "updated $file (added RABBITMQ_URL for game-session relay)"
-fi
-# Add RABBITMQ_URL to user-service env file if it was created before the relay (#141).
-file="$dir/env/user-service.env"
-if [ -s "$file" ] && ! grep -q '^RABBITMQ_URL=' "$file"; then
-	printf '%s\n' "$(broker_url user-service)" >>"$file"
-	echo "updated $file (added RABBITMQ_URL for user-service relay)"
-fi
-
-for service in stats-service notification-gateway game-gateway; do
-	file="$dir/env/$service.env"
-	if grep -q '^RABBITMQ_URL=amqp://ft:' "$file"; then
-		# grep -v exits 1 when nothing is left (a gateway's file holds only this line).
-		grep -v '^RABBITMQ_URL=' "$file" >"$file.new" || true
-		printf '%s\n' "$(broker_url "$service")" >>"$file.new"
-		mv "$file.new" "$file"
-		chmod 0600 "$file"
-		echo "updated $file (the service has its own broker account now)"
-	fi
+# Environment files from before the URL files held the same URLs in plain text. Nothing
+# reads them any more, so they are removed rather than left as a second copy.
+for file in "$dir"/env/*.env; do
+	[ -e "$file" ] || continue
+	rm -f "$file"
+	echo "removed $file (the URLs are files under $dir/urls now)"
 done
+rmdir "$dir/env" 2>/dev/null || true
 
 # RabbitMQ 4 reads its default account from a config file (the image's *_FILE
 # variables are deprecated). The file is only mounted read-only into the broker.

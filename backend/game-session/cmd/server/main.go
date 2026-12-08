@@ -20,6 +20,7 @@ import (
 	"game-session/userclient"
 	"game-session/websocketprotocol"
 	"game-session/worker"
+	sharedconfig "github.com/melmut-42/ft_transcendence/backend/shared/config"
 	"github.com/melmut-42/ft_transcendence/backend/shared/logging"
 )
 
@@ -97,6 +98,11 @@ func main() {
 	}
 	slog.SetDefault(log)
 
+	// Connection URLs that carry a password arrive as files (NAME_FILE).
+	if err := sharedconfig.FromFiles("DATABASE_URL", "RABBITMQ_URL"); err != nil {
+		log.Error("config", "err", err)
+		os.Exit(1)
+	}
 	cfg, err := config.Load()
 	if err != nil {
 		log.Error("config", "err", err)

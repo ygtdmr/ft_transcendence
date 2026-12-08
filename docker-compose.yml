@@ -157,8 +157,8 @@ services:
     <<: *hardened
     build: {context: ./backend, dockerfile: auth-service/Dockerfile}
     image: ft-transcendence/auth-service:local
-    env_file: [secrets/env/auth-service.env]
     environment:
+      DATABASE_URL_FILE: /run/secrets/auth-service-database-url
       APP_ENV: production
       PORT: "8080"
       # The private listener binds only to this address on the private network.
@@ -193,6 +193,7 @@ services:
       NOTIFICATION_GATEWAY_INTERNAL_URLS: http://notification-gateway.private:8081
       NOTIFICATION_GATEWAY_OUTBOUND_CREDENTIAL_FILE: /run/secrets/auth-service-to-notification-gateway
     secrets:
+      - auth-service-database-url
       - jwt_secret
       - google_client_secret
       - web-bff-to-auth-service
@@ -217,8 +218,9 @@ services:
     <<: *hardened
     build: {context: ./backend, dockerfile: user-service/Dockerfile}
     image: ft-transcendence/user-service:local
-    env_file: [secrets/env/user-service.env]
     environment:
+      DATABASE_URL_FILE: /run/secrets/user-service-database-url
+      RABBITMQ_URL_FILE: /run/secrets/user-service-rabbitmq-url
       APP_ENV: production
       PORT: "8080"
       # The private listener binds only to this address on the private network.
@@ -241,6 +243,8 @@ services:
       GAME_INTERNAL_URL: http://game-session.private:8081
       GAME_SERVICE_OUTBOUND_CREDENTIAL_FILE: /run/secrets/user-service-to-game-session
     secrets:
+      - user-service-database-url
+      - user-service-rabbitmq-url
       - auth-service-to-user-service
       - game-session-to-user-service
       - web-bff-to-user-service
@@ -266,8 +270,9 @@ services:
     <<: *hardened
     build: {context: ./backend, dockerfile: stats-service/Dockerfile}
     image: ft-transcendence/stats-service:local
-    env_file: [secrets/env/stats-service.env]
     environment:
+      DATABASE_URL_FILE: /run/secrets/stats-service-database-url
+      RABBITMQ_URL_FILE: /run/secrets/stats-service-rabbitmq-url
       APP_ENV: production
       PORT: "8080"
       # The private listener binds only to this address on the private network.
@@ -282,6 +287,8 @@ services:
       # and reconnects with backoff, and the rest of the service runs.
       STATS_EVENTS_QUEUE: ${STATS_EVENTS_QUEUE:-stats.game-events}
     secrets:
+      - stats-service-database-url
+      - stats-service-rabbitmq-url
       - user-service-to-stats-service
       - stats-service-to-auth-service
     depends_on:
@@ -296,8 +303,9 @@ services:
     <<: *hardened
     build: {context: ./backend, dockerfile: game-session/Dockerfile}
     image: ft-transcendence/game-session:local
-    env_file: [secrets/env/game-session.env]
     environment:
+      DATABASE_URL_FILE: /run/secrets/game-session-database-url
+      RABBITMQ_URL_FILE: /run/secrets/game-session-rabbitmq-url
       PORT: "8080"
       # The public listener binds only to this address, on the network shared with the
       # Web BFF; the private listener binds only to its address on the private network.
@@ -315,6 +323,8 @@ services:
       USER_SERVICE_INTERNAL_URL: http://user-service.private:8081
       GAME_TO_USER_SERVICE_CREDENTIAL_FILE: /run/secrets/game-session-to-user-service
     secrets:
+      - game-session-database-url
+      - game-session-rabbitmq-url
       - auth-service-to-game-session
       - user-service-to-game-session
       - game-gateway-to-game-session
@@ -382,8 +392,8 @@ services:
     <<: *hardened
     build: {context: ./backend, dockerfile: game-gateway/Dockerfile}
     image: ft-transcendence/game-gateway:local
-    env_file: [secrets/env/game-gateway.env]
     environment:
+      RABBITMQ_URL_FILE: /run/secrets/game-gateway-rabbitmq-url
       APP_ENV: production
       PORT: "8080"
       # The private listener binds only to this address on the private network.
@@ -403,6 +413,7 @@ services:
       USER_SERVICE_CREDENTIAL_FILE: /run/secrets/user-service-to-game-gateway
       AUTH_SERVICE_CREDENTIAL_FILE: /run/secrets/auth-service-to-game-gateway
     secrets:
+      - game-gateway-rabbitmq-url
       - game-gateway-to-auth-service
       - game-gateway-to-game-session
       - user-service-to-game-gateway
@@ -417,8 +428,8 @@ services:
     <<: *hardened
     build: {context: ./backend, dockerfile: notification-gateway/Dockerfile}
     image: ft-transcendence/notification-gateway:local
-    env_file: [secrets/env/notification-gateway.env]
     environment:
+      RABBITMQ_URL_FILE: /run/secrets/notification-gateway-rabbitmq-url
       APP_ENV: production
       PORT: "8080"
       INTERNAL_HOST: 172.29.11.21
@@ -434,6 +445,7 @@ services:
       # with backoff, and its sockets keep working.
       USER_EVENTS_EXCHANGE: ${USER_EVENTS_EXCHANGE:-user.events}
     secrets:
+      - notification-gateway-rabbitmq-url
       - notification-gateway-to-auth-service
       - user-service-to-notification-gateway
       - auth-service-to-notification-gateway
@@ -491,6 +503,15 @@ volumes:
   user-avatars:
 
 secrets:
+  auth-service-database-url:              {file: ./secrets/urls/auth-service.database_url}
+  user-service-database-url:              {file: ./secrets/urls/user-service.database_url}
+  user-service-rabbitmq-url:              {file: ./secrets/urls/user-service.rabbitmq_url}
+  stats-service-database-url:             {file: ./secrets/urls/stats-service.database_url}
+  stats-service-rabbitmq-url:             {file: ./secrets/urls/stats-service.rabbitmq_url}
+  game-session-database-url:              {file: ./secrets/urls/game-session.database_url}
+  game-session-rabbitmq-url:              {file: ./secrets/urls/game-session.rabbitmq_url}
+  game-gateway-rabbitmq-url:              {file: ./secrets/urls/game-gateway.rabbitmq_url}
+  notification-gateway-rabbitmq-url:      {file: ./secrets/urls/notification-gateway.rabbitmq_url}
   postgres_superuser:        {file: ./secrets/postgres_superuser}
   db_auth_service:           {file: ./secrets/db/auth-service.password}
   db_user_service:           {file: ./secrets/db/user-service.password}

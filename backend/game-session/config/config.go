@@ -82,7 +82,8 @@ func loadUserServiceConfig(cfg *Config) error {
 	return nil
 }
 
-// env isimleri Furkan'ın shared/config paketi merge olunca ona göre güncellenecek
+// Load reads the configuration from the environment. DATABASE_URL and
+// RABBITMQ_URL may arrive as files (shared/config.FromFiles, called first in main).
 func Load() (Config, error) {
 	cfg := Config{
 		DatabaseURL:   os.Getenv("DATABASE_URL"),

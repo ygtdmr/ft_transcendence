@@ -315,6 +315,16 @@ done
 check "no generated secret appears in any container log" "0" "$leaked"
 jwt=$(tr -d '\n' <"${SECRETS_DIR:-secrets}/jwt_secret")
 if docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "${PROJECT}-auth-service-1" | grep -qF -- "$jwt"; then bad "the signing key is not in Auth's environment (docker inspect)"; else ok "the signing key is not in Auth's environment (docker inspect)"; fi
+# Database and broker URLs carry a password, so they are mounted files (DATABASE_URL_FILE, RABBITMQ_URL_FILE).
+in_env=0
+for svc in auth-service user-service stats-service game-session game-gateway notification-gateway web-bff; do
+	env_values=$(docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "${PROJECT}-${svc}-1")
+	for f in "${SECRETS_DIR:-secrets}"/db/*.password "${SECRETS_DIR:-secrets}"/rabbitmq/*.password; do
+		value=$(tr -d '\n' <"$f")
+		if printf '%s' "$env_values" | grep -qF -- "$value"; then in_env=$((in_env + 1)); echo "        found the value of $f in the environment of $svc"; fi
+	done
+done
+check "no database or broker password is in a service's environment (docker inspect)" "0" "$in_env"
 session_value=$(awk '$6=="ft_session"{print $7}' "$JAR_A" | head -1)
 refresh_value=$(awk '$6=="ft_refresh"{print $7}' "$JAR_A" | head -1)
 if [ -n "$session_value" ] && printf '%s' "$logs" | grep -qF -- "$session_value"; then bad "session cookie value is not logged"; else ok "session cookie value is not logged"; fi

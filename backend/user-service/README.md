@@ -24,7 +24,7 @@ environment only and does not load `.env` itself.
 
 | Variable                      | Default         | Meaning                                                                     |
 | ----------------------------- | --------------- | --------------------------------------------------------------------------- |
-| `DATABASE_URL`              | none, required  | `postgres://` URL. The service creates and uses its own `users` schema. |
+| `DATABASE_URL`              | none, required  | `postgres://` URL. Or `DATABASE_URL_FILE`, a file holding it (not both). The service creates and uses its own `users` schema. |
 | `PORT`                      | `8080`        | Public HTTP port (health routes).                                           |
 | `INTERNAL_PORT`             | `8090`        | Private listener for `/internal/v1/*`. Must differ from `PORT`.             |
 | `INTERNAL_HOST`             | empty         | Bind host of the private listener. Empty listens on every interface; a deployment sets the container's private-network address. |

@@ -28,6 +28,10 @@ func run() error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
+	// Connection URLs that carry a password arrive as files (NAME_FILE).
+	if err := sharedconfig.FromFiles("RABBITMQ_URL"); err != nil {
+		return err
+	}
 	cfg, err := config.Load(os.LookupEnv)
 	if err != nil {
 		return err

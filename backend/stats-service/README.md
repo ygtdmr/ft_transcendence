@@ -27,7 +27,7 @@ environment only and does not load `.env` itself.
 
 | Variable                  | Default         | Meaning                                                 |
 | ------------------------- | --------------- | ------------------------------------------------------- |
-| `DATABASE_URL`            | none, required  | `postgres://` URL. The service uses its own `stats` schema. |
+| `DATABASE_URL`            | none, required  | `postgres://` URL. Or `DATABASE_URL_FILE`, a file holding it (not both). The service uses its own `stats` schema. |
 | `PORT`                    | `8080`          | HTTP port.                                              |
 | `APP_ENV`                 | `development`   | `development`, `production` or `test`. Sets log defaults. |
 | `LOG_FORMAT`, `LOG_LEVEL` | by `APP_ENV`    | `text` or `json`; `debug`, `info`, `warn` or `error`.   |

@@ -30,7 +30,7 @@ ps: ## Show service status
 config: secrets cert ## Validate and print the resolved Compose file
 	$(COMPOSE) config
 
-secrets: ## Create any missing secret (never overwrites an existing one)
+secrets: ## Create any missing secret (never overwrites one) and refresh the URL files derived from them
 	@sh scripts/make-secrets.sh
 
 cert: ## Create the local TLS certificate if none exists
