@@ -510,7 +510,7 @@
 			"host": "Kurucu",
 			"hostSuffix": ", kurucu",
 			"youSuffix": ", sen",
-			"card": "{{username}}{{you}}{{host}}: {{role}}, {{status}}",
+			"card": "{{username}}{{you}}{{host}}: {{role}}, {{status}}, {{presence}}",
 			"role": {
 				"SPYMASTER": "Ajan Şefi",
 				"OPERATIVE": "Ajan",
@@ -572,7 +572,12 @@
 				"languageHostOnly": "Oda dilini yalnızca oda sahibi değiştirebilir.",
 				"language": "Bu dil kullanılamıyor. Listeden birini seç."
 			},
-			"unseated": "Yer seçiyor"
+			"unseated": "Yer seçiyor",
+			"presence": {
+				"ONLINE": "çevrimiçi",
+				"OFFLINE": "çevrimdışı",
+				"UNKNOWN": "durum bilinmiyor"
+			}
 		},
 		"recovery": {
 			"notMember": "Artık o odada değilsin.",

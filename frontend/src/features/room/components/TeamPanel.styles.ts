@@ -2,8 +2,8 @@ import type { Team } from '@shared/types';
 import { buttonInteraction } from '@shared/ui';
 
 /**
- * Class recipes for the Ready Room team panels, player cards, empty seats and the players
- * spectating.
+ * Class recipes for the Ready Room team panels, player cards, empty seats and the members
+ * who have not taken a seat yet.
  *
  * Mobile (390px) is the base and `md:` the tablet layout (834px); `desktop:` is the 1920×1080
  * composition drawn at 80% of the design's size, like the rest of the desktop pages.
@@ -59,9 +59,16 @@ export const avatarImage: string = 'h-full w-full object-cover';
 
 export const avatarPlaceholder: string = 'text-3xl text-text-black md:text-4xl';
 
-export const onlineDot: string =
+/** The member's global presence on the avatar's corner; the card's label names it too. */
+export const presenceDot: string =
   'absolute right-0 bottom-0 size-[14px] rounded-pill border-2 border-surface ' +
-  'bg-success-soft md:size-[18px] desktop:size-[14px]';
+  'md:size-[18px] desktop:size-[14px]';
+
+export const presenceTone = {
+  ONLINE: 'bg-success-soft',
+  OFFLINE: 'bg-text-muted',
+  UNKNOWN: 'bg-surface-sunken',
+} as const;
 
 export const details: string =
   'flex min-w-0 flex-1 flex-col items-start gap-[7px] md:gap-[11px] desktop:gap-[9px]';
@@ -130,7 +137,7 @@ export const kickSize: string = 'size-[30px] text-[13px]';
 
 export const kick: string = 'absolute -top-[6px] -right-[6px] z-10 bg-surface shadow-button-muted';
 
-// ---- Spectators ----
+// ---- Unseated members ----
 
 export const choosing: string = 'flex flex-col gap-2 desktop:gap-[10px]';
 

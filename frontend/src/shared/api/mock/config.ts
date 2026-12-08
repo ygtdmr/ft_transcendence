@@ -57,6 +57,7 @@ export type MockEndpoint =
   | 'lookupRoom'
   | 'joinRoom'
   | 'getRoom'
+  | 'getRoomPresence'
   | 'leaveRoom';
 
 /**
