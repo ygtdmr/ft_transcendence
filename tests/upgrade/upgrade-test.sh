@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Upgrade test (issue #190, "repeat startup and upgrade preserve data").
+# Upgrade test: repeated startup and an upgrade preserve the data.
 #
 # For each service that owns a database it brings a database to an OLD migration version, writes
 # real rows with that version's schema, applies every newer migration with the same engine and

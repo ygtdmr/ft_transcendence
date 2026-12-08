@@ -24,7 +24,7 @@ func goVersion(t *testing.T, path string) string {
 }
 
 // TestBackendModulesShareOneGoVersion keeps every backend module and the
-// workspace on a single Go toolchain pin (issue #83). A mismatch such as
+// workspace on a single Go toolchain pin. A mismatch such as
 // 1.27.0 vs 1.27.1 breaks Docker builds and workspace resolution.
 func TestBackendModulesShareOneGoVersion(t *testing.T) {
 	backend, err := filepath.Abs(filepath.Join("..", "..", ".."))

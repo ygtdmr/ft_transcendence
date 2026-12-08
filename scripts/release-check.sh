@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Release check (#199): one command that produces the evidence the release proof asks for.
+# Release check: one command that produces the evidence the release proof asks for.
 #
 #   scripts/release-check.sh            every backend module: gofmt, build, vet, `go mod tidy -diff`,
 #                                       and `go test -race` against REAL PostgreSQL, RabbitMQ and Redis
@@ -203,7 +203,7 @@ fi
 say "## Not proven by this run"
 say ""
 say "- Behaviour under representative load, and several users on different clients playing real games."
-say "- A real Google sign-in, and the frontend's flows in a browser (#26; the security test only checks that the app is served)."
+say "- A real Google sign-in, and the frontend's flows in a browser (the security test only checks that the app is served)."
 say "- A second gateway instance (the contract assumes one), and a real upgrade with a new migration."
 [ "$WITH_STACK" = 1 ] || say "- The running stack: run with \`--stack\` for the security test, the integration test, the flows test, the rotation drill and the outage drill."
 say ""

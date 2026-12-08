@@ -1,4 +1,4 @@
-# One broker account per service that connects, and exactly what it may touch (issue #189).
+# One broker account per service that connects, and exactly what it may touch.
 # Columns, tab separated: user, configure, write, read. Each is a regular expression over
 # the names of queues and exchanges, anchored; "^$" means nothing. The accounts are created
 # by the broker after it starts (docker-compose.yml), each with its own generated password

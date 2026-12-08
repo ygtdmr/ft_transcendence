@@ -2,7 +2,7 @@
 # Negative and least-privilege checks against the RUNNING stack (`make up` first).
 # Run with `make security-test`. Exit status is non-zero if any check fails.
 #
-# What it proves (issue #191): HTTPS only; private listeners unreachable from the
+# What it proves: HTTPS only; private listeners unreachable from the
 # ingress; each credential works for exactly one receiver and scope; injection,
 # CSRF/CORS, cookie, size and rate abuse are refused with a contract status and
 # never a 5xx; IDOR on profiles; containers run with least privilege; no secret

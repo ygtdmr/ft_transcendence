@@ -1,4 +1,4 @@
-// Package skeleton is the reference template for a backend service (#83).
+// Package skeleton is the reference template for a backend service.
 //
 // It is compiled and tested with the shared module, so it cannot drift from the
 // shared library, but no service imports it: a new service copies it into
