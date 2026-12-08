@@ -35,9 +35,74 @@ func newServer(t *testing.T) *httptest.Server {
 	svc := service.NewRoomService(placeholderProfiles{}, nil)
 	actions := roomaction.New(svc, placeholderProfiles{})
 	handler := rest.NewHandler(svc, actions, websocketprotocol.NewCommandHandler(actions, store), store, slog.New(slog.NewTextHandler(io.Discard, nil)))
-	server := httptest.NewServer(handler.Routes())
+	server := httptest.NewServer(handler.Routes(bffAccess()))
 	t.Cleanup(server.Close)
 	return server
+}
+
+// bffCredential is the Web BFF's credential the public room routes accept.
+const bffCredential = "bff-secret"
+
+func bffAccess() *rest.ServiceAccessCheck {
+	return rest.NewServiceAccessCheck(
+		map[string][]string{"web-bff": {bffCredential}, "game-gateway": {"gateway-secret"}},
+		map[string][]string{"web-bff": {"room.rest"}, "game-gateway": {"room.socket"}},
+	)
+}
+
+// rawCall sends a public request with exactly the given Authorization header,
+// which may be empty.
+func rawCall(t *testing.T, server *httptest.Server, method, path, userID, authorization string) (int, map[string]any) {
+	t.Helper()
+	req, err := http.NewRequest(method, server.URL+path, nil)
+	if err != nil {
+		t.Fatalf("request: %v", err)
+	}
+	if authorization != "" {
+		req.Header.Set("Authorization", authorization)
+	}
+	if userID != "" {
+		req.Header.Set("X-User-Id", userID)
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatalf("do: %v", err)
+	}
+	defer resp.Body.Close()
+	var payload map[string]any
+	_ = json.NewDecoder(resp.Body).Decode(&payload)
+	return resp.StatusCode, payload
+}
+
+func TestPublicRoutesRequireTheBFFCredential(t *testing.T) {
+	server := newServer(t)
+
+	cases := []struct {
+		name, authorization string
+		status              int
+		code                string
+	}{
+		{"no credential", "", http.StatusUnauthorized, "SERVICE_UNAUTHENTICATED"},
+		{"wrong credential", "Bearer not-the-secret", http.StatusUnauthorized, "SERVICE_UNAUTHENTICATED"},
+		{"another service", "Bearer gateway-secret", http.StatusForbidden, "SERVICE_FORBIDDEN"},
+	}
+	for _, tc := range cases {
+		for _, route := range [][2]string{
+			{"POST", "/api/v2/rooms"},
+			{"GET", "/api/v2/rooms/lookup/ABCD12"},
+			{"GET", "/api/v2/rooms/1"},
+			{"POST", "/api/v2/rooms/1/members"},
+			{"DELETE", "/api/v2/rooms/1/members/me"},
+		} {
+			status, payload := rawCall(t, server, route[0], route[1], "42", tc.authorization)
+			if status != tc.status || errorCode(payload) != tc.code {
+				t.Fatalf("%s %s %s: want %d %s, got %d %v", tc.name, route[0], route[1], tc.status, tc.code, status, payload)
+			}
+		}
+	}
+	if status, payload := rawCall(t, server, "GET", "/healthz", "", ""); status != http.StatusOK {
+		t.Fatalf("healthz needs no credential: got %d %v", status, payload)
+	}
 }
 
 func call(t *testing.T, server *httptest.Server, method, path, userID, body string) (int, map[string]any) {
@@ -46,6 +111,7 @@ func call(t *testing.T, server *httptest.Server, method, path, userID, body stri
 	if err != nil {
 		t.Fatalf("request: %v", err)
 	}
+	req.Header.Set("Authorization", "Bearer "+bffCredential)
 	if userID != "" {
 		req.Header.Set("X-User-Id", userID)
 	}

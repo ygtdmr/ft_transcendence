@@ -5,21 +5,21 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/melmut-42/ft_transcendence/backend/user-service/internal/service"
+	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 var _ service.UsernameStore = (*UsernameRepository)(nil)
 
 // UsernameRepository renames profiles and records their outbox events.
 type UsernameRepository struct {
-	pool *pgxpool.Pool
+	db *gorm.DB
 }
 
-// NewUsernames returns a username store; pool ownership stays with the caller.
-func NewUsernames(pool *pgxpool.Pool) *UsernameRepository {
-	return &UsernameRepository{pool: pool}
+// NewUsernames returns a username store on db (see NewORM).
+func NewUsernames(db *gorm.DB) *UsernameRepository {
+	return &UsernameRepository{db: db}
 }
 
 // Rename implements service.UsernameStore.
@@ -31,51 +31,55 @@ func NewUsernames(pool *pgxpool.Pool) *UsernameRepository {
 // the loser gets service.ErrUsernameTaken.
 func (r *UsernameRepository) Rename(ctx context.Context, userID int64, username string,
 	event service.ProfileEventBuilder) error {
-	tx, err := r.pool.Begin(ctx)
-	if err != nil {
-		return classify(err)
+	err := runTx(ctx, r.db, func(tx *gorm.DB) error {
+		return rename(tx, userID, username, event)
+	})
+	if err == nil {
+		return nil
 	}
-	defer func() { _ = tx.Rollback(context.WithoutCancel(ctx)) }()
-
-	if err := rename(ctx, tx, userID, username, event); err != nil {
-		if isUniqueViolation(err, usernameKey) {
-			return service.ErrUsernameTaken
-		}
-		return classify(err)
-	}
-	if err := tx.Commit(ctx); err != nil {
-		return fmt.Errorf("%w: %w", service.ErrOutcomeUnknown, classify(err))
+	var commit *commitError
+	switch {
+	case isUniqueViolation(err, usernameKey):
+		return service.ErrUsernameTaken
+	case errors.As(err, &commit):
+		return fmt.Errorf("%w: %w", service.ErrOutcomeUnknown, classify(commit.err))
 	}
 
-	return nil
+	return classify(err)
 }
 
-func rename(ctx context.Context, tx pgx.Tx, userID int64, username string, event service.ProfileEventBuilder) error {
-	if _, err := tx.Exec(ctx, lockAccount, accountLockKey(userID)); err != nil {
+func rename(tx *gorm.DB, userID int64, username string, event service.ProfileEventBuilder) error {
+	if err := lockAccount(tx, userID); err != nil {
 		return err
 	}
-	if err := ensureNotDeleted(ctx, tx, userID); err != nil {
+	if err := ensureNotDeleted(tx, userID); err != nil {
 		return err
 	}
-	profile := service.StoredProfile{UserID: userID}
-	err := tx.QueryRow(ctx, `SELECT username, avatar_kind, COALESCE(avatar_ref, '')
-		FROM profiles WHERE user_id = $1 FOR NO KEY UPDATE`, userID).
-		Scan(&profile.Username, &profile.AvatarKind, &profile.AvatarRef)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return service.ErrUserNotFound
-	}
-	if err != nil || profile.Username == username {
+	row, err := lockedProfile(tx, userID)
+	if err != nil || row.Username == username {
 		return err
 	}
-	if _, err := tx.Exec(ctx, `UPDATE profiles SET username = $2 WHERE user_id = $1`, userID, username); err != nil {
+	if err := tx.Model(&profileRow{}).Where("user_id = ?", userID).Update("username", username).Error; err != nil {
 		return err
 	}
-	recipients, err := profileRecipients(ctx, tx, userID)
+	recipients, err := profileRecipients(tx, userID)
 	if err != nil {
 		return err
 	}
-	profile.Username = username
-	_, err = AppendEvent(ctx, tx, event(profile, recipients))
+	profile := service.StoredProfile{UserID: userID, Username: username, AvatarKind: row.AvatarKind, AvatarRef: row.ref()}
+	_, err = AppendEvent(tx, event(profile, recipients))
 
 	return err
+}
+
+// lockedProfile reads the profile and holds its row against concurrent updates
+// until the transaction ends.
+func lockedProfile(tx *gorm.DB, userID int64) (profileRow, error) {
+	var row profileRow
+	err := tx.Clauses(clause.Locking{Strength: "NO KEY UPDATE"}).Where("user_id = ?", userID).Take(&row).Error
+	if notFound(err) {
+		return profileRow{}, service.ErrUserNotFound
+	}
+
+	return row, err
 }

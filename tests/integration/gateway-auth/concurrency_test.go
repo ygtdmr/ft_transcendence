@@ -1,6 +1,6 @@
 package gatewayauth_test
 
-// Concurrency proof (#199): many users act at the same moment against the real stack, and the
+// Concurrency proof: many users act at the same moment against the real stack, and the
 // invariants that only concurrency can break are checked afterwards.
 //
 // What it does, in phases, with sixteen users and a start barrier so the requests really overlap:
@@ -11,7 +11,7 @@ package gatewayauth_test
 //  4. social: eight pairs send each other a friend request at the same moment;
 //  5. account deletion: four users who hold seats and sockets delete their accounts together,
 //     then one more account checks what a deletion leaves behind: cleared cookies, dead
-//     credentials, and a username and e-mail that register again under a new user_id (#150).
+//     credentials, and a username and e-mail that register again under a new user_id.
 //
 // It asserts correctness, not speed: every seat is taken exactly once, nobody is in two rooms, a
 // duplicate registration is refused cleanly, no request is answered with a 5xx, deleted users lose
@@ -369,9 +369,9 @@ func TestConcurrentUsers(t *testing.T) {
 						t.Errorf("%s as %s: no notifications.ready within 6s", path, p.name)
 					}
 				} else {
-					// The room socket's first room.state frame needs room events, which are not delivered
-					// until the RabbitMQ topology exists (#89, #189): the contract's admission is what is
-					// checked here, and that the gateway keeps the socket open.
+					// Only the contract's admission is checked here, and that the gateway keeps the
+					// socket open: room event delivery is proven by make integration-test and the
+					// Game Gateway's own tests.
 					select {
 					case <-s.done:
 						t.Errorf("%s as %s: closed right after admission (%v)", path, p.name, s.err)

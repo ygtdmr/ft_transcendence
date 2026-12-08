@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	userpostgres "github.com/melmut-42/ft_transcendence/backend/user-service/internal/repository/postgres"
 	"github.com/melmut-42/ft_transcendence/backend/user-service/internal/service"
+	"gorm.io/gorm"
 )
 
 // fakeBroker records confirmed messages. hook runs before each confirm and
@@ -62,20 +63,18 @@ func profileEvent(userID int64, username string) service.OutboxEvent {
 func appendCommitted(t *testing.T, pool *pgxpool.Pool, events ...service.OutboxEvent) []string {
 	t.Helper()
 	ctx := context.Background()
-	tx, err := pool.Begin(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = tx.Rollback(ctx) }()
 	ids := make([]string, 0, len(events))
-	for _, event := range events {
-		id, err := userpostgres.AppendEvent(ctx, tx, event)
-		if err != nil {
-			t.Fatalf("AppendEvent(%s) = %v", event.EventType, err)
+	err := testORM(pool).WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		for _, event := range events {
+			id, err := userpostgres.AppendEvent(tx, event)
+			if err != nil {
+				return fmt.Errorf("AppendEvent(%s) = %w", event.EventType, err)
+			}
+			ids = append(ids, id)
 		}
-		ids = append(ids, id)
-	}
-	if err := tx.Commit(ctx); err != nil {
+		return nil
+	})
+	if err != nil {
 		t.Fatal(err)
 	}
 	return ids
@@ -94,17 +93,18 @@ func TestOutboxAppendPostgres(t *testing.T) {
 	pool := schemaPool(t)
 	ctx := context.Background()
 
-	tx, err := pool.Begin(ctx)
-	if err != nil {
+	db := testORM(pool).WithContext(ctx)
+	tx := db.Begin()
+	if tx.Error != nil {
+		t.Fatal(tx.Error)
+	}
+	if err := tx.Exec("INSERT INTO profiles (user_id, username) VALUES (42, 'player_one')").Error; err != nil {
 		t.Fatal(err)
 	}
-	if _, err := tx.Exec(ctx, "INSERT INTO profiles (user_id, username) VALUES (42, 'player_one')"); err != nil {
+	if _, err := userpostgres.AppendEvent(tx, profileEvent(42, "player_one")); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := userpostgres.AppendEvent(ctx, tx, profileEvent(42, "player_one")); err != nil {
-		t.Fatal(err)
-	}
-	if err := tx.Rollback(ctx); err != nil {
+	if err := tx.Rollback().Error; err != nil {
 		t.Fatal(err)
 	}
 	if got := count(t, pool, "SELECT count(*) FROM outbox"); got != 0 {
@@ -122,11 +122,11 @@ func TestOutboxAppendPostgres(t *testing.T) {
 		t.Fatalf("due events = %d, want 2", got)
 	}
 
-	tx, err = pool.Begin(ctx)
-	if err != nil {
-		t.Fatal(err)
+	tx = db.Begin()
+	if tx.Error != nil {
+		t.Fatal(tx.Error)
 	}
-	defer func() { _ = tx.Rollback(ctx) }()
+	defer tx.Rollback()
 	for name, event := range map[string]service.OutboxEvent{
 		"unknown type":   {AggregateType: "profile", AggregateID: "42", EventType: "user.renamed", Payload: map[string]any{}},
 		"empty type":     {AggregateType: " ", AggregateID: "42", EventType: service.EventUserProfileUpdated, Payload: map[string]any{}},
@@ -135,7 +135,7 @@ func TestOutboxAppendPostgres(t *testing.T) {
 		"nil payload":    {AggregateType: "profile", AggregateID: "42", EventType: service.EventUserProfileUpdated},
 		"string payload": {AggregateType: "profile", AggregateID: "42", EventType: service.EventUserProfileUpdated, Payload: "x"},
 	} {
-		if _, err := userpostgres.AppendEvent(ctx, tx, event); !errors.Is(err, service.ErrInvalidEvent) {
+		if _, err := userpostgres.AppendEvent(tx, event); !errors.Is(err, service.ErrInvalidEvent) {
 			t.Fatalf("%s: AppendEvent = %v, want ErrInvalidEvent", name, err)
 		}
 	}
@@ -159,7 +159,7 @@ func TestOutboxRelayPublishesPostgres(t *testing.T) {
 		<-release
 		return nil
 	}}
-	relay := service.NewOutboxRelay(userpostgres.NewOutbox(pool), broker)
+	relay := service.NewOutboxRelay(userpostgres.NewOutbox(testORM(pool)), broker)
 	done := make(chan error, 1)
 	go func() {
 		_, err := relay.PublishPending(ctx)
@@ -224,7 +224,7 @@ func TestOutboxRelayFailuresPostgres(t *testing.T) {
 		}
 		return nil
 	}}
-	relay := service.NewOutboxRelay(userpostgres.NewOutbox(pool), broker)
+	relay := service.NewOutboxRelay(userpostgres.NewOutbox(testORM(pool)), broker)
 	if n, err := relay.PublishPending(ctx); err != nil || n != 1 {
 		t.Fatalf("first batch = %d, %v; want 1 published", n, err)
 	}
@@ -282,7 +282,7 @@ func TestOutboxRelayCrashAfterConfirmPostgres(t *testing.T) {
 		crash()
 		return nil
 	}
-	relay := service.NewOutboxRelay(userpostgres.NewOutbox(pool), broker)
+	relay := service.NewOutboxRelay(userpostgres.NewOutbox(testORM(pool)), broker)
 	if _, err := relay.PublishPending(crashCtx); err == nil {
 		t.Fatal("a batch that cannot record its result must fail")
 	}
@@ -321,7 +321,7 @@ func TestOutboxRelayConcurrentPostgres(t *testing.T) {
 	var wg sync.WaitGroup
 	errs := make(chan error, 4)
 	for range 4 {
-		relay := service.NewOutboxRelay(userpostgres.NewOutbox(pool), broker,
+		relay := service.NewOutboxRelay(userpostgres.NewOutbox(testORM(pool)), broker,
 			service.WithRelayBatchSize(3), service.WithRelayBackoff(noBackoff))
 		wg.Add(1)
 		go func() {

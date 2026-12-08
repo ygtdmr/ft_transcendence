@@ -2,11 +2,11 @@ package postgres
 
 import (
 	"context"
-	"errors"
+	"time"
 
-	"github.com/jackc/pgx/v5"
 	"github.com/melmut-42/ft_transcendence/backend/auth-service/internal/model"
 	"github.com/melmut-42/ft_transcendence/backend/auth-service/internal/service"
+	"gorm.io/gorm"
 )
 
 var (
@@ -17,10 +17,7 @@ var (
 
 // FindUserByEmail matches the unique case-insensitive email index.
 func (r *AuthRepository) FindUserByEmail(ctx context.Context, email string) (model.User, error) {
-	row := r.pool.QueryRow(ctx, `
-		SELECT id, email, username, COALESCE(password_hash, ''), status, created_at, updated_at
-		FROM users WHERE lower(email) = lower($1)`, email)
-	return scanUser(row)
+	return findUser(r.db.WithContext(ctx).Where("lower(email) = lower(?)", email))
 }
 
 // FindAccount reads one account by id.
@@ -31,59 +28,49 @@ func (r *AuthRepository) FindUserByEmail(ctx context.Context, email string) (mod
 //   - service.ErrUnavailable: the database could not be reached.
 //   - Other database errors.
 func (r *AuthRepository) FindAccount(ctx context.Context, id int64) (model.User, error) {
-	row := r.pool.QueryRow(ctx, `
-		SELECT id, email, username, COALESCE(password_hash, ''), status, created_at, updated_at
-		FROM users WHERE id = $1`, id)
-	return scanUser(row)
+	return findUser(r.db.WithContext(ctx).Where("id = ?", id))
 }
 
-func scanUser(row pgx.Row) (model.User, error) {
-	var user model.User
-	err := row.Scan(&user.ID, &user.Email, &user.Username, &user.PasswordHash,
-		&user.Status, &user.CreatedAt, &user.UpdatedAt)
-	if err != nil {
+func findUser(query *gorm.DB) (model.User, error) {
+	var row userRow
+	if err := query.Take(&row).Error; err != nil {
 		return model.User{}, sessionError(err)
 	}
-	user.CreatedAt, user.UpdatedAt = user.CreatedAt.UTC(), user.UpdatedAt.UTC()
-	return user, nil
+
+	return row.user(), nil
 }
 
-// FindSessionUser reads session revocation state together with its account.
+// FindSessionUser reads session revocation state together with its account,
+// in one statement.
 func (r *AuthRepository) FindSessionUser(ctx context.Context, id string) (model.User, model.Session, error) {
-	var user model.User
-	var session model.Session
-	err := r.pool.QueryRow(ctx, `
-		SELECT u.id, u.email, u.username, COALESCE(u.password_hash, ''), u.status, u.created_at, u.updated_at,
-		       s.id::text, s.user_id, s.created_at, s.revoked_at
-		FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.id = $1`, id).Scan(
-		&user.ID, &user.Email, &user.Username, &user.PasswordHash, &user.Status, &user.CreatedAt,
-		&user.UpdatedAt, &session.ID, &session.UserID, &session.CreatedAt, &session.RevokedAt)
+	var row struct {
+		User             userRow    `gorm:"embedded"`
+		SessionID        string     `gorm:"column:session_id"`
+		SessionCreatedAt time.Time  `gorm:"column:session_created_at"`
+		SessionRevokedAt *time.Time `gorm:"column:session_revoked_at"`
+	}
+	err := r.db.WithContext(ctx).Table("sessions AS s").
+		Select("u.*, s.id::text AS session_id, s.created_at AS session_created_at, s.revoked_at AS session_revoked_at").
+		Joins("JOIN users u ON u.id = s.user_id").Where("s.id = ?", id).Take(&row).Error
 	if err != nil {
 		return model.User{}, model.Session{}, sessionError(err)
 	}
-	user.CreatedAt, user.UpdatedAt = user.CreatedAt.UTC(), user.UpdatedAt.UTC()
-	normalizeSession(&session)
-	return user, session, nil
+	session := sessionRow{ID: row.SessionID, UserID: row.User.ID, CreatedAt: row.SessionCreatedAt,
+		RevokedAt: row.SessionRevokedAt}
+
+	return row.User.user(), session.session(), nil
 }
 
 // WithSessionTransaction uses the same transaction writes as registration.
 func (r *AuthRepository) WithSessionTransaction(ctx context.Context, fn func(service.SessionTx) error) error {
-	return pgx.BeginTxFunc(ctx, r.pool, pgx.TxOptions{}, func(tx pgx.Tx) error {
+	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		return fn(&authTx{tx: tx})
 	})
 }
 
 func sessionError(err error) error {
-	if errors.Is(err, pgx.ErrNoRows) {
+	if notFound(err) {
 		return service.ErrNotFound
 	}
 	return classifyUnavailable(err)
-}
-
-func normalizeSession(session *model.Session) {
-	session.CreatedAt = session.CreatedAt.UTC()
-	if session.RevokedAt != nil {
-		value := session.RevokedAt.UTC()
-		session.RevokedAt = &value
-	}
 }

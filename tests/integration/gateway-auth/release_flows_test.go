@@ -1,7 +1,7 @@
 package gatewayauth_test
 
-// Proof, on the running stack, of the user flows the release checklist (#199) lists for Auth
-// and User (#193) and for social behaviour and presence (#196):
+// Proof, on the running stack, of the user flows the release checklist lists for Auth
+// and User and for social behaviour and presence:
 //
 //  1. While User Service is down, registration and login issue no session: the account waits.
 //  2. Once it is back, retrying the same registration, or logging in, finishes the account
@@ -15,10 +15,10 @@ package gatewayauth_test
 //     cannot be read it is unknown (503), never offline.
 //  5. Room presence (GET /api/v2/rooms/{room_id}/presence, composed by the Web BFF) lists the
 //     room's members with the same global presence, only to members, and is 503 while User
-//     Service is down (#88).
+//     Service is down.
 //  6. A member the host kicks loses access at once: every room socket of theirs closes with the
 //     contract's 4403 KICKED_FROM_ROOM (Bruno: 01 - Room Lobby, kick-member), their other sockets
-//     and the host's stay open, and they may join again (#89).
+//     and the host's stay open, and they may join again.
 //
 // Everything goes through the real ingress, the Web BFF and the real services with the users'
 // own cookies. User Service and the Notification Gateway are stopped for real and started again

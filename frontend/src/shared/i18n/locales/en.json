@@ -510,7 +510,7 @@
 			"host": "Host",
 			"hostSuffix": ", host",
 			"youSuffix": ", you",
-			"card": "{{username}}{{you}}{{host}}: {{role}}, {{status}}",
+			"card": "{{username}}{{you}}{{host}}: {{role}}, {{status}}, {{presence}}",
 			"role": {
 				"SPYMASTER": "Spymaster",
 				"OPERATIVE": "Operative",
@@ -572,7 +572,12 @@
 				"languageHostOnly": "Only the room host can change the room language.",
 				"language": "That language isn't available. Pick one from the list."
 			},
-			"unseated": "Choosing a seat"
+			"unseated": "Choosing a seat",
+			"presence": {
+				"ONLINE": "online",
+				"OFFLINE": "offline",
+				"UNKNOWN": "presence unknown"
+			}
 		},
 		"recovery": {
 			"notMember": "You are no longer in that room.",

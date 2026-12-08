@@ -18,6 +18,7 @@ import (
 	"github.com/melmut-42/ft_transcendence/backend/auth-service/internal/security"
 	"github.com/melmut-42/ft_transcendence/backend/auth-service/internal/server"
 	"github.com/melmut-42/ft_transcendence/backend/auth-service/internal/service"
+	"github.com/melmut-42/ft_transcendence/backend/shared/originguard"
 	"github.com/melmut-42/ft_transcendence/backend/shared/postgres"
 	"github.com/melmut-42/ft_transcendence/backend/shared/ratelimit"
 )
@@ -52,7 +53,12 @@ func setup(ctx context.Context, cfg config.Config, logger *slog.Logger) ([]*http
 
 	logger.InfoContext(ctx, "PostgreSQL connection established")
 
-	authRepository := authpostgres.NewAuth(pool)
+	db, err := authpostgres.NewORM(pool)
+	if err != nil {
+		pool.Close()
+		return nil, nil, err
+	}
+	authRepository := authpostgres.NewAuth(db)
 	var options []service.Option
 	if cfg.UserInternalURL != "" {
 		provisioner, err := userclient.New(cfg.UserInternalURL, cfg.UserServiceCredential, cfg.UserInternalTimeout)
@@ -133,7 +139,18 @@ func setup(ctx context.Context, cfg config.Config, logger *slog.Logger) ([]*http
 	internal := server.NewInternal(cfg.InternalAddress(), logger, controller.NewInternalReads(authService, serviceAuth),
 		controller.NewAccountDeletion(authService, serviceAuth))
 
-	return []*http.Server{server.New(cfg.Port, authController, logger, healthController), internal}, cleanup, nil
+	publicServer := server.New(cfg.Port, authController, logger, healthController)
+	if cfg.PublicOrigin != "" {
+		guard, err := originguard.New(cfg.PublicOrigin)
+		if err != nil {
+			cleanup()
+			return nil, nil, err
+		}
+		// A cookie-authenticated write from another origin is refused here too,
+		// not only at the ingress and the Web BFF.
+		publicServer.Handler = guard.CSRF()(publicServer.Handler)
+	}
+	return []*http.Server{publicServer, internal}, cleanup, nil
 }
 
 // rateLimits builds the login and registration limiters from validated settings.

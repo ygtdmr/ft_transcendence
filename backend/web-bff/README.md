@@ -25,7 +25,8 @@ forwards it to the service that owns the route.
   `ft_refresh`.
 - **Identity headers.** `Authorization`, `Proxy-Authorization`, `X-User-Id` and
   `X-Session-Id` from the browser never reach a service. Game Session receives
-  `X-User-Id` set by the BFF from the validated session, and no cookies.
+  `X-User-Id` set by the BFF from the validated session, the BFF's own Bearer
+  credential (scope `room.rest`), and no cookies.
 - **Correlation.** Each service receives the BFF's `X-Request-ID`, a child
   `Traceparent` and the `X-Forwarded-For` chain with the reverse proxy's
   address appended. Services resolve the client through `TRUSTED_PROXIES`.
@@ -65,13 +66,14 @@ See `.env.example`. Settings follow `backend/shared/SKELETON.md`.
 | `AUTH_INTERNAL_URL`, `AUTH_SERVICE_OUTBOUND_CREDENTIAL_FILE`, `AUTH_INTERNAL_TIMEOUT` | required | Auth's private listener, the BFF's `session.validate` credential file and the call timeout. |
 | `USER_INTERNAL_URL`, `USER_SERVICE_OUTBOUND_CREDENTIAL_FILE`, `USER_INTERNAL_TIMEOUT` | required | User Service's private listener, the BFF's `presence.read` credential file and the call timeout. |
 | `AUTH_PUBLIC_URL`, `USER_PUBLIC_URL`, `STATS_PUBLIC_URL`, `GAME_PUBLIC_URL` | required | Each service's public listener origin, without a path. |
+| `GAME_SERVICE_OUTBOUND_CREDENTIAL_FILE` | required | The BFF's `room.rest` credential file for Game Session's room routes. |
 | `UPSTREAM_TIMEOUT` | `10s` | Upper bound for a service's response headers (1s to 1m). |
 | `APP_ENV`, `LOG_FORMAT`, `LOG_LEVEL`, `SHUTDOWN_*` | shared defaults | Common settings. |
 
 ## Deployment notes
 
-- Game Session trusts `X-User-Id` on its public listener. Only the BFF may reach
-  that listener: keep it off the reverse proxy's network.
+- Game Session takes the caller from `X-User-Id` only with the BFF's `room.rest`
+  credential. Keep its public listener off the reverse proxy's network as well.
 - Add the BFF's address to `TRUSTED_PROXIES` in Auth and User so their rate
   limits see the browser's address.
 

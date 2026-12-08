@@ -23,7 +23,7 @@ import (
 //   - The same password with one more byte is rejected without a session.
 func TestLoginBcryptLimitsPostgres(t *testing.T) {
 	pool := registrationTestPool(t)
-	auth := service.NewAuth(repository.NewAuth(pool), testutil.TokenIssuer(t))
+	auth := service.NewAuth(repository.NewAuth(testORM(pool)), testutil.TokenIssuer(t))
 	ctx := context.Background()
 	input := testutil.ValidInput()
 	input.Password = strings.Repeat("p", 72)
@@ -50,7 +50,7 @@ func TestLoginBcryptLimitsPostgres(t *testing.T) {
 //   - The account has no password hash, so any password is rejected without a session.
 func TestLoginRefusesPasswordlessAccountPostgres(t *testing.T) {
 	pool := registrationTestPool(t)
-	auth := service.NewAuth(repository.NewAuth(pool), testutil.TokenIssuer(t))
+	auth := service.NewAuth(repository.NewAuth(testORM(pool)), testutil.TokenIssuer(t))
 	ctx := context.Background()
 	input := testutil.ValidInput()
 	if _, err := pool.Exec(ctx, `INSERT INTO users (email, username, password_hash, status)
@@ -100,7 +100,7 @@ func TestLoginWrongPasswordDoesNotResumeProvisioningPostgres(t *testing.T) {
 //   - Neither the JSON bodies nor the logs hold the password, its hash or a token.
 func TestLoginExposesNoSecretsPostgres(t *testing.T) {
 	pool := registrationTestPool(t)
-	auth := service.NewAuth(repository.NewAuth(pool), testutil.TokenIssuer(t))
+	auth := service.NewAuth(repository.NewAuth(testORM(pool)), testutil.TokenIssuer(t))
 	ctx := context.Background()
 	input := testutil.ValidInput()
 	if _, err := auth.Register(ctx, input); err != nil {

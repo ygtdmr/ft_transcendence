@@ -49,7 +49,7 @@ func friendHandlerWithPresence(t *testing.T, pool *pgxpool.Pool, presence servic
 	t.Helper()
 	gin.SetMode(gin.TestMode)
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	requests := service.NewFriendRequests(userpostgres.NewFriendRequests(pool), service.AvatarURLs{}, presence)
+	requests := service.NewFriendRequests(userpostgres.NewFriendRequests(testORM(pool)), service.AvatarURLs{}, presence)
 	health := controller.NewHealth(service.NewHealth(userpostgres.NewHealth(pool)))
 	return server.New("0", health, logger, controller.NewFriendRequests(requests, fakeSessions{})).Handler
 }
@@ -410,7 +410,7 @@ func TestFriendRequestRollbackPostgres(t *testing.T) {
 	pool := schemaPool(t)
 	seedProfiles(t, pool, 1, 2)
 	ctx := context.Background()
-	store := userpostgres.NewFriendRequests(pool)
+	store := userpostgres.NewFriendRequests(testORM(pool))
 	badEvent := func(service.StoredFriendRequest) service.OutboxEvent {
 		return service.OutboxEvent{AggregateType: "friend_request", AggregateID: "1", EventType: "not.in.catalog", Payload: map[string]any{}}
 	}

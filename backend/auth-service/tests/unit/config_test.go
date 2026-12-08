@@ -49,7 +49,7 @@ func TestAuthConfig(t *testing.T) {
 		"GAME_INTERNAL_URL": "", "GAME_SERVICE_OUTBOUND_CREDENTIAL_FILE": "", "GAME_INTERNAL_TIMEOUT": "",
 		"GAME_GATEWAY_INTERNAL_URLS": "", "GAME_GATEWAY_OUTBOUND_CREDENTIAL_FILE": "",
 		"NOTIFICATION_GATEWAY_INTERNAL_URLS": "", "NOTIFICATION_GATEWAY_OUTBOUND_CREDENTIAL_FILE": "", "GATEWAY_INTERNAL_TIMEOUT": "",
-		"LOGIN_CLIENT_RATE_LIMIT": "", "LOGIN_EMAIL_RATE_LIMIT": "", "REGISTER_CLIENT_RATE_LIMIT": "", "TRUSTED_PROXIES": "",
+		"LOGIN_CLIENT_RATE_LIMIT": "", "LOGIN_EMAIL_RATE_LIMIT": "", "REGISTER_CLIENT_RATE_LIMIT": "", "TRUSTED_PROXIES": "", "PUBLIC_ORIGIN": "",
 	}
 
 	for key, value := range defaults {
@@ -73,6 +73,7 @@ func TestAuthConfig(t *testing.T) {
 		{"GAME_GATEWAY_INTERNAL_URLS", "http://game-gateway:8091"}, {"GATEWAY_INTERNAL_TIMEOUT", "0s"},
 		{"LOGIN_CLIENT_RATE_LIMIT", "10"}, {"LOGIN_EMAIL_RATE_LIMIT", "0/1m"}, {"REGISTER_CLIENT_RATE_LIMIT", "5/0s"},
 		{"LOGIN_CLIENT_RATE_LIMIT", "x/1m"}, {"REGISTER_CLIENT_RATE_LIMIT", "5/ten"}, {"TRUSTED_PROXIES", "10.0.0.0/8,proxy"},
+		{"PUBLIC_ORIGIN", "https://localhost:8443/app"}, {"PUBLIC_ORIGIN", "ftp://localhost"},
 	} {
 		t.Run(tt.key+"="+tt.value, func(t *testing.T) {
 			t.Setenv(tt.key, tt.value)
@@ -101,6 +102,7 @@ func checkLoggingEnvironments(t *testing.T) {
 				t.Setenv("GAME_GATEWAY_OUTBOUND_CREDENTIAL_FILE", writeSecret(t, strings.Repeat("w", 40)))
 				t.Setenv("NOTIFICATION_GATEWAY_INTERNAL_URLS", "http://notification-gateway:8092")
 				t.Setenv("NOTIFICATION_GATEWAY_OUTBOUND_CREDENTIAL_FILE", writeSecret(t, strings.Repeat("n", 40)))
+				t.Setenv("PUBLIC_ORIGIN", "https://localhost:8443")
 			}
 			cfg, err := config.Load()
 			if err != nil || cfg.LogFormat != tt.format || cfg.LogLevel != tt.level {
@@ -135,7 +137,7 @@ func checkConfigDefaults(t *testing.T) {
 func TestRateLimitConfig(t *testing.T) {
 	for key, value := range map[string]string{
 		"APP_ENV": "development", "DATABASE_URL": "postgres://test@localhost/test", "JWT_SECRET": testutil.TestSigningKey,
-		"LOGIN_CLIENT_RATE_LIMIT": "", "LOGIN_EMAIL_RATE_LIMIT": "", "REGISTER_CLIENT_RATE_LIMIT": "", "TRUSTED_PROXIES": "",
+		"LOGIN_CLIENT_RATE_LIMIT": "", "LOGIN_EMAIL_RATE_LIMIT": "", "REGISTER_CLIENT_RATE_LIMIT": "", "TRUSTED_PROXIES": "", "PUBLIC_ORIGIN": "",
 	} {
 		t.Setenv(key, value)
 	}

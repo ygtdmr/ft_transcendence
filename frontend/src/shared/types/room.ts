@@ -125,6 +125,17 @@ export interface CreateRoomRequest {
   max_players?: number;
 }
 
+/** One member of `GET /api/v2/rooms/{room_id}/presence`: global online state, not room state. */
+export interface RoomMemberPresence {
+  user_id: number;
+  is_online: boolean;
+}
+
+/** `GET /api/v2/rooms/{room_id}/presence` — current members, ascending by `user_id`. */
+export interface RoomPresence {
+  members: RoomMemberPresence[];
+}
+
 /** `GET /api/v2/rooms/lookup/{room_code}` — resolve a code before calling Join room. */
 export interface RoomLookupResponse {
   room_id: number;

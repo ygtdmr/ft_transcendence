@@ -1,5 +1,5 @@
 #!/bin/sh
-# Keeps the operational logs of the stack inside the approved age limit (#161): at most 14 days.
+# Keeps the operational logs of the stack inside the approved age limit: at most 14 days.
 #
 # Docker's json-file driver rotates a log by size, never by age, and a log belongs to its container.
 # The services keep no state in the container (data lives in volumes), so a service container that

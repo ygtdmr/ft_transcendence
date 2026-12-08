@@ -33,6 +33,7 @@ import type {
   UploadAvatarResponse,
   AvatarPresetListResponse,
   UserSearchResponse,
+  RoomPresence,
 } from '@shared/types';
 import { ROOM_API_PATH } from '@shared/constants';
 import {
@@ -1527,6 +1528,33 @@ export class MockApiServer {
           const server = this.requireRoom(roomId);
           if (!server.hasMember(selfId())) throw notMember(roomId, selfId());
           return ok(server.snapshot() satisfies Room);
+        },
+        {
+          'not-found': () => roomNotFound(9999),
+          forbidden: () => notMember(1001, 47),
+          'validation-error': () => validation('room_id must be a positive integer.', 'room_id'),
+        },
+      ),
+
+      route(
+        'getRoomPresence',
+        'GET',
+        roomPattern('/([^/]+)/presence'),
+        true,
+        ({ params }) => {
+          const roomId = this.parseRoomId(params[0]);
+          const server = this.requireRoom(roomId);
+          if (!server.hasMember(selfId())) throw notMember(roomId, selfId());
+          const members = server
+            .snapshot()
+            .players.map((player) => ({
+              user_id: player.user_id,
+              is_online:
+                player.user_id === selfId() ||
+                (this.accounts.find((a) => a.user_id === player.user_id)?.is_online ?? false),
+            }))
+            .sort((a, b) => a.user_id - b.user_id);
+          return ok({ members } satisfies RoomPresence);
         },
         {
           'not-found': () => roomNotFound(9999),

@@ -28,6 +28,9 @@ type Config struct {
 	Auth privateclient.Config
 	// User is the User Service client for room presence (scope presence.read).
 	User privateclient.Config
+	// GameCredential is the BFF's credential for Game Session's public room
+	// routes (scope room.rest), sent with every forwarded room request.
+	GameCredential sharedconfig.Secret
 	// Upstreams are the public listeners of the services the BFF forwards to.
 	Upstreams Upstreams
 	// UpstreamTimeout bounds how long the BFF waits for a service's response
@@ -64,6 +67,7 @@ func Load(lookup sharedconfig.LookupFunc) (Config, error) {
 		"AUTH_INTERNAL_TIMEOUT")
 	cfg.User = privateclient.ConfigFromEnv(r, "USER_INTERNAL_URL", "USER_SERVICE_OUTBOUND_CREDENTIAL_FILE",
 		"USER_INTERNAL_TIMEOUT")
+	cfg.GameCredential = r.SecretFile("GAME_SERVICE_OUTBOUND_CREDENTIAL_FILE", 32)
 	cfg.Upstreams = Upstreams{
 		Auth:  upstream(r, "AUTH_PUBLIC_URL"),
 		User:  upstream(r, "USER_PUBLIC_URL"),

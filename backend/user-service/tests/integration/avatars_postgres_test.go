@@ -40,14 +40,14 @@ func avatarHandler(t *testing.T, pool *pgxpool.Pool, dir string) http.Handler {
 	t.Cleanup(func() { _ = files.Close() })
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	urls := service.AvatarURLs{}
-	avatars := service.NewAvatars(userpostgres.NewAvatars(pool), files, urls, nil)
+	avatars := service.NewAvatars(userpostgres.NewAvatars(testORM(pool)), files, urls, nil)
 	health := controller.NewHealth(service.NewHealth(userpostgres.NewHealth(pool)))
 	return server.New("0", health, logger,
 		controller.NewAvatars(avatars, fakeSessions{}),
 		controller.NewAvatarFiles(files),
-		controller.NewFriendRequests(service.NewFriendRequests(userpostgres.NewFriendRequests(pool), urls, service.NoPresence{}), fakeSessions{}),
-		controller.NewBlocks(service.NewBlocks(userpostgres.NewBlocks(pool), urls), fakeSessions{}),
-		controller.NewFriends(service.NewFriends(userpostgres.NewFriends(pool), urls, service.NoPresence{}), fakeSessions{}),
+		controller.NewFriendRequests(service.NewFriendRequests(userpostgres.NewFriendRequests(testORM(pool)), urls, service.NoPresence{}), fakeSessions{}),
+		controller.NewBlocks(service.NewBlocks(userpostgres.NewBlocks(testORM(pool)), urls), fakeSessions{}),
+		controller.NewFriends(service.NewFriends(userpostgres.NewFriends(testORM(pool)), urls, service.NoPresence{}), fakeSessions{}),
 	).Handler
 }
 
@@ -248,7 +248,7 @@ func TestAvatarRefusalLeavesNothingPostgres(t *testing.T) {
 	bad := func(service.StoredProfile, []int64) service.OutboxEvent {
 		return service.OutboxEvent{AggregateType: "profile", AggregateID: "2", EventType: "not.in.catalog", Payload: map[string]any{}}
 	}
-	if _, err := userpostgres.NewAvatars(pool).SetAvatar(context.Background(), 2, service.AvatarPreset, "orc", bad); !errors.Is(err, service.ErrInvalidEvent) {
+	if _, err := userpostgres.NewAvatars(testORM(pool)).SetAvatar(context.Background(), 2, service.AvatarPreset, "orc", bad); !errors.Is(err, service.ErrInvalidEvent) {
 		t.Fatalf("SetAvatar = %v", err)
 	}
 	if kind, ref := storedAvatar(t, pool, 2); kind != service.AvatarDefault || ref != "" {

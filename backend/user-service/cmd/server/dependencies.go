@@ -8,7 +8,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/melmut-42/ft_transcendence/backend/shared/originguard"
 	"github.com/melmut-42/ft_transcendence/backend/shared/ratelimit"
 	"github.com/melmut-42/ft_transcendence/backend/user-service/internal/client/authclient"
 	"github.com/melmut-42/ft_transcendence/backend/user-service/internal/client/gameclient"
@@ -22,6 +22,7 @@ import (
 	userpostgres "github.com/melmut-42/ft_transcendence/backend/user-service/internal/repository/postgres"
 	"github.com/melmut-42/ft_transcendence/backend/user-service/internal/server"
 	"github.com/melmut-42/ft_transcendence/backend/user-service/internal/service"
+	"gorm.io/gorm"
 )
 
 // setup initializes application dependencies and creates the HTTP server.
@@ -58,6 +59,11 @@ func setup(ctx context.Context, cfg config.Config, logger *slog.Logger) ([]*http
 	}
 
 	logger.InfoContext(ctx, "PostgreSQL connection established")
+	db, err := userpostgres.NewORM(pool)
+	if err != nil {
+		pool.Close()
+		return nil, nil, err
+	}
 
 	healthRepository := userpostgres.NewHealth(pool)
 	healthService := service.NewHealth(healthRepository)
@@ -75,18 +81,18 @@ func setup(ctx context.Context, cfg config.Config, logger *slog.Logger) ([]*http
 	if cfg.Gateways == nil {
 		logger.WarnContext(ctx, "no Gateway registry configured; every user is reported offline")
 	}
-	profileService := service.NewProfile(userpostgres.NewProfile(pool))
-	profileReads := service.NewProfileRead(userpostgres.NewProfile(pool), service.AvatarURLs{Base: cfg.AvatarBaseURL})
+	profileService := service.NewProfile(userpostgres.NewProfile(db))
+	profileReads := service.NewProfileRead(userpostgres.NewProfile(db), service.AvatarURLs{Base: cfg.AvatarBaseURL})
 	internal := server.NewInternal(cfg.InternalAddress(), logger,
 		controller.NewInternalProvisioning(profileService, auth),
 		controller.NewInternalProfile(profileReads, auth),
-		controller.NewInternalFriendshipVerdict(service.NewFriendshipVerdicts(userpostgres.NewFriendshipVerdicts(pool)), auth),
+		controller.NewInternalFriendshipVerdict(service.NewFriendshipVerdicts(userpostgres.NewFriendshipVerdicts(db)), auth),
 		controller.NewInternalPresence(presence, auth))
 
 	cleanup := pool.Close
 	if cfg.BrokerURL != "" {
 		pub := publisher.New(cfg.BrokerURL)
-		relay := service.NewOutboxRelay(userpostgres.NewOutbox(pool), pub)
+		relay := service.NewOutboxRelay(userpostgres.NewOutbox(db), pub)
 		cleanup = startOutboxRelay(ctx, relay, pub, cleanup, logger)
 	} else {
 		logger.WarnContext(ctx, "RABBITMQ_URL is not set; user events are not published")
@@ -104,7 +110,7 @@ func setup(ctx context.Context, cfg config.Config, logger *slog.Logger) ([]*http
 			_ = avatarStorage.Close()
 			pool.Close()
 		}
-		sweep := service.NewAvatarSweep(avatarStorage, userpostgres.NewAvatars(pool))
+		sweep := service.NewAvatarSweep(avatarStorage, userpostgres.NewAvatars(db))
 		sweep.OnError = func(name string, err error) {
 			logger.Warn("unreferenced avatar file could not be removed", "name", name, "error", err)
 		}
@@ -129,13 +135,13 @@ func setup(ctx context.Context, cfg config.Config, logger *slog.Logger) ([]*http
 			return nil, nil, err
 		}
 		avatars := service.AvatarURLs{Base: cfg.AvatarBaseURL}
-		requests := service.NewFriendRequests(userpostgres.NewFriendRequests(pool), avatars, presence)
-		blocks := service.NewBlocks(userpostgres.NewBlocks(pool), avatars)
-		friends := service.NewFriends(userpostgres.NewFriends(pool), avatars, presence)
+		requests := service.NewFriendRequests(userpostgres.NewFriendRequests(db), avatars, presence)
+		blocks := service.NewBlocks(userpostgres.NewBlocks(db), avatars)
+		friends := service.NewFriends(userpostgres.NewFriends(db), avatars, presence)
 		public = append(public, controller.NewFriendRequests(requests, sessions), controller.NewBlocks(blocks, sessions),
 			controller.NewFriends(friends, sessions),
-			controller.NewUserSearch(service.NewUserSearch(userpostgres.NewUserSearch(pool), avatars), sessions),
-			controller.NewReports(service.NewReports(userpostgres.NewReports(pool), cfg.ReportWindow), sessions).
+			controller.NewUserSearch(service.NewUserSearch(userpostgres.NewUserSearch(db), avatars), sessions),
+			controller.NewReports(service.NewReports(userpostgres.NewReports(db), cfg.ReportWindow), sessions).
 				WithRateLimit(reportLimiter))
 		if cfg.StatsInternalURL != "" {
 			stats, err := statsclient.New(cfg.StatsInternalURL, cfg.StatsServiceCredential, cfg.StatsInternalTimeout)
@@ -143,7 +149,7 @@ func setup(ctx context.Context, cfg config.Config, logger *slog.Logger) ([]*http
 				cleanup()
 				return nil, nil, err
 			}
-			profiles := service.NewPublicProfiles(userpostgres.NewPublicProfiles(pool), publicStats{stats}, presence, avatars)
+			profiles := service.NewPublicProfiles(userpostgres.NewPublicProfiles(db), publicStats{stats}, presence, avatars)
 			memberships, err := newMemberships(cfg)
 			if err != nil {
 				cleanup()
@@ -153,12 +159,12 @@ func setup(ctx context.Context, cfg config.Config, logger *slog.Logger) ([]*http
 				logger.WarnContext(ctx, "GAME_INTERNAL_URL is not set; the own profile reports no active room")
 			}
 			own := service.NewOwnProfiles(profileReads, accounts{sessions}, ownStats{stats}, memberships)
-			deletions, err := newAccountDeletions(cfg, pool, sessions, stats, avatarStorage, logger)
+			deletions, err := newAccountDeletions(cfg, db, sessions, stats, avatarStorage, logger)
 			if err != nil {
 				cleanup()
 				return nil, nil, err
 			}
-			usernames := service.NewUsernames(userpostgres.NewUsernames(pool), avatars)
+			usernames := service.NewUsernames(userpostgres.NewUsernames(db), avatars)
 			public = append(public, controller.NewPublicProfile(profiles, sessions), controller.NewOwnProfile(own, sessions),
 				controller.NewProfileUpdate(usernames, own, sessions), controller.NewAccountDeletion(deletions, sessions).WithRateLimit(deletionLimiter))
 			cleanup = startDeletionWorker(ctx, deletions, cleanup, logger)
@@ -169,7 +175,7 @@ func setup(ctx context.Context, cfg config.Config, logger *slog.Logger) ([]*http
 			logCleanup := func(key string, err error) {
 				logger.WarnContext(ctx, "replaced avatar file could not be removed", "key", key, "error", err)
 			}
-			avatarService := service.NewAvatars(userpostgres.NewAvatars(pool), avatarStorage, avatars, logCleanup)
+			avatarService := service.NewAvatars(userpostgres.NewAvatars(db), avatarStorage, avatars, logCleanup)
 			public = append(public, controller.NewAvatars(avatarService, sessions))
 		} else {
 			logger.WarnContext(ctx, "AVATAR_STORAGE_DIR is not set; avatar changes are not served")
@@ -178,7 +184,18 @@ func setup(ctx context.Context, cfg config.Config, logger *slog.Logger) ([]*http
 		logger.WarnContext(ctx, "AUTH_INTERNAL_URL is not set; routes that need a signed-in user are not served")
 	}
 
-	return []*http.Server{server.New(cfg.Port, healthController, logger, public...), internal}, cleanup, nil
+	publicServer := server.New(cfg.Port, healthController, logger, public...)
+	if cfg.PublicOrigin != "" {
+		guard, err := originguard.New(cfg.PublicOrigin)
+		if err != nil {
+			cleanup()
+			return nil, nil, err
+		}
+		// A cookie-authenticated write from another origin is refused here too,
+		// not only at the ingress and the Web BFF.
+		publicServer.Handler = guard.CSRF()(publicServer.Handler)
+	}
+	return []*http.Server{publicServer, internal}, cleanup, nil
 }
 
 func newPresence(cfg config.Config) (service.PresenceReader, error) {
@@ -247,7 +264,7 @@ func newMemberships(cfg config.Config) (service.MembershipReader, error) {
 	return gameclient.New(cfg.GameInternalURL, cfg.GameServiceCredential, cfg.GameInternalTimeout)
 }
 
-func newAccountDeletions(cfg config.Config, pool *pgxpool.Pool, auth *authclient.Client, stats *statsclient.Client,
+func newAccountDeletions(cfg config.Config, db *gorm.DB, auth *authclient.Client, stats *statsclient.Client,
 	files *avatarfiles.Store, logger *slog.Logger) (*service.AccountDeletions, error) {
 	var game service.AccountCleaner
 	if cfg.GameInternalURL != "" {
@@ -263,7 +280,7 @@ func newAccountDeletions(cfg config.Config, pool *pgxpool.Pool, auth *authclient
 	if files != nil {
 		remover = files
 	}
-	deletions := service.NewAccountDeletions(userpostgres.NewDeletions(pool), userpostgres.NewProfile(pool),
+	deletions := service.NewAccountDeletions(userpostgres.NewDeletions(db), userpostgres.NewProfile(db),
 		deletionAuth{auth}, game, statsCleaner{stats}, remover)
 	deletions.OnFileError = func(key string, err error) {
 		logger.Warn("deleted account's avatar file could not be removed", "key", key, "error", err)

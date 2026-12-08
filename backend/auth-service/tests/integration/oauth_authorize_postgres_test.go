@@ -40,7 +40,7 @@ func TestGoogleAuthorizePostgres(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	repo := repository.NewAuth(pool)
+	repo := repository.NewAuth(testORM(pool))
 	google := service.NewGoogleOAuth(service.GoogleOAuthConfig{ClientID: "client-123", RedirectURI: googleRedirectURI}, repo, sealer)
 	handler := server.New("0", controller.NewAuth(service.NewAuth(repo, testutil.TokenIssuer(t)),
 		controller.WithGoogleOAuth(google, slog.New(slog.NewTextHandler(io.Discard, nil)))),

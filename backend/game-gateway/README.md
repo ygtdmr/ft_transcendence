@@ -69,7 +69,7 @@ This revision runs as a single Game Gateway instance (contract, folder `09`).
 ## Room events from RabbitMQ
 
 Game Session writes every room-socket event to its outbox with the recipient (`outbox_events`, rows with a
-`recipient_user_id`). Its relay (#171) publishes them to the topic exchange `room.events`
+`recipient_user_id`). Its relay publishes them to the topic exchange `room.events`
 (`ROOM_EVENTS_EXCHANGE`), routing key = event type, as
 
 ```
@@ -93,9 +93,10 @@ The gateway turns each into the contract's frame `{"type", "event_id", "room_id"
   (`room.events.dlx`) when the topology has one, and the next messages are processed.
 - **Failures.** The consumer reconnects with backoff (1 s to 30 s). It does not affect `/readyz`.
 
-The message format is **proposed, not agreed**: see the comment on #89.
+The message envelope is internal to Game Session and this gateway: the Bruno contract describes the
+browser frames, not the broker messages.
 
-## Not done yet
+## Game Session dependency
 
 Game Session serves the `room.socket` routes (`PUT`/`DELETE
 /internal/v1/rooms/{room_id}/connections/{user_id}`, `DELETE

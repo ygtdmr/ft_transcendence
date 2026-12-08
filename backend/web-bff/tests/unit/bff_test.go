@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	sharedconfig "github.com/melmut-42/ft_transcendence/backend/shared/config"
 	"github.com/melmut-42/ft_transcendence/backend/shared/identity"
 	"github.com/melmut-42/ft_transcendence/backend/web-bff/internal/app"
 	"github.com/melmut-42/ft_transcendence/backend/web-bff/internal/config"
@@ -144,7 +145,7 @@ func newHarness(t *testing.T) *harness {
 		_, _ = w.Write([]byte(`{"data":{"served_by":"game-session"}}`))
 	})
 
-	cfg := config.Config{PublicOrigin: origin, UpstreamTimeout: 5 * time.Second}
+	cfg := config.Config{PublicOrigin: origin, UpstreamTimeout: 5 * time.Second, GameCredential: sharedconfig.NewSecret(gameCredential)}
 	cfg.Upstreams = config.Upstreams{Auth: h.auth.url(t), User: h.user.url(t), Stats: h.stats.url(t), Game: h.game.url(t)}
 	logger := slog.New(slog.NewJSONHandler(h.logs, &slog.HandlerOptions{Level: slog.LevelDebug}))
 	bff, err := app.New(cfg, logger, app.Dependencies{
@@ -170,6 +171,9 @@ func (h *harness) do(t *testing.T, method, target, body string, headers map[stri
 	h.handler.ServeHTTP(rec, req)
 	return rec
 }
+
+// gameCredential is the BFF's credential for Game Session in these tests.
+const gameCredential = "web-bff-to-game-session-credential-0123456789"
 
 func errorCode(t *testing.T, rec *httptest.ResponseRecorder) string {
 	t.Helper()
@@ -296,7 +300,8 @@ func TestAuthorizedRequestsReachTheOwningService(t *testing.T) {
 //   - Auth, User and Stats keep the browser's cookie and never receive
 //     Authorization, X-User-Id or X-Session-Id;
 //   - Game Session receives X-User-Id of the validated session, never the
-//     client's value, and no cookie;
+//     client's value, the BFF's own Bearer credential, never the client's, and
+//     no cookie;
 //   - every service receives the BFF's X-Request-ID and the forwarded chain.
 func TestForwardedHeaders(t *testing.T) {
 	h := newHarness(t)
@@ -338,7 +343,10 @@ func TestForwardedHeaders(t *testing.T) {
 	if got.Header.Get("X-User-Id") != "42" {
 		t.Fatalf("game-session X-User-Id = %q, want 42", got.Header.Get("X-User-Id"))
 	}
-	if got.Header.Get("Cookie") != "" || got.Header.Get("Authorization") != "" || got.Header.Get("X-Session-Id") != "" {
+	if got.Header.Get("Authorization") != "Bearer "+gameCredential {
+		t.Fatalf("game-session Authorization = %q, want the BFF's credential", got.Header.Get("Authorization"))
+	}
+	if got.Header.Get("Cookie") != "" || got.Header.Get("X-Session-Id") != "" {
 		t.Fatal("game-session received a browser credential or a forged header")
 	}
 }

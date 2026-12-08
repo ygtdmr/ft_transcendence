@@ -1,6 +1,6 @@
 #!/bin/sh
 # Proves, on the running stack, that a service credential can be rotated with no
-# downtime and that the old value stops working afterwards (issue #191, #157).
+# downtime and that the old value stops working afterwards.
 #
 # It rotates one pair (Notification Gateway -> Auth, which holds session.validate),
 # using temporary files and a temporary Compose override. The real secrets under

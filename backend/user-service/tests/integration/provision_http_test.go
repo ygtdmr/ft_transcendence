@@ -52,7 +52,7 @@ func provisioningHandlers(t *testing.T, pool *pgxpool.Pool) (internal, public ht
 		"auth-service": {authCredential},
 		"game-session": {otherCredential},
 	}, matrix)
-	profiles := service.NewProfile(userpostgres.NewProfile(pool))
+	profiles := service.NewProfile(userpostgres.NewProfile(testORM(pool)))
 	internal = server.NewInternal("0", logger, controller.NewInternalProvisioning(profiles, auth)).Handler
 	health := controller.NewHealth(service.NewHealth(userpostgres.NewHealth(pool)))
 	public = server.New("0", health, logger).Handler

@@ -91,7 +91,7 @@ func deletionSetup(t *testing.T, pool *pgxpool.Pool) (http.Handler, *service.Acc
 	gin.SetMode(gin.TestMode)
 	log := &participantLog{}
 	files := &removedFiles{}
-	deletions := service.NewAccountDeletions(userpostgres.NewDeletions(pool), userpostgres.NewProfile(pool),
+	deletions := service.NewAccountDeletions(userpostgres.NewDeletions(testORM(pool)), userpostgres.NewProfile(testORM(pool)),
 		authParticipant{log}, cleanerParticipant{log, "game"}, cleanerParticipant{log, "stats"}, files)
 	health := controller.NewHealth(service.NewHealth(userpostgres.NewHealth(pool)))
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))

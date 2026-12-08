@@ -16,11 +16,11 @@ The backend answers on `https://localhost:8443` (`INGRESS_PORT` in `.env` change
 | Container | Image | Role |
 | --- | --- | --- |
 | `ingress` | `nginxinc/nginx-unprivileged` with the frontend's build (`deploy/ingress/Dockerfile`) | TLS, the frontend, the public allowlist (`/api/` to the Web BFF, the two sockets, the avatar files), the cross-site write rule. The only published port, on `127.0.0.1`. |
-| `web-bff` | built from `backend/web-bff` | The browser's REST entry (#88): origin check, session check through Auth, then the route table to Auth, User, Stats and Game Session, and room presence composed from Game Session members and User Service presence. One public listener, no private one. |
+| `web-bff` | built from `backend/web-bff` | The browser's REST entry: origin check, session check through Auth, then the route table to Auth, User, Stats and Game Session, and room presence composed from Game Session members and User Service presence. One public listener, no private one. |
 | `auth-service`, `user-service`, `stats-service`, `game-session` | built from `backend/<service>` | One public listener (8080) and one private listener (8081, `/internal/v1`). |
 | `game-gateway`, `notification-gateway` | built from `backend/<service>` | The room socket and the notification socket, plus a private listener. |
 | `postgres` | `postgres:17.12-alpine` | One database and one login role per service. |
-| `rabbitmq` | `rabbitmq:4.4.1-alpine` | The broker. It imports `deploy/rabbitmq/definitions.json` (queues, exchanges, bindings) each time it starts, and `make up` applies it again to a running broker and checks it (`scripts/sync-broker.sh`); that file is the topology of issue #189. |
+| `rabbitmq` | `rabbitmq:4.4.1-alpine` | The broker. It imports `deploy/rabbitmq/definitions.json` (queues, exchanges, bindings) each time it starts, and `make up` applies it again to a running broker and checks it (`scripts/sync-broker.sh`); that file is the broker topology. |
 | `auth-migrate`, `game-migrate` | `migrate/migrate` | One-shot: apply each service's `migrations/` before it starts. |
 
 User Service and Stats apply their embedded migrations when they start (`MIGRATE_ON_START`). Redis is
@@ -93,13 +93,14 @@ docker compose exec rabbitmq rabbitmqctl list_queues name messages
 - `edge` holds the ingress, the Web BFF, both gateways, User Service (avatar files) and Auth (Google sign-in
   needs a route out). Stats and Game Session are not on it: their public listeners answer the Web BFF, and the
   ingress cannot reach them at all. The BFF reaches Stats as `stats-service.private:8080`.
-- **Game Session's public listener is reachable from the Web BFF only.** Its room routes take the caller from the
-  `X-User-Id` header and check no credential (decision on #304, recorded in #305): the header is trustworthy only if
-  nobody but the BFF can send it. The gateways must reach Game Session's private listener, so they share `private`
-  with it, and a listener bound to every interface would be open to them too. `PUBLIC_HOST` binds the public
-  listener to Game Session's address on `game-rest`, a network that holds the BFF and Game Session and nothing else
-  (the private listener binds `INTERNAL_HOST` on `private`, as everywhere). `make security-test` proves it: a
-  container on `private` gets no connection to port 8080 by name or by address, and a container on `game-rest` does.
+- **Game Session's public listener answers the Web BFF only.** Its room routes take the caller from the
+  `X-User-Id` header, and only from a request that carries the BFF's service credential (scope `room.rest`,
+  `secrets/credentials/web-bff-to-game-session`); any other request is `401 SERVICE_UNAUTHENTICATED`. The network
+  adds a second line: the gateways must reach Game Session's private listener, so they share `private` with it, and
+  `PUBLIC_HOST` binds the public listener to Game Session's address on `game-rest`, a network that holds the BFF and
+  Game Session and nothing else (the private listener binds `INTERNAL_HOST` on `private`, as everywhere).
+  `make security-test` proves both: a container on `private` gets no connection to port 8080 by name or by address,
+  and a container on `game-rest` reaches it but is refused without the credential.
 - Every service binds its private listener to its own `private` address (`INTERNAL_HOST`), so the ingress cannot
   connect to it even though it shares `edge` with four of them (`make security-test` checks all four).
 - Auth trusts two proxies for the client address (`TRUSTED_PROXIES`): the ingress, which overwrites
@@ -107,7 +108,7 @@ docker compose exec rabbitmq rabbitmqctl list_queues name messages
 - Services reach each other through `<name>.private:8081`. Those names exist on the private network only.
 - **Plaintext on the private network is a decision, not an oversight.** Private calls are HTTP with a
   per-pair `Authorization: Bearer` credential. The network has no route out, no host can join it from outside, and
-  nothing on it terminates TLS. This is the choice approved on #157 (11-24, security owner) with its conditions:
+  nothing on it terminates TLS. This holds under these conditions:
   an internal-only network, no host ports, a route allowlist at the ingress with `/internal` answered 404, a fresh
   random credential per pair, and capabilities dropped. If the stack ever spans hosts, the private listeners need
   TLS first.
@@ -121,7 +122,7 @@ overwrites anything. Nothing secret is in an image, a Compose file or `VITE_*`.
 | --- | --- |
 | `credentials/<caller>-to-<receiver>` (16) | the caller's outbound credential and the receiver's inbound credential for that caller |
 | `db/<service>.password` (4), `postgres_superuser` | PostgreSQL roles |
-| `env/<service>.env` | `DATABASE_URL`, and `RABBITMQ_URL` (the service's own broker account) for Stats; the two gateways have no database, their files hold only `RABBITMQ_URL` |
+| `urls/<service>.database_url` (4), `urls/<service>.rabbitmq_url` (5) | the service's PostgreSQL URL and broker URL (its own account), mounted as `DATABASE_URL_FILE` and `RABBITMQ_URL_FILE`, so `docker inspect` shows a path, never a password; rewritten from the password files on every `make up` |
 | `rabbitmq/<service>.password` (3) | the service's broker account, read by the broker (below) |
 | `jwt_secret` | Auth's signing key, mounted as `JWT_SECRET_FILE` |
 | `google_client_secret` | Auth's Google client secret, mounted as `GOOGLE_CLIENT_SECRET_FILE` (empty: sign-in off) |
@@ -134,7 +135,7 @@ The 16 pairs: `auth-service` to `user-service`, `game-session`, `game-gateway`, 
 receiver and the scopes that receiver grants that caller; there is no shared secret. The Web BFF holds two
 credentials: one for Auth's `session.validate` and one for User Service's `presence.read`, which room presence uses.
 
-**Broker accounts (#189).** Each service that connects to RabbitMQ has its own account, and the account may touch
+**Broker accounts.** Each service that connects to RabbitMQ has its own account, and the account may touch
 only what the service needs. `deploy/rabbitmq/accounts.tsv` is the single source: for each service the three
 patterns (configure, write, read) over queue and exchange names. After the broker starts, `create-accounts.sh`
 creates or updates every account from that file and `secrets/rabbitmq/<service>.password` (the password goes in on
@@ -147,12 +148,11 @@ standard input, so it never shows in a process list); the operator account (`rab
   describes and prove both halves: the consumer works, and every other operation is refused with `403`.
 - **The Game Gateway** has the same kind of account for `room.events` and `room.events.dlx`.
 - **Game Session** may publish to `game.events` and `room.events` only: it cannot declare, delete or consume.
-- User Service gets its account with its relay (#141): until then it does not connect to the broker.
-- **Rotation:** change `secrets/rabbitmq/<service>.password` (and the service's `env/<service>.env`) and
-  `make restart`. An existing stack's environment files that still name the operator account are moved to the
-  service's own account by the next `make up`.
+- **User Service** may publish to `user.events` only: it cannot declare, delete or consume.
+- **Rotation:** change `secrets/rabbitmq/<service>.password`, run `make secrets` (it rewrites the service's
+  `urls/<service>.rabbitmq_url` from the new password), then `make restart`.
 
-**Changing a queue that already exists (#189).** The broker imports `deploy/rabbitmq/definitions.json` at every start,
+**Changing a queue that already exists.** The broker imports `deploy/rabbitmq/definitions.json` at every start,
 and an import only adds: it never changes the arguments of a queue (a dead-letter exchange, a type) that is already
 there, and it reports success either way. So after the file changes a queue's arguments, a stack that has run before keeps
 the old queue until that queue is deleted; a fresh volume gets the new one. `make up` no longer lets that pass silently:
@@ -170,8 +170,8 @@ reconnects by itself and the queue comes back at the restart). `make clean` also
 the databases included: not for this.
 
 Compose mounts these as plain bind mounts, so the files containers read are mode 0444 inside the 0700
-`secrets/` directory, which is what keeps other users of the host out. This relaxes the "0400 files" condition
-of the #157 decision: a container's unprivileged user cannot read a 0400 file owned by the host user on Linux,
+`secrets/` directory, which is what keeps other users of the host out. The files are not 0400:
+a container's unprivileged user cannot read a 0400 file owned by the host user on Linux,
 and Compose ignores the `uid`/`mode` fields for file secrets.
 
 ### Rotating a credential
@@ -188,7 +188,7 @@ during the overlap and the old one is refused afterwards. The real secrets are u
 
 ## Verifying
 
-`make integration-test` (issue #194) proves gateway and Auth admission and revocation through the real ingress with
+`make integration-test` proves gateway and Auth admission and revocation through the real ingress with
 a real WebSocket client: cookie-only admission (no query-string or header token, no `ft_refresh` as a session),
 origin refused before the cookie is read, expired, wrongly signed and unknown sessions, membership and unknown
 rooms, then logout and refresh-token reuse closing every tab with `4401` while other sessions and users keep
@@ -203,7 +203,7 @@ It does not cover a second gateway instance, nor slow-client queue bounds (those
 test suite). The run registers one account more than the gateway tests, five in all, which is Auth's registration
 limit per client (five per ten minutes); `make integration-test` restarts Auth first to reset it.
 
-`make flows-test` (issue #199, for #193 and #196) proves the user flows of the release checklist through the real
+`make flows-test` proves the user flows of the release checklist through the real
 ingress and Web BFF with the users' own cookies. With User Service stopped, registration and login are a `503
 SERVICE_UNAVAILABLE` and set no cookie, so no session exists before the profile does. Once it is back, retrying the
 same registration, or logging in, finishes the waiting account with one profile (a search finds exactly one); the
@@ -219,9 +219,10 @@ socket stay open, loses the membership (a new handshake is a `403 NOT_ROOM_MEMBE
 client, so it restarts Auth first; it stops User Service and the Notification Gateway for real and starts them again
 even when it fails, and takes about ten seconds. That a provisioning replay never brings back a deleted profile is
 proven against real PostgreSQL by User Service's `TestProvisionRespectsDeletion`, not on the stack. It does not cover
-the notification events of these changes (no service publishes them yet, see Known gaps) or a real Google sign-in.
+the notification events of these changes (User Service's and the Notification Gateway's own tests prove their
+publishing and delivery against a real broker) or a real Google sign-in.
 
-`make outage-drill` (issues #199, #85) takes the stack's dependencies away for real and checks what a client and an
+`make outage-drill` takes the stack's dependencies away for real and checks what a client and an
 operator see. With PostgreSQL stopped, Auth, User Service, Stats and Game Session answer `/readyz` with `503` and a
 logged-in request is a `503 SERVICE_UNAVAILABLE`, while the Web BFF and both gateways, which hold no database, stay
 ready; once it is back the four are ready again within seconds and the same session works, and no container was
@@ -234,7 +235,7 @@ registers one account, starts PostgreSQL and RabbitMQ again on exit whatever hap
 does not cover a service killed mid-request, or what a socket sees while its gateway restarts (`make
 integration-test` covers that for the Game Gateway).
 
-`make upgrade-test` (issue #190) proves that an upgrade keeps the data. For Auth, User, Stats and Game Session it
+`make upgrade-test` proves that an upgrade keeps the data. For Auth, User, Stats and Game Session it
 brings a throwaway PostgreSQL to an old migration version (Auth 1, User 2 then 5, Stats 1, Game Session 3), writes rows
 with that version's schema, applies every newer migration with golang-migrate and the stack's own files, and checks
 that each row is still there, that the documented effects of the later migrations reached them (Auth accounts become
@@ -244,7 +245,7 @@ migration that loses or breaks existing rows fails it; I checked by planting one
 start a database from an older build of a service or use rows written by the services' own code. It needs only Docker
 and runs in `make release-check`.
 
-`make concurrency-test` (issue #199) makes sixteen users act at the same moment against the running stack, behind a
+`make concurrency-test` makes sixteen users act at the same moment against the running stack, behind a
 start barrier so the requests overlap, and checks the invariants only concurrency can break: four registrations racing
 for one e-mail address leave exactly one account and three clean `409`s; sixteen registrations at once give sixteen
 distinct ids; fourteen users each trying to join two rooms that have three free seats at the same moment fill every seat
@@ -258,7 +259,7 @@ per-address registration and login limits relaxed (one client address would exha
 ingress limits (50 requests per second with a burst of 100, 20 sockets per address) stay, and sixteen users with two
 sockets each is the most one address can hold. Four seated users deleting their accounts at the same moment lose
 their session, sockets and profile within a minute, each room shrinks by its deleted members, and the others keep
-their sessions and sockets (#332).
+their sessions and sockets.
 
 `make vuln-scan` (`scripts/vuln-scan.py`) reports published vulnerabilities in what the services are built from. It
 lists the packages compiled into each service binary, asks the public OSV database about every third-party module
@@ -268,7 +269,7 @@ and versions leave the machine. An advisory the team decides does not apply goes
 its reason; it is still printed. The `vulnerability-scan` job of the `backend-check` workflow runs it on every backend
 change, as its own job, because the advisory database changes without a commit.
 
-`make security-test` runs 148 checks against the running stack: TLS versions and headers, the frontend's routes
+`make security-test` runs 155 checks against the running stack: TLS versions and headers, the frontend's routes
 and its page's Content-Security-Policy, cookie attributes,
 CSRF/CORS/WebSocket origin, private listeners unreachable from the ingress, credentials and scopes, injection and
 oversized input, rate limits, profile IDOR, container, database and broker least privilege, and no secret in any log or
@@ -276,7 +277,7 @@ tracked file. It restarts Auth first because rate-limit counters live in memory.
 
 ## Release check
 
-`make release-check` (issue #199) is the one command that produces the evidence a release proof needs. It starts
+`make release-check` is the one command that produces the evidence a release proof needs. It starts
 throwaway PostgreSQL 17.12, RabbitMQ 4.4.1 and two Redis 7 containers on random loopback ports (the stack's data is
 never touched), and for each of the eight backend modules runs `gofmt -l`, `GOWORK=off go build`, `go vet`,
 `go mod tidy -diff` and `go test -race -count=1 -v` with every real-dependency test enabled. It then brings the stack
@@ -291,7 +292,7 @@ any step failed **or any test was skipped**, because a skipped real-dependency t
 only.
 
 It does not prove behaviour under representative load, a real Google sign-in, the frontend's flows in a browser
-(#26; the stack only checks that the app is served, under its policy), a second gateway
+(the stack only checks that the app is served, under its policy), a second gateway
 instance or an upgrade with a new migration; the report says so.
 
 ## Real certificates
@@ -331,14 +332,11 @@ replaced by a stub in Auth's tests, and the full flow is checked by hand in a br
 
 | Gap | Effect | Owner |
 | --- | --- | --- |
-| Game Session's relay assumes a single instance (#171) | The claim is atomic, so no row is sent twice, but two instances could publish consecutive batches of the same room interleaved; a second instance would need the claim extended to whole rooms. After a publish error the other rows of that batch stay claimed for up to 30 s, so an event the room produces in that window can overtake them. A broker outage does not increase `attempts`; rows wait and `last_error` shows the broker error, and it stays set after the row is published. A row whose payload is permanently bad (10 `Body()` failures) is parked with `attempts = 10` and `last_error` set; to replay it after fixing the root cause: `UPDATE outbox_events SET attempts = 0, last_error = NULL WHERE event_id = '<id>';` | BercemES, zehraxaa |
-| Results screen after a long RabbitMQ outage (#171) | The post-game window (60 s) counts from the end of the game, and consumers reconnect to RabbitMQ every 30 s. After an outage of more than about a minute, `room.post_game.started` and the `POST_GAME_TIMEOUT` close arrive together and players return to the lobby without the results screen. Stats still records the match. | BercemES |
-| Game Session trusts `X-User-Id` on its public listener, with no service credential (decision on #304, option A) | Isolation holds the line: only the Web BFF can connect (`PUBLIC_HOST` on `game-rest`, see Networks), and `make security-test` checks it. What it does not cover is the Web BFF itself: a compromised BFF could act as any user in the room routes. If that is not acceptable later, the BFF sends a credential and Game Session checks it with its existing `RequireScope`. `PUBLIC_HOST` is a Game Session change that the stack depends on. | ygtdmr (BFF), BercemES (Game Session) |
-| REST services have not adopted the shared origin guard (#2) | The ingress enforces the contract's cross-site rule; the services behind it do not. | service owners |
-| `DATABASE_URL` and `RABBITMQ_URL` come from the environment (#157 F4) | Visible to anyone who can run `docker inspect` on the host. Auth's signing key and Google secret are files since #303; User, Stats and Game Session have no `_FILE` form for the database URL yet. | service owners |
+| Game Session's relay assumes a single instance | The claim is atomic, so no row is sent twice, but two instances could publish consecutive batches of the same room interleaved; a second instance would need the claim extended to whole rooms. After a publish error the other rows of that batch stay claimed for up to 30 s, so an event the room produces in that window can overtake them. A broker outage does not increase `attempts`; rows wait and `last_error` shows the broker error, and it stays set after the row is published. A row whose payload is permanently bad (10 `Body()` failures) is parked with `attempts = 10` and `last_error` set; to replay it after fixing the root cause: `UPDATE outbox_events SET attempts = 0, last_error = NULL WHERE event_id = '<id>';` | BercemES, zehraxaa |
+| Results screen after a long RabbitMQ outage | The post-game window (60 s) counts from the end of the game, and consumers reconnect to RabbitMQ every 30 s. After an outage of more than about a minute, `room.post_game.started` and the `POST_GAME_TIMEOUT` close arrive together and players return to the lobby without the results screen. Stats still records the match. | BercemES |
 | One instance of each service | The Game Gateway contract assumes a single instance. | contract |
 
-## Repository access (issue #191, handover item)
+## Repository access
 
 Checked 2026-11-27 with `gh api repos/ygtdmr/ft_transcendence/collaborators`: four collaborators (`ygtdmr` admin;
 `guryelf`, `zehraxaa`, `BercemES` write). The former members UmutSogukpinar and Melovii are not listed. Deploy

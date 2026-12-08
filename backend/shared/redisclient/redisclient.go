@@ -5,7 +5,7 @@
 // account state; PostgreSQL does. A service that needs its Redis data to survive
 // a restart sets RequireAOF, and Open then refuses a server running without the
 // append-only file instead of silently losing data. Enabling AOF on the server
-// itself is deployment configuration (issue #190).
+// itself is deployment configuration.
 package redisclient
 
 import (

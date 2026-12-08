@@ -6,6 +6,7 @@ import type { RoomMember } from '@shared/types';
 import { AvatarImage, ButtonIcon, Icon } from '@shared/ui';
 import { cn } from '@shared/utils';
 
+import type { MemberPresence } from '../hooks/useRoomPresence';
 import type { TeamRoster } from '../model/readyRoom';
 import * as styles from './TeamPanel.styles';
 
@@ -17,8 +18,8 @@ interface MemberProps {
   avatarFor: AvatarLookup;
   /** The signed-in player's user id. */
   selfId: number | undefined;
-  /** Whether this client's room connection is open, which is the only presence known. */
-  selfOnline: boolean;
+  /** A member's global presence, from the room presence read. */
+  presenceOf: (userId: number) => MemberPresence;
   /** The Room Owner's Kick; left out for everyone else. */
   onKick?: ((member: RoomMember) => void) | undefined;
 }
@@ -67,10 +68,11 @@ function MemberAvatar({
  * out as a label with its own mark, never shown by color alone. The card opens the
  * player's profile over the room.
  */
-export function PlayerCard({ member, avatarFor, selfId, selfOnline, onKick }: MemberProps) {
+export function PlayerCard({ member, avatarFor, selfId, presenceOf, onKick }: MemberProps) {
   const { t } = useTranslation();
   const isSelf = member.user_id === selfId;
   const tone = member.ready ? 'ready' : 'waiting';
+  const presence = presenceOf(member.user_id);
 
   return (
     <div className={styles.kickable}>
@@ -82,6 +84,7 @@ export function PlayerCard({ member, avatarFor, selfId, selfOnline, onKick }: Me
           username: member.username,
           role: t(`room.ready.role.${member.role}`),
           status: t(`room.ready.status.${tone}`),
+          presence: t(`room.ready.presence.${presence}`),
           host: member.is_host ? t('room.ready.hostSuffix') : '',
           you: isSelf ? t('room.ready.youSuffix') : '',
         })}
@@ -89,7 +92,11 @@ export function PlayerCard({ member, avatarFor, selfId, selfOnline, onKick }: Me
       >
         <span className={styles.avatarFrame}>
           <MemberAvatar url={avatarFor(member.user_id)} className={styles.avatar} />
-          {isSelf && selfOnline && <span aria-hidden="true" className={styles.onlineDot} />}
+          <span
+            aria-hidden="true"
+            title={t(`room.ready.presence.${presence}`)}
+            className={cn(styles.presenceDot, styles.presenceTone[presence])}
+          />
         </span>
 
         <span aria-hidden="true" className={styles.details}>

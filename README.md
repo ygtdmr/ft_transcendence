@@ -158,7 +158,7 @@ Two former members contributed before leaving the project:
 | Real time | WebSockets with `gorilla/websocket`, served by two gateways |
 | Messaging | RabbitMQ with publisher confirms, fed by transactional outboxes |
 | Database | PostgreSQL 17, one database and one login role per service |
-| Database access | GORM in Game Session; `pgx` with SQL in Auth, User and Stats |
+| Database access | GORM in every service that owns a database, on a `pgx` connection pool; SQL migrations with golang-migrate |
 | Entry point | nginx (unprivileged image) for TLS, static files and routing |
 | Containers | Docker and Docker Compose, started with one command |
 | API contract | Bruno collections (`bruno` branch) |
@@ -437,7 +437,7 @@ points; the remaining 4 are bonus.
 | 6 | Standard user management and authentication | Major | 2 | Yiğit, Umut, Beşir |
 | 7 | Backend as microservices | Major | 2 | Furkan, Yiğit, Berçem, Ayşe |
 | 8 | Remote authentication with OAuth 2.0 (Google) | Minor | 1 | Yiğit |
-| 9 | ORM for the database | Minor | 1 | Berçem |
+| 9 | ORM for the database | Minor | 1 | Berçem, Yiğit |
 | 10 | Multiple languages (at least three) | Minor | 1 | Yiğit |
 | 11 | Custom-made design system | Minor | 1 | Yiğit |
 | | **Total** | **7 Major + 4 Minor** | **18** | |
@@ -492,11 +492,13 @@ points; the remaining 4 are bonus.
      sign-in creates an account without a password; later sign-ins open a session for the linked account. It
      issues the same cookies as a password login.
 9. **ORM for the database**
-   - *Why:* the game has the richest data model of the project, and an ORM maps it to Go types and keeps its
-     transactions readable.
-   - *How:* Game Session (rooms, members, games, cards, history, the command ledger and the outbox) accesses
-     PostgreSQL through GORM. Its repositories use GORM models and transactions, and pass SQL through GORM for a few
-     queries such as the outbox claim. Auth, User and Stats use `pgx` with SQL.
+   - *Why:* an ORM maps each service's tables to Go types and keeps its transactions readable.
+   - *How:* all four services that own a database access PostgreSQL through GORM: Game Session (rooms, members,
+     games, cards, history, the command ledger and the outbox), Auth (accounts, sessions, refresh tokens, OAuth
+     state, provisioning and deletion), User (profiles, friends, requests, blocks, reports, deletion and the
+     outbox) and Stats (matches, counters, penalties and cleanup). Their repositories use GORM models, queries and
+     transactions on the service's `pgx` pool. PostgreSQL advisory locks and calls to SQL functions go through
+     GORM as SQL, since they have no ORM form. Each schema is owned by its SQL migrations.
 10. **Multiple languages**
     - *Why:* the team and its players speak Turkish, English and French, and a word game is played in a language.
     - *How:* the whole interface is translated into English, French and Turkish with i18next, including error
@@ -524,6 +526,7 @@ points; the remaining 4 are bonus.
   aggregation from both gateways, the transactional outbox and the account-deletion coordinator.
 - **Stats Service and Web BFF.** Match ingestion, levels and history, penalty points; the BFF that checks sessions and
   forwards REST calls.
+- **Database access.** Moved Auth, User and Stats to GORM, so every service that owns a database uses the ORM.
 - **Frontend.** The whole React application: every page and flow, the REST and socket clients with reconnection, the
   mocks, the design system, the three translations and the legal pages.
 - **Challenge.** Two members left mid-project, and their User and Stats work moved to Yiğit. Writing the contract

@@ -27,9 +27,10 @@ environment only and does not load `.env` itself.
 
 | Variable                  | Default         | Meaning                                                 |
 | ------------------------- | --------------- | ------------------------------------------------------- |
-| `DATABASE_URL`            | none, required  | `postgres://` URL. The service uses its own `stats` schema. |
+| `DATABASE_URL`            | none, required  | `postgres://` URL. Or `DATABASE_URL_FILE`, a file holding it (not both). The service uses its own `stats` schema. |
 | `PORT`                    | `8080`          | HTTP port.                                              |
 | `APP_ENV`                 | `development`   | `development`, `production` or `test`. Sets log defaults. |
+| `PUBLIC_ORIGIN` | empty | The single public origin; a cookie-authenticated `POST`, `PUT`, `PATCH` or `DELETE` from another origin is refused with `403`. Required in production. |
 | `LOG_FORMAT`, `LOG_LEVEL` | by `APP_ENV`    | `text` or `json`; `debug`, `info`, `warn` or `error`.   |
 | `MIGRATE_ON_START`        | `true`          | Apply embedded migrations at startup.                   |
 | `INTERNAL_PORT`           | `8090`          | Private listener port; must differ from `PORT`.         |

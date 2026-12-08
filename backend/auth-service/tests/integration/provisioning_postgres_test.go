@@ -142,7 +142,7 @@ func provisioningAuth(t *testing.T, pool *pgxpool.Pool, stub *userStub) *service
 		t.Fatal(err)
 	}
 
-	return service.NewAuth(repository.NewAuth(pool), testutil.TokenIssuer(t), service.WithProfileProvisioner(client))
+	return service.NewAuth(repository.NewAuth(testORM(pool)), testutil.TokenIssuer(t), service.WithProfileProvisioner(client))
 }
 
 type accountState struct {

@@ -2,7 +2,7 @@
 # Negative and least-privilege checks against the RUNNING stack (`make up` first).
 # Run with `make security-test`. Exit status is non-zero if any check fails.
 #
-# What it proves (issue #191): HTTPS only; private listeners unreachable from the
+# What it proves: HTTPS only; private listeners unreachable from the
 # ingress; each credential works for exactly one receiver and scope; injection,
 # CSRF/CORS, cookie, size and rate abuse are refused with a contract status and
 # never a 5xx; IDOR on profiles; containers run with least privilege; no secret
@@ -156,8 +156,8 @@ check "ingress cannot reach stats-service's public port" "" "$(probe "http://sta
 check "game-session is on the private and game-rest networks only" "${PROJECT}_game-rest ${PROJECT}_private " "$(nets_of game-session)"
 check "ingress cannot reach game-session's public port" "" "$(probe "http://game-session:8080/readyz")"
 
-# Game Session's room routes take the caller from X-User-Id and check no credential, so only the
-# Web BFF may reach that listener. It is bound to the address on game-rest, which only the BFF shares.
+# Game Session's room routes take the caller from X-User-Id after checking the Web BFF's service
+# credential. The listener is also bound to the address on game-rest, which only the BFF shares.
 game_rest_members=$(docker network inspect "${PROJECT}_game-rest" -f '{{range .Containers}}{{.Name}} {{end}}' | tr ' ' '\n' | grep -v '^$' | sed "s/^${PROJECT}-//; s/-1$//" | sort | tr '\n' ' ')
 check "the game-rest network holds Game Session and the Web BFF only" "game-session web-bff " "$game_rest_members"
 check "the game-rest network has no route out" "true" "$(docker network inspect "${PROJECT}_game-rest" -f '{{.Internal}}')"
@@ -173,6 +173,15 @@ check "a container on private (a gateway's position) cannot reach Game Session's
 check "... nor by its private address" "000" "$(from_net private http://172.29.11.13:8080/api/v2/rooms "${FORGED[@]}")"
 check "... nor by its game-rest address" "000" "$(from_net private http://172.29.12.13:8080/api/v2/rooms "${FORGED[@]}")"
 check "a container on game-rest (the Web BFF's position) does reach it" "200" "$(from_net game-rest http://game-session.rest:8080/readyz)"
+check "... but a forged X-User-Id without the Web BFF's credential is refused there" "401" \
+	"$(from_net game-rest http://game-session.rest:8080/api/v2/rooms "${FORGED[@]}")"
+FOREIGN_WRITE=(-X POST -H 'Content-Type: application/json' -H 'Origin: https://attacker.example' -d '{}')
+check "Auth's public listener refuses a write from a foreign origin itself" "403" \
+	"$(from_net private http://auth-service.private:8080/api/v1/auth/login "${FOREIGN_WRITE[@]}")"
+check "User Service's public listener refuses a write from a foreign origin itself" "403" \
+	"$(from_net private http://user-service.private:8080/api/v1/friends/requests "${FOREIGN_WRITE[@]}")"
+check "Stats' public listener refuses a write from a foreign origin itself" "403" \
+	"$(from_net private http://stats-service.private:8080/api/v1/users/me/matches "${FOREIGN_WRITE[@]}")"
 check "Game Session's private listener is still on private, and wants a credential" "401" "$(from_net private http://game-session.private:8081/internal/v1/memberships/1)"
 edge_members=$(docker network inspect "${PROJECT}_edge" -f '{{range .Containers}}{{.Name}} {{end}}' | tr ' ' '\n' | grep -v '^$' | sed "s/^${PROJECT}-//; s/-1$//" | sort | tr '\n' ' ')
 check "the edge network holds the ingress and only what it forwards to" "auth-service game-gateway ingress notification-gateway user-service web-bff " "$edge_members"
@@ -313,6 +322,16 @@ done
 check "no generated secret appears in any container log" "0" "$leaked"
 jwt=$(tr -d '\n' <"${SECRETS_DIR:-secrets}/jwt_secret")
 if docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "${PROJECT}-auth-service-1" | grep -qF -- "$jwt"; then bad "the signing key is not in Auth's environment (docker inspect)"; else ok "the signing key is not in Auth's environment (docker inspect)"; fi
+# Database and broker URLs carry a password, so they are mounted files (DATABASE_URL_FILE, RABBITMQ_URL_FILE).
+in_env=0
+for svc in auth-service user-service stats-service game-session game-gateway notification-gateway web-bff; do
+	env_values=$(docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "${PROJECT}-${svc}-1")
+	for f in "${SECRETS_DIR:-secrets}"/db/*.password "${SECRETS_DIR:-secrets}"/rabbitmq/*.password; do
+		value=$(tr -d '\n' <"$f")
+		if printf '%s' "$env_values" | grep -qF -- "$value"; then in_env=$((in_env + 1)); echo "        found the value of $f in the environment of $svc"; fi
+	done
+done
+check "no database or broker password is in a service's environment (docker inspect)" "0" "$in_env"
 session_value=$(awk '$6=="ft_session"{print $7}' "$JAR_A" | head -1)
 refresh_value=$(awk '$6=="ft_refresh"{print $7}' "$JAR_A" | head -1)
 if [ -n "$session_value" ] && printf '%s' "$logs" | grep -qF -- "$session_value"; then bad "session cookie value is not logged"; else ok "session cookie value is not logged"; fi

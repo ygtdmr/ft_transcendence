@@ -80,7 +80,7 @@ func TestFriendshipVerdictPostgres(t *testing.T) {
 	pool := schemaPool(t)
 	seedProfiles(t, pool, 1, 2, 3, 4, 5)
 	social := blockHandler(t, pool)
-	handler := verdictHandler(userpostgres.NewFriendshipVerdicts(pool))
+	handler := verdictHandler(userpostgres.NewFriendshipVerdicts(testORM(pool)))
 
 	befriend(t, social, 1, 2)
 	wantVerdict(t, handler, 1, 2, verdictTrue)
@@ -115,7 +115,7 @@ func TestFriendshipVerdictChecksBlocksDirectly(t *testing.T) {
 	pool := schemaPool(t)
 	seedProfiles(t, pool, 1, 2)
 	social := blockHandler(t, pool)
-	handler := verdictHandler(userpostgres.NewFriendshipVerdicts(pool))
+	handler := verdictHandler(userpostgres.NewFriendshipVerdicts(testORM(pool)))
 
 	befriend(t, social, 1, 2)
 	mustBlock(t, social, 2, 1)
@@ -133,7 +133,7 @@ func TestFriendshipVerdictChecksBlocksDirectly(t *testing.T) {
 func TestFriendshipVerdictAccessPostgres(t *testing.T) {
 	pool := schemaPool(t)
 	seedProfiles(t, pool, 1, 2)
-	handler := verdictHandler(userpostgres.NewFriendshipVerdicts(pool))
+	handler := verdictHandler(userpostgres.NewFriendshipVerdicts(testORM(pool)))
 	path := verdictPath(1, 2)
 
 	for _, tt := range []struct {
@@ -180,7 +180,7 @@ func TestFriendshipVerdictDatabaseOutage(t *testing.T) {
 	}
 	defer pool.Close()
 
-	recorder := call(verdictHandler(userpostgres.NewFriendshipVerdicts(pool)), http.MethodGet, verdictPath(1, 2), verdictCredential, "")
+	recorder := call(verdictHandler(userpostgres.NewFriendshipVerdicts(testORM(pool))), http.MethodGet, verdictPath(1, 2), verdictCredential, "")
 	if recorder.Code != http.StatusServiceUnavailable || !strings.Contains(recorder.Body.String(), "SERVICE_UNAVAILABLE") ||
 		strings.Contains(recorder.Body.String(), "active_friendship") {
 		t.Fatalf("outage = %d %s", recorder.Code, recorder.Body)

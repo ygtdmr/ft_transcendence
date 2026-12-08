@@ -29,7 +29,7 @@ func cleanupHandler(pool *pgxpool.Pool) http.Handler {
 	gin.SetMode(gin.TestMode)
 	auth := serviceauth.New(map[string][]string{"user-service": {userCredential}, "other-service": {"other-credential-0123456789"}},
 		serviceauth.Matrix{"user-service": {serviceauth.ScopeAccountCleanup}, "other-service": {"unrelated.scope"}})
-	cleanup := service.NewAccountCleanup(statspostgres.NewAccountCleanup(pool))
+	cleanup := service.NewAccountCleanup(statspostgres.NewAccountCleanup(testORM(pool)))
 
 	return server.NewInternal("0", slog.New(slog.NewTextHandler(io.Discard, nil)), controller.NewInternalCleanup(cleanup, auth)).Handler
 }
@@ -68,7 +68,7 @@ func wantStatus(t *testing.T, got *httptest.ResponseRecorder, status int, code s
 func TestAccountCleanupPostgres(t *testing.T) {
 	pool := statsPool(t)
 	mustIngest(t, newIngest(pool), matchFor(5001, "RED", []int64{1, 2}, []int64{3, 4}))
-	if _, err := service.NewPenaltyIngest(statspostgres.NewPenalties(pool)).Ingest(context.Background(), "event-1", penaltyPayload(3, 5)); err != nil {
+	if _, err := service.NewPenaltyIngest(statspostgres.NewPenalties(testORM(pool))).Ingest(context.Background(), "event-1", penaltyPayload(3, 5)); err != nil {
 		t.Fatal(err)
 	}
 	handler := cleanupHandler(pool)
@@ -142,7 +142,7 @@ func TestLateEventsCannotRecreateIdentityPostgres(t *testing.T) {
 	if !mustIngest(t, newIngest(pool), matchFor(5001, "RED", []int64{1}, []int64{3})) {
 		t.Fatal("late match was not recorded")
 	}
-	penalties := service.NewPenaltyIngest(statspostgres.NewPenalties(pool))
+	penalties := service.NewPenaltyIngest(statspostgres.NewPenalties(testORM(pool)))
 	ctx := context.Background()
 	if recorded, err := penalties.Ingest(ctx, "event-9", penaltyPayload(3, 5)); err != nil || !recorded {
 		t.Fatalf("late penalty = %v, %v", recorded, err)
@@ -170,7 +170,7 @@ func TestLateEventsCannotRecreateIdentityPostgres(t *testing.T) {
 func TestCleanupRacesIngestionPostgres(t *testing.T) {
 	pool := statsPool(t)
 	ingest := newIngest(pool)
-	penalties := service.NewPenaltyIngest(statspostgres.NewPenalties(pool))
+	penalties := service.NewPenaltyIngest(statspostgres.NewPenalties(testORM(pool)))
 	handler := cleanupHandler(pool)
 	ctx := context.Background()
 	var group sync.WaitGroup
