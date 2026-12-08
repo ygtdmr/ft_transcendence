@@ -106,12 +106,12 @@ func New(cfg config.Config, logger *slog.Logger, deps Dependencies) (*BFF, error
 		routes.Auth:  {target: cfg.Upstreams.Auth},
 		routes.User:  {target: cfg.Upstreams.User},
 		routes.Stats: {target: cfg.Upstreams.Stats},
-		routes.Game:  {target: cfg.Upstreams.Game, forwardIdentity: true},
+		routes.Game:  {target: cfg.Upstreams.Game, forwardIdentity: true, credential: cfg.GameCredential.Reveal()},
 	}
 	handlers := map[routes.Upstream]gin.HandlerFunc{}
 	for name, t := range targets {
 		handlers[name] = gin.WrapH(proxy.New(proxy.Options{
-			Name: string(name), Target: t.target, ForwardIdentity: t.forwardIdentity,
+			Name: string(name), Target: t.target, ForwardIdentity: t.forwardIdentity, Credential: t.credential,
 			Transport: deps.Transport, ResponseTimeout: cfg.UpstreamTimeout, Logger: logger,
 		}))
 	}
@@ -136,7 +136,7 @@ func New(cfg config.Config, logger *slog.Logger, deps Dependencies) (*BFF, error
 
 	// The one composed route: members from Game Session, presence from User Service.
 	rooms := presence.New(presence.Options{
-		Game: cfg.Upstreams.Game, Transport: deps.Transport, Timeout: cfg.UpstreamTimeout,
+		Game: cfg.Upstreams.Game, GameCredential: cfg.GameCredential.Reveal(), Transport: deps.Transport, Timeout: cfg.UpstreamTimeout,
 		Presence: presenceReader, Logger: logger,
 	})
 	engine.GET(routes.RoomPresencePath, csrf, authenticate, func(c *gin.Context) {
@@ -154,6 +154,7 @@ func New(cfg config.Config, logger *slog.Logger, deps Dependencies) (*BFF, error
 type proxyTarget struct {
 	target          *url.URL
 	forwardIdentity bool
+	credential      string
 }
 
 // Run serves the public listener until ctx is cancelled or it fails, then shuts

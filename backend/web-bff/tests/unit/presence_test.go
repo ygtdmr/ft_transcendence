@@ -93,6 +93,9 @@ func TestRoomPresence(t *testing.T) {
 	if req.URL.Path != "/api/v2/rooms/1001" || req.Method != http.MethodGet {
 		t.Fatalf("Game Session got %s %s, want GET /api/v2/rooms/1001", req.Method, req.URL.Path)
 	}
+	if req.Header.Get("Authorization") != "Bearer "+gameCredential {
+		t.Fatalf("Game Session Authorization = %q, want the BFF's credential", req.Header.Get("Authorization"))
+	}
 	if req.Header.Get("X-User-Id") != "42" || req.Header.Get("Cookie") != "" || req.Header.Get("X-Request-ID") == "" {
 		t.Fatalf("Game Session headers: X-User-Id=%q Cookie=%q X-Request-ID=%q, want the session's user 42, no cookie and a request id",
 			req.Header.Get("X-User-Id"), req.Header.Get("Cookie"), req.Header.Get("X-Request-ID"))

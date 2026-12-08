@@ -24,21 +24,21 @@ import (
 )
 
 func createServers(cfg config.Config, handler *rest.Handler, log *slog.Logger) (*http.Server, *http.Server) {
-	server := &http.Server{
-		Addr:              cfg.PublicAddress(),
-		Handler:           handler.Routes(),
-		ReadHeaderTimeout: 5 * time.Second,
-	}
-
 	serviceScopes := map[string][]string{
 		"auth-service": {"membership.read", "session.departure"},
 		"user-service": {"membership.read", "account.cleanup"},
 		"game-gateway": {"room.socket"},
+		"web-bff":      {"room.rest"},
 	}
 	if len(cfg.ServiceTokens) == 0 {
-		log.Warn("no service credential files configured, internal API will reject every caller")
+		log.Warn("no service credential files configured, every room and internal route will reject every caller")
 	}
 	access := rest.NewServiceAccessCheck(cfg.ServiceTokens, serviceScopes)
+	server := &http.Server{
+		Addr:              cfg.PublicAddress(),
+		Handler:           handler.Routes(access),
+		ReadHeaderTimeout: 5 * time.Second,
+	}
 	internal := &http.Server{
 		Addr:              cfg.InternalAddress(),
 		Handler:           handler.InternalRoutes(access),

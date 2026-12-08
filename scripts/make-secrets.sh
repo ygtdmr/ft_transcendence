@@ -75,6 +75,7 @@ for pair in \
 	user-service-to-auth-service \
 	web-bff-to-auth-service \
 	web-bff-to-user-service \
+	web-bff-to-game-session \
 	user-service-to-game-gateway \
 	user-service-to-notification-gateway \
 	user-service-to-stats-service \

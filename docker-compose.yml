@@ -311,23 +311,25 @@ services:
       AUTH_SERVICE_CREDENTIAL_FILE: /run/secrets/auth-service-to-game-session
       USER_SERVICE_CREDENTIAL_FILE: /run/secrets/user-service-to-game-session
       GAME_GATEWAY_CREDENTIAL_FILE: /run/secrets/game-gateway-to-game-session
+      WEB_BFF_CREDENTIAL_FILE: /run/secrets/web-bff-to-game-session
       USER_SERVICE_INTERNAL_URL: http://user-service.private:8081
       GAME_TO_USER_SERVICE_CREDENTIAL_FILE: /run/secrets/game-session-to-user-service
     secrets:
       - auth-service-to-game-session
       - user-service-to-game-session
       - game-gateway-to-game-session
+      - web-bff-to-game-session
       - game-session-to-user-service
       - rabbitmq-account-game-session
     depends_on:
       postgres: {condition: service_healthy}
       game-migrate: {condition: service_completed_successfully}
       rabbitmq: {condition: service_healthy}
-    # Not on edge. Its public listener takes the caller from X-User-Id, so it must
-    # answer only the Web BFF, which sets the header from a validated session. That
-    # listener is bound to the game-rest address, which only the BFF shares; the
-    # gateways, Auth and User reach the private listener on private and find nothing
-    # on 8080 there.
+    # Not on edge. Its public listener takes the caller from X-User-Id, and only from
+    # the Web BFF: every room route wants the BFF's credential (scope room.rest), and the
+    # BFF sets the header from a validated session. The listener is also bound to the
+    # game-rest address, which only the BFF shares; the gateways, Auth and User reach the
+    # private listener on private and find nothing on 8080 there.
     networks:
       private:
         ipv4_address: 172.29.11.13
@@ -359,9 +361,12 @@ services:
       USER_PUBLIC_URL: http://user-service.private:8080
       STATS_PUBLIC_URL: http://stats-service.private:8080
       GAME_PUBLIC_URL: http://game-session.rest:8080
+      # Sent as a Bearer credential with every Game Session room request (scope room.rest).
+      GAME_SERVICE_OUTBOUND_CREDENTIAL_FILE: /run/secrets/web-bff-to-game-session
     secrets:
       - web-bff-to-auth-service
       - web-bff-to-user-service
+      - web-bff-to-game-session
     depends_on:
       - auth-service
     networks:
@@ -502,6 +507,7 @@ secrets:
   google_client_secret:      {file: ./secrets/google_client_secret}
   web-bff-to-auth-service:                {file: ./secrets/credentials/web-bff-to-auth-service}
   web-bff-to-user-service:                {file: ./secrets/credentials/web-bff-to-user-service}
+  web-bff-to-game-session:                {file: ./secrets/credentials/web-bff-to-game-session}
   auth-service-to-user-service:          {file: ./secrets/credentials/auth-service-to-user-service}
   auth-service-to-game-session:           {file: ./secrets/credentials/auth-service-to-game-session}
   auth-service-to-game-gateway:           {file: ./secrets/credentials/auth-service-to-game-gateway}

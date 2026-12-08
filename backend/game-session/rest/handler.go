@@ -41,16 +41,20 @@ func NewHandler(svc *service.RoomService, actions *roomaction.Handler, commands 
 	}
 }
 
-func (h *Handler) Routes() http.Handler {
+// Routes serves the public room routes. Only a caller holding the room.rest
+// scope (the Web BFF) may use them: it sets X-User-Id from a session it has
+// validated, so the header is trusted only after the caller's credential is.
+func (h *Handler) Routes(access *ServiceAccessCheck) http.Handler {
 	router := gin.New()
 	router.Use(ginhttp.Trace(), ginhttp.AccessLog(h.log), gin.Recovery())
 	router.GET("/healthz", h.health)
 	router.GET("/readyz", h.ready)
-	router.POST("/api/v2/rooms", h.createRoom)
-	router.GET("/api/v2/rooms/lookup/:room_code", h.lookupRoom)
-	router.GET("/api/v2/rooms/:room_id", h.roomSnapshot)
-	router.POST("/api/v2/rooms/:room_id/members", h.joinRoom)
-	router.DELETE("/api/v2/rooms/:room_id/members/me", h.leaveRoom)
+	rooms := router.Group("/api/v2/rooms", access.RequireScope("room.rest"))
+	rooms.POST("", h.createRoom)
+	rooms.GET("/lookup/:room_code", h.lookupRoom)
+	rooms.GET("/:room_id", h.roomSnapshot)
+	rooms.POST("/:room_id/members", h.joinRoom)
+	rooms.DELETE("/:room_id/members/me", h.leaveRoom)
 	return router
 }
 

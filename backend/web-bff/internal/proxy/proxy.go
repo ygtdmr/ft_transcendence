@@ -5,9 +5,11 @@
 //
 //   - headers that could carry a client-chosen identity or credential
 //     (Authorization, Proxy-Authorization, X-User-Id, X-Session-Id) are removed;
-//   - for Game Session, which trusts X-User-Id from its caller, the BFF sets
-//     X-User-Id to the user of the validated session and removes every cookie,
-//     because Game Session never needs the browser's credentials;
+//   - for Game Session, which trusts X-User-Id only from a caller holding the
+//     BFF's service credential, the BFF sets X-User-Id to the user of the
+//     validated session, sends its credential as a Bearer Authorization and
+//     removes every cookie, because Game Session never needs the browser's
+//     credentials;
 //   - X-Request-ID and Traceparent are set from this request's context, and
 //     X-Forwarded-For gains the address the BFF received the request from.
 //
@@ -47,6 +49,9 @@ type Options struct {
 	// ForwardIdentity sets X-User-Id from the validated session and removes the
 	// browser's cookies. It requires identity.Authenticate to have run.
 	ForwardIdentity bool
+	// Credential, when set, is sent as a Bearer Authorization: the BFF's own
+	// service credential for the target, never the browser's.
+	Credential string
 	// Transport sends the request; nil uses a transport with ResponseTimeout.
 	Transport http.RoundTripper
 	// ResponseTimeout bounds the wait for the service's response headers.
@@ -74,6 +79,9 @@ func New(opts Options) http.Handler {
 			forwardedFor(pr)
 			for _, name := range strippedHeaders {
 				pr.Out.Header.Del(name)
+			}
+			if opts.Credential != "" {
+				pr.Out.Header.Set("Authorization", "Bearer "+opts.Credential)
 			}
 			if opts.ForwardIdentity {
 				pr.Out.Header.Del("Cookie")

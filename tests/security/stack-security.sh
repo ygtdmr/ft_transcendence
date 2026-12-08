@@ -156,8 +156,8 @@ check "ingress cannot reach stats-service's public port" "" "$(probe "http://sta
 check "game-session is on the private and game-rest networks only" "${PROJECT}_game-rest ${PROJECT}_private " "$(nets_of game-session)"
 check "ingress cannot reach game-session's public port" "" "$(probe "http://game-session:8080/readyz")"
 
-# Game Session's room routes take the caller from X-User-Id and check no credential, so only the
-# Web BFF may reach that listener. It is bound to the address on game-rest, which only the BFF shares.
+# Game Session's room routes take the caller from X-User-Id after checking the Web BFF's service
+# credential. The listener is also bound to the address on game-rest, which only the BFF shares.
 game_rest_members=$(docker network inspect "${PROJECT}_game-rest" -f '{{range .Containers}}{{.Name}} {{end}}' | tr ' ' '\n' | grep -v '^$' | sed "s/^${PROJECT}-//; s/-1$//" | sort | tr '\n' ' ')
 check "the game-rest network holds Game Session and the Web BFF only" "game-session web-bff " "$game_rest_members"
 check "the game-rest network has no route out" "true" "$(docker network inspect "${PROJECT}_game-rest" -f '{{.Internal}}')"
@@ -173,6 +173,8 @@ check "a container on private (a gateway's position) cannot reach Game Session's
 check "... nor by its private address" "000" "$(from_net private http://172.29.11.13:8080/api/v2/rooms "${FORGED[@]}")"
 check "... nor by its game-rest address" "000" "$(from_net private http://172.29.12.13:8080/api/v2/rooms "${FORGED[@]}")"
 check "a container on game-rest (the Web BFF's position) does reach it" "200" "$(from_net game-rest http://game-session.rest:8080/readyz)"
+check "... but a forged X-User-Id without the Web BFF's credential is refused there" "401" \
+	"$(from_net game-rest http://game-session.rest:8080/api/v2/rooms "${FORGED[@]}")"
 check "Game Session's private listener is still on private, and wants a credential" "401" "$(from_net private http://game-session.private:8081/internal/v1/memberships/1)"
 edge_members=$(docker network inspect "${PROJECT}_edge" -f '{{range .Containers}}{{.Name}} {{end}}' | tr ' ' '\n' | grep -v '^$' | sed "s/^${PROJECT}-//; s/-1$//" | sort | tr '\n' ' ')
 check "the edge network holds the ingress and only what it forwards to" "auth-service game-gateway ingress notification-gateway user-service web-bff " "$edge_members"

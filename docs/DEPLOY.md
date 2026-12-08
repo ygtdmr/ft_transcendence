@@ -93,13 +93,14 @@ docker compose exec rabbitmq rabbitmqctl list_queues name messages
 - `edge` holds the ingress, the Web BFF, both gateways, User Service (avatar files) and Auth (Google sign-in
   needs a route out). Stats and Game Session are not on it: their public listeners answer the Web BFF, and the
   ingress cannot reach them at all. The BFF reaches Stats as `stats-service.private:8080`.
-- **Game Session's public listener is reachable from the Web BFF only.** Its room routes take the caller from the
-  `X-User-Id` header and check no credential (decision on #304, recorded in #305): the header is trustworthy only if
-  nobody but the BFF can send it. The gateways must reach Game Session's private listener, so they share `private`
-  with it, and a listener bound to every interface would be open to them too. `PUBLIC_HOST` binds the public
-  listener to Game Session's address on `game-rest`, a network that holds the BFF and Game Session and nothing else
-  (the private listener binds `INTERNAL_HOST` on `private`, as everywhere). `make security-test` proves it: a
-  container on `private` gets no connection to port 8080 by name or by address, and a container on `game-rest` does.
+- **Game Session's public listener answers the Web BFF only.** Its room routes take the caller from the
+  `X-User-Id` header, and only from a request that carries the BFF's service credential (scope `room.rest`,
+  `secrets/credentials/web-bff-to-game-session`); any other request is `401 SERVICE_UNAUTHENTICATED`. The network
+  adds a second line: the gateways must reach Game Session's private listener, so they share `private` with it, and
+  `PUBLIC_HOST` binds the public listener to Game Session's address on `game-rest`, a network that holds the BFF and
+  Game Session and nothing else (the private listener binds `INTERNAL_HOST` on `private`, as everywhere).
+  `make security-test` proves both: a container on `private` gets no connection to port 8080 by name or by address,
+  and a container on `game-rest` reaches it but is refused without the credential.
 - Every service binds its private listener to its own `private` address (`INTERNAL_HOST`), so the ingress cannot
   connect to it even though it shares `edge` with four of them (`make security-test` checks all four).
 - Auth trusts two proxies for the client address (`TRUSTED_PROXIES`): the ingress, which overwrites
@@ -333,7 +334,6 @@ replaced by a stub in Auth's tests, and the full flow is checked by hand in a br
 | --- | --- | --- |
 | Game Session's relay assumes a single instance (#171) | The claim is atomic, so no row is sent twice, but two instances could publish consecutive batches of the same room interleaved; a second instance would need the claim extended to whole rooms. After a publish error the other rows of that batch stay claimed for up to 30 s, so an event the room produces in that window can overtake them. A broker outage does not increase `attempts`; rows wait and `last_error` shows the broker error, and it stays set after the row is published. A row whose payload is permanently bad (10 `Body()` failures) is parked with `attempts = 10` and `last_error` set; to replay it after fixing the root cause: `UPDATE outbox_events SET attempts = 0, last_error = NULL WHERE event_id = '<id>';` | BercemES, zehraxaa |
 | Results screen after a long RabbitMQ outage (#171) | The post-game window (60 s) counts from the end of the game, and consumers reconnect to RabbitMQ every 30 s. After an outage of more than about a minute, `room.post_game.started` and the `POST_GAME_TIMEOUT` close arrive together and players return to the lobby without the results screen. Stats still records the match. | BercemES |
-| Game Session trusts `X-User-Id` on its public listener, with no service credential (decision on #304, option A) | Isolation holds the line: only the Web BFF can connect (`PUBLIC_HOST` on `game-rest`, see Networks), and `make security-test` checks it. What it does not cover is the Web BFF itself: a compromised BFF could act as any user in the room routes. If that is not acceptable later, the BFF sends a credential and Game Session checks it with its existing `RequireScope`. `PUBLIC_HOST` is a Game Session change that the stack depends on. | ygtdmr (BFF), BercemES (Game Session) |
 | REST services have not adopted the shared origin guard (#2) | The ingress enforces the contract's cross-site rule; the services behind it do not. | service owners |
 | `DATABASE_URL` and `RABBITMQ_URL` come from the environment (#157 F4) | Visible to anyone who can run `docker inspect` on the host. Auth's signing key and Google secret are files since #303; User, Stats and Game Session have no `_FILE` form for the database URL yet. | service owners |
 | One instance of each service | The Game Gateway contract assumes a single instance. | contract |
