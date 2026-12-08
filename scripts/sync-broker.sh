@@ -1,6 +1,6 @@
 #!/bin/sh
 # Brings the running broker up to date with deploy/rabbitmq/ and checks that it is
-# (issue #190). `make up` runs it after starting the stack.
+#. `make up` runs it after starting the stack.
 #
 # The broker imports its definitions and creates its accounts when it starts, but
 # `make up` does not restart a broker whose Compose settings did not change: after a

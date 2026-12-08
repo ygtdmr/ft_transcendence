@@ -1,6 +1,6 @@
 package gatewayauth_test
 
-// Proof, on the running stack, of what #194 asks: the Game Gateway and the
+// Proof, on the running stack, that the Game Gateway and the
 // Notification Gateway admit only a cookie-authenticated, same-origin, valid
 // session (and, for rooms, a member), and a revoked session loses every socket
 // and every REST call while unrelated sessions carry on.

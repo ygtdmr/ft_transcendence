@@ -126,9 +126,9 @@ func skStart(t *testing.T, values map[string]string, logs io.Writer) (cancel fun
 	}
 }
 
-// TestSkeletonStartsIndependentlyWithValidConfiguration covers the #83
-// criterion "each service can start independently with valid configuration"
-// on the template every service copies.
+// TestSkeletonStartsIndependentlyWithValidConfiguration checks that the
+// template every service copies starts independently with a valid
+// configuration.
 func TestSkeletonStartsIndependentlyWithValidConfiguration(t *testing.T) {
 	publicPort, internalPort := skFreePort(t), skFreePort(t)
 	logs := &skBuffer{}

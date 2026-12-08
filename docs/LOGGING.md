@@ -1,7 +1,7 @@
 # Operational logging
 
 How the backend services log, measured on the running stack (`make up`). This is the operational log only:
-debugging output on stdout. The security-audit trail is a separate record with its own policy (#161) and is never
+debugging output on stdout. The security-audit trail is a separate record with its own retention (below) and is never
 turned off by a log level. No ELK, Prometheus or Grafana is used.
 
 ## Settings
@@ -13,7 +13,7 @@ turned off by a log level. No ELK, Prometheus or Grafana is used.
 | `LOG_LEVEL` | `debug`, `info`, `warn`, `error` | by environment | Auth, User, Stats, both gateways |
 
 The stack runs every service except Game Session with `APP_ENV=production`, so their logs are JSON on stdout. Game
-Session (on the shared logger since #322) reads none of the three settings: it always logs JSON at the `info` level.
+Session (on the shared logger) reads none of the three settings: it always logs JSON at the `info` level.
 Containers never write a log file; Docker keeps stdout (`json-file`, 3 files of 10 MB per container).
 
 ## Fields
@@ -42,18 +42,18 @@ no session or refresh cookie value appears in any container log after a full run
 
 | Gap | Effect | Fix | Owner |
 | --- | --- | --- | --- |
-| Game Session logs through the shared logger (#322) but ignores the settings | Its records carry `service` and `request_id` and are redacted like the others, but have no `environment` field and it ignores `APP_ENV`, `LOG_FORMAT` and `LOG_LEVEL`: always JSON at `info`. | Read the three settings with `shared/config`, as the other services do. | BercemES |
+| Game Session logs through the shared logger but ignores the settings | Its records carry `service` and `request_id` and are redacted like the others, but have no `environment` field and it ignores `APP_ENV`, `LOG_FORMAT` and `LOG_LEVEL`: always JSON at `info`. | Read the three settings with `shared/config`, as the other services do. | BercemES |
 | The 14-day limit holds only while `make prune-logs` is scheduled | Nothing runs it by itself. If nobody does, a quiet service keeps its logs until its container is next recreated, and only the size bound (3 files of 10 MB per container) applies. | Run it daily from cron or a systemd timer (example below). | whoever operates the stack |
-| Request-id propagation to asynchronous messages | `shared/rabbitmq` (#297) has `Inject` and `ContextFrom` for the header, but no service calls them: Game Session's relay publishes without a request id, its consumers (Stats, Game Gateway) do not read one, and User Service does not publish yet (#141). | Call `Inject` when publishing and `ContextFrom` when consuming. | zehraxaa |
+| Request-id propagation to asynchronous messages | `shared/rabbitmq` has `Inject` and `ContextFrom` for the header, but no service calls them: Game Session's and User Service's relays publish without a request id, and their consumers (Stats, Game Gateway, Notification Gateway) do not read one. | Call `Inject` when publishing and `ContextFrom` when consuming. | zehraxaa |
 
 ## Retention
 
-Approved on #161 (ygtdmr 2026-11-28, BercemES 2026-11-29):
+The agreed limits:
 
 - **Operational logs** (this document): at most 14 days. They are Docker-rotated stdout and are never shipped to a
   central store.
-- **Audit records** (a separate trail, implemented by #6): 90 days, deleted by a daily cleanup in the audit service.
-  When an account deletion completes, the deleted user's ids in audit rows become a keyed pseudonym.
+- **Audit records** (a separate trail): 90 days, deleted by a daily cleanup; when an account deletion completes, the
+  deleted user's ids in audit rows become a keyed pseudonym. No service in this repository writes audit records yet.
 
 ### How the 14 days are enforced
 

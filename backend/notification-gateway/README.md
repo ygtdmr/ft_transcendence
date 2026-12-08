@@ -70,12 +70,10 @@ instance (`internal/events`).
   sockets work without it, and clients read the REST lists again after every `notifications.ready`.
   While the broker is down or `user.events` does not exist, the log says `user_event_consumer_disconnected`.
 
-## Not done yet
+## Limits
 
-- **Publisher.** Nothing publishes to `user.events` yet: the exchange belongs to the topology (#189) and
-  the RabbitMQ implementation of User Service's `EventPublisher` to #141. Until both exist no event flows.
+- **Publisher.** User Service's outbox relay publishes to `user.events`; this gateway only consumes.
 - **Multi-instance revocation** relies on Auth notifying every instance (contract assumes one).
-- **Contract work:** the Bruno request file for `session.revocation.notify`.
 
 ## Configuration
 
