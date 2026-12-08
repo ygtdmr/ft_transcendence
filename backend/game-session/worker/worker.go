@@ -15,12 +15,13 @@ type GraceMember struct {
 }
 
 type Due struct {
-	CountdownRooms []int64
-	TurnRooms      []int64
-	StaffingRooms  []int64
-	PostGameRooms  []int64
-	CloseRooms     []int64
-	GraceMembers   []GraceMember
+	CountdownRooms     []int64
+	CountdownTickRooms []int64
+	TurnRooms          []int64
+	StaffingRooms      []int64
+	PostGameRooms      []int64
+	CloseRooms         []int64
+	GraceMembers       []GraceMember
 }
 
 type DeadlineStore interface {
@@ -60,6 +61,9 @@ func (w *Worker) Tick(now time.Time) {
 	}
 	for _, roomID := range due.CountdownRooms {
 		w.runDeadline(roomaction.DeadlineStartGame, roomID, 0, now)
+	}
+	for _, roomID := range due.CountdownTickRooms {
+		w.runDeadline(roomaction.DeadlineCountdownTick, roomID, 0, now)
 	}
 	for _, roomID := range due.TurnRooms {
 		w.runDeadline(roomaction.DeadlineExpireTurn, roomID, 0, now)
