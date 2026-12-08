@@ -14,11 +14,25 @@ type DeadlineKind string
 
 const (
 	DeadlineStartGame      DeadlineKind = "start_game"
+	DeadlineCountdownTick  DeadlineKind = "countdown_tick"
 	DeadlineExpireTurn     DeadlineKind = "expire_turn"
 	DeadlineExpireStaffing DeadlineKind = "expire_staffing"
 	DeadlineExpireGrace    DeadlineKind = "expire_grace"
 	DeadlineExpirePostGame DeadlineKind = "expire_post_game"
 )
+
+func (handler *Handler) countdownTick(tx service.RoomStore, roomID int64, now time.Time) (Outcome, error) {
+	context, err := handler.beforeAction(tx, roomID, 0, now)
+	if err != nil {
+		return Outcome{}, err
+	}
+	countdown := context.beforeState.room.Countdown(now)
+	if countdown == nil || countdown.SecondsRemaining == 3 {
+		return handler.complete(tx, context, actionResult{})
+	}
+	event := eventDraft{eventType: "room.countdown.tick", payload: map[string]any{"seconds_remaining": countdown.SecondsRemaining}}
+	return handler.complete(tx, context, actionResult{events: []eventDraft{event}})
+}
 
 func (handler *Handler) startGame(tx service.RoomStore, roomID int64, now time.Time) (Outcome, error) {
 	context, err := handler.beforeAction(tx, roomID, 0, now)
@@ -32,8 +46,9 @@ func (handler *Handler) startGame(tx service.RoomStore, roomID int64, now time.T
 	if err != nil {
 		return Outcome{}, err
 	}
+	tick := eventDraft{eventType: "room.countdown.tick", payload: map[string]any{"seconds_remaining": 0}}
 	event := eventDraft{eventType: "game.started", roomViewForRecipient: true}
-	return handler.complete(tx, context, actionResult{events: []eventDraft{event}, after: after, afterView: afterView})
+	return handler.complete(tx, context, actionResult{events: []eventDraft{tick, event}, after: after, afterView: afterView})
 }
 
 func (handler *Handler) expireTurn(tx service.RoomStore, roomID int64, now time.Time) (Outcome, error) {
@@ -157,6 +172,8 @@ func (handler *Handler) expirePostGame(tx service.RoomStore, roomID int64, now t
 
 func (handler *Handler) RunDeadline(tx service.RoomStore, kind DeadlineKind, roomID int64, userID int64, now time.Time) (Outcome, error) {
 	switch kind {
+	case DeadlineCountdownTick:
+		return handler.countdownTick(tx, roomID, now)
 	case DeadlineStartGame:
 		return handler.startGame(tx, roomID, now)
 	case DeadlineExpireTurn:

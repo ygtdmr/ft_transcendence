@@ -321,6 +321,35 @@ func TestStartGameDeadlineSendsEachMemberTheirOwnBoard(t *testing.T) {
 	}
 }
 
+func TestCountdownTickDeadlineSendsSecondsRemaining(t *testing.T) {
+	h := newHarness(t)
+	roomID := readyRoom(t, h, nil)
+
+	// Still 3 seconds left: the started event already carries 3, so no tick is sent.
+	if _, err := h.run(func(tx service.RoomStore) (roomaction.Outcome, error) {
+		return h.actions.RunDeadline(tx, roomaction.DeadlineCountdownTick, roomID, 0, now.Add(100*time.Millisecond))
+	}); err != nil {
+		t.Fatalf("tick at 3: %v", err)
+	}
+	if n := countEvents(eventsAfter(t, h, roomID, 0), "room.countdown.tick"); n != 0 {
+		t.Fatalf("tick at 3 sent %d events, want 0", n)
+	}
+
+	// 1.5 seconds later: 2 seconds left, every member gets one tick.
+	if _, err := h.run(func(tx service.RoomStore) (roomaction.Outcome, error) {
+		return h.actions.RunDeadline(tx, roomaction.DeadlineCountdownTick, roomID, 0, now.Add(1500*time.Millisecond))
+	}); err != nil {
+		t.Fatalf("tick at 2: %v", err)
+	}
+	events := eventsAfter(t, h, roomID, 0)
+	if n := countEvents(events, "room.countdown.tick"); n != 4 {
+		t.Fatalf("tick at 2 sent %d events, want 4", n)
+	}
+	if got := payloadOf(t, events, "room.countdown.tick")["seconds_remaining"]; got != float64(2) {
+		t.Fatalf("seconds_remaining = %v, want 2", got)
+	}
+}
+
 func TestExpireTurnDeadlineChangesTurnOnlyWhenTimerRanOut(t *testing.T) {
 	h := newHarness(t)
 	timer := room.OneMinute
