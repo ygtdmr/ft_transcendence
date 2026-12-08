@@ -92,8 +92,8 @@ func TestEventConsumerRabbitMQ(t *testing.T) {
 	publish(t, channel, queue, []byte(`not an envelope`))
 	publish(t, channel, queue, envelope("e-bad-1", "match.finalized", []byte(`{"game_id":5003}`)))
 
-	handler := consumer.NewHandler(service.NewMatchIngest(statspostgres.NewMatches(pool)),
-		service.NewPenaltyIngest(statspostgres.NewPenalties(pool)))
+	handler := consumer.NewHandler(service.NewMatchIngest(statspostgres.NewMatches(testORM(pool))),
+		service.NewPenaltyIngest(statspostgres.NewPenalties(testORM(pool))))
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	runner := consumer.NewRunner(rabbitmq.Config{URL: brokerURL, Name: "stats-test"}, queue, handler, logger).
 		WithRetryDelay(10 * time.Millisecond)

@@ -39,16 +39,21 @@ func setup(ctx context.Context, cfg config.Config, logger *slog.Logger) ([]*http
 		return nil, nil, err
 	}
 	logger.InfoContext(ctx, "PostgreSQL connection established")
+	db, err := statspostgres.NewORM(pool)
+	if err != nil {
+		pool.Close()
+		return nil, nil, err
+	}
 
 	health := controller.NewHealth(service.NewHealth(statspostgres.NewHealth(pool)))
 
-	reads := service.NewStatsReads(statspostgres.NewStatsReads(pool))
+	reads := service.NewStatsReads(statspostgres.NewStatsReads(db))
 	auth := serviceauth.New(cfg.CallerCredentials, serviceauth.DefaultMatrix())
 	if len(cfg.CallerCredentials) == 0 {
 		logger.WarnContext(ctx, "no service credentials configured; private routes accept no caller")
 	}
 	internal := server.NewInternal(cfg.InternalAddress(), logger, controller.NewInternalStats(reads, auth),
-		controller.NewInternalCleanup(service.NewAccountCleanup(statspostgres.NewAccountCleanup(pool)), auth))
+		controller.NewInternalCleanup(service.NewAccountCleanup(statspostgres.NewAccountCleanup(db)), auth))
 
 	var public []server.RouteRegistrar
 	if cfg.AuthInternalURL != "" {
@@ -64,8 +69,8 @@ func setup(ctx context.Context, cfg config.Config, logger *slog.Logger) ([]*http
 
 	cleanup := pool.Close
 	if cfg.BrokerURL != "" {
-		handler := consumer.NewHandler(service.NewMatchIngest(statspostgres.NewMatches(pool)),
-			service.NewPenaltyIngest(statspostgres.NewPenalties(pool)))
+		handler := consumer.NewHandler(service.NewMatchIngest(statspostgres.NewMatches(db)),
+			service.NewPenaltyIngest(statspostgres.NewPenalties(db)))
 		runner := consumer.NewRunner(rabbitmq.Config{URL: cfg.BrokerURL, Name: "stats-service"}, cfg.EventsQueue,
 			handler, logger)
 		cleanup = startConsumer(ctx, runner, cleanup)

@@ -126,7 +126,7 @@ func mustIngest(t *testing.T, ingest *service.MatchIngest, match service.MatchFi
 }
 
 func newIngest(pool *pgxpool.Pool) *service.MatchIngest {
-	return service.NewMatchIngest(statspostgres.NewMatches(pool))
+	return service.NewMatchIngest(statspostgres.NewMatches(testORM(pool)))
 }
 
 // TestIngestRecordsMatchPostgres checks one match on real records.
@@ -246,7 +246,7 @@ func TestRecordRollsBackPostgres(t *testing.T) {
 	match := matchFor(5001, "RED", []int64{1, 2}, []int64{3})
 	match.Players[2].Team = "INVALID"
 
-	if _, err := statspostgres.NewMatches(pool).RecordFinalizedMatch(context.Background(), match); err == nil {
+	if _, err := statspostgres.NewMatches(testORM(pool)).RecordFinalizedMatch(context.Background(), match); err == nil {
 		t.Fatal("the invalid row was stored")
 	}
 	for _, table := range []string{"matches", "match_participants", "user_stats"} {
