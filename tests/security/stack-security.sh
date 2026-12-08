@@ -11,6 +11,11 @@
 # Everything it sends is aimed at the local stack and uses throwaway accounts.
 set -u
 
+# The ingress address and port come from the environment or, as Compose reads them, from .env.
+env_value() { grep -E "^$1=" .env 2>/dev/null | tail -n 1 | cut -d= -f2-; }
+INGRESS_PORT=${INGRESS_PORT:-$(env_value INGRESS_PORT)}
+INGRESS_BIND=${INGRESS_BIND:-$(env_value INGRESS_BIND)}
+INGRESS_BIND=${INGRESS_BIND:-127.0.0.1}
 BASE=${BASE:-https://localhost:${INGRESS_PORT:-8443}}
 COMPOSE=${COMPOSE:-docker compose}
 PROJECT=${PROJECT:-ft-transcendence}
@@ -55,7 +60,11 @@ ID_B=$(register "sec_b_$SUFFIX" "$JAR_B")
 section "1. Transport: HTTPS only, modern TLS, security headers"
 published=$($COMPOSE ps --format '{{.Service}} {{.Publishers}}' 2>/dev/null | grep -c '0.0.0.0\|127.0.0.1')
 check "exactly one service publishes a host port" "1" "$published"
-check "the published port is bound to loopback only" "0" "$($COMPOSE ps --format '{{.Publishers}}' | grep -c '0\.0\.0\.0')"
+if [ "$INGRESS_BIND" = "127.0.0.1" ]; then
+  check "the published port is bound to loopback only" "0" "$($COMPOSE ps --format '{{.Publishers}}' | grep -c '0\.0\.0\.0')"
+else
+  check "the published port is bound to INGRESS_BIND ($INGRESS_BIND)" "1" "$($COMPOSE ps --format '{{.Publishers}}' | grep -cF "$INGRESS_BIND:")"
+fi
 plain=$(curl -s --max-time 10 -o /dev/null -w '%{http_code}' "http://localhost:${BASE##*:}/api/v1/auth/session")
 check "plain HTTP to the TLS port is refused (400)" "400" "$plain"
 edge_curl() { docker run --rm --network "${PROJECT}_edge" "$CURL_IMAGE" -sk --max-time 10 "$@" 2>/dev/null; }
