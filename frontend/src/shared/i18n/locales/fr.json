@@ -510,7 +510,7 @@
 			"host": "Hôte",
 			"hostSuffix": ", hôte",
 			"youSuffix": ", vous",
-			"card": "{{username}}{{you}}{{host}} : {{role}}, {{status}}",
+			"card": "{{username}}{{you}}{{host}} : {{role}}, {{status}}, {{presence}}",
 			"role": {
 				"SPYMASTER": "Maître-espion",
 				"OPERATIVE": "Agent",
@@ -572,7 +572,12 @@
 				"languageHostOnly": "Seul l'hôte du salon peut changer la langue du salon.",
 				"language": "Cette langue n'est pas disponible. Choisissez-en une dans la liste."
 			},
-			"unseated": "Choisissent une place"
+			"unseated": "Choisissent une place",
+			"presence": {
+				"ONLINE": "en ligne",
+				"OFFLINE": "hors ligne",
+				"UNKNOWN": "présence inconnue"
+			}
 		},
 		"recovery": {
 			"notMember": "Tu ne fais plus partie de ce salon.",

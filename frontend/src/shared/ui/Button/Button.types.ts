@@ -14,7 +14,7 @@ export type ButtonVariant =
 
 /**
  * `fill` is the solid button, `outline` the bordered one, `text` the label-only one and
- * `link` a label that underlines on hover, for a quiet action such as Change or Spectate.
+ * `link` a label that underlines on hover, for a quiet action such as Change.
  */
 export type ButtonTheme = 'fill' | 'outline' | 'text' | 'link';
 

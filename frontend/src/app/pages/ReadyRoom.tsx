@@ -15,6 +15,7 @@ import {
 } from '@features/room/components/SetupPanel';
 import { TeamPanel, UnseatedMembers } from '@features/room/components/TeamPanel';
 import { useKickMember } from '@features/room/hooks/useKickMember';
+import { useRoomPresence } from '@features/room/hooks/useRoomPresence';
 import { useRoomSetup } from '@features/room/hooks/useRoomSetup';
 import {
   findMember,
@@ -26,7 +27,7 @@ import {
   setupLocked,
 } from '@features/room/model/readyRoom';
 import { useRoomStore } from '@features/room/store/roomStore';
-import { useConnectionStore, useSessionStore } from '@shared/stores';
+import { useSessionStore } from '@shared/stores';
 import type { Room, RoomMember } from '@shared/types';
 import { Button, Icon, Toast, ToastStack } from '@shared/ui';
 import { cn } from '@shared/utils';
@@ -100,10 +101,10 @@ function CountdownCancelledNotice() {
 export function ReadyRoom({ room, onLeave }: { room: Room; onLeave: () => void }) {
   const { t } = useTranslation();
   const userId = useSessionStore((state) => state.user?.user_id);
-  const socketOpen = useConnectionStore((state) => state.room.status === 'OPEN');
   const secondsRemaining = useRoomStore((state) => state.secondsRemaining);
   const setup = useRoomSetup();
   const kick = useKickMember();
+  const presenceOf = useRoomPresence(room.room_id);
   const [setupOpen, setSetupOpen] = useState(false);
 
   const me: RoomMember | null = findMember(room, userId);
@@ -115,7 +116,7 @@ export function ReadyRoom({ room, onLeave }: { room: Room; onLeave: () => void }
   const phase = roomPhase(room);
   const locked = setupLocked(room);
   const onKick = userId !== undefined && room.host_user_id === userId ? kick.request : undefined;
-  const member = { avatarFor, selfId: userId, selfOnline: socketOpen, onKick };
+  const member = { avatarFor, selfId: userId, presenceOf, onKick };
 
   // The countdown locks the setup, so a dialog left open would only offer dead controls.
   useEffect(() => {

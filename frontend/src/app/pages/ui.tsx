@@ -173,7 +173,7 @@ export function UIElements() {
             This room code does not exist.
           </Alert>
           <Alert tone="warning" title="Heads up">
-            Leaving during a game forfeits it for your team.
+            Leaving a running game earns a leave penalty.
           </Alert>
           <Alert tone="info" title="Starting">
             Game starting in 5 seconds.
