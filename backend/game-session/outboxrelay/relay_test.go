@@ -3,6 +3,7 @@ package outboxrelay
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"log/slog"
 	"sync"
@@ -11,11 +12,12 @@ import (
 )
 
 type fakeStore struct {
-	mu        sync.Mutex
-	broadcast []BroadcastEvent
-	recipient []RecipientEvent
-	published []string
-	errors    []string
+	mu              sync.Mutex
+	broadcast       []BroadcastEvent
+	recipient       []RecipientEvent
+	published       []string
+	errors          []string
+	transientErrors []string
 }
 
 func (f *fakeStore) PendingBroadcastEvents(int) ([]BroadcastEvent, error) {
@@ -45,6 +47,13 @@ func (f *fakeStore) RecordError(id string, _ string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.errors = append(f.errors, id)
+	return nil
+}
+
+func (f *fakeStore) RecordTransientError(id string, _ string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.transientErrors = append(f.transientErrors, id)
 	return nil
 }
 
@@ -133,9 +142,62 @@ func TestRelayPublishesEnvelopes(t *testing.T) {
 	}
 }
 
-// TestRelayKeepsUnpublishableEvent checks that a row whose payload is not JSON
-// is neither sent nor marked published, and that RecordError is called so the
-// failure is visible in the database without blocking the relay.
+type stickyStore struct {
+	fakeStore
+	sticky BroadcastEvent
+}
+
+func (s *stickyStore) PendingBroadcastEvents(int) ([]BroadcastEvent, error) {
+	s.fakeStore.mu.Lock()
+	defer s.fakeStore.mu.Unlock()
+	if len(s.fakeStore.published) > 0 {
+		return nil, nil
+	}
+	return []BroadcastEvent{s.sticky}, nil
+}
+
+type failNPublisher struct {
+	mu   sync.Mutex
+	n    int
+	sent []message
+}
+
+func (f *failNPublisher) Publish(_ context.Context, key string, body []byte) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.n > 0 {
+		f.n--
+		return errors.New("broker down")
+	}
+	f.sent = append(f.sent, message{key, body})
+	return nil
+}
+
+func TestRelayBrokerOutageDoesNotExhaustAttempts(t *testing.T) {
+	store := &stickyStore{sticky: BroadcastEvent{EventID: "b-1", EventType: "match.finalized", Payload: []byte(`{"x":1}`)}}
+	pub := &failNPublisher{n: 15}
+	relay := New(store, pub, &fakePublisher{}, slog.New(slog.NewTextHandler(io.Discard, nil)))
+
+	for i := 0; i < 15; i++ {
+		if _, err := relay.flushBroadcast(context.Background()); err == nil {
+			t.Fatalf("flush %d: expected broker error", i)
+		}
+	}
+	if len(store.errors) != 0 {
+		t.Fatalf("broker failures called RecordError (increments attempts): %v", store.errors)
+	}
+	if len(store.transientErrors) != 15 {
+		t.Fatalf("expected 15 RecordTransientError calls, got %d", len(store.transientErrors))
+	}
+
+	if n, err := relay.flushBroadcast(context.Background()); n != 1 || err != nil {
+		t.Fatalf("expected 1 published after broker recovery, got n=%d err=%v", n, err)
+	}
+	if len(store.published) != 1 || store.published[0] != "b-1" {
+		t.Fatalf("published=%v", store.published)
+	}
+}
+
 func TestRelayKeepsUnpublishableEvent(t *testing.T) {
 	store := &fakeStore{broadcast: []BroadcastEvent{{EventID: "b-1", EventType: "match.finalized", Payload: []byte(`{`)}}}
 	game := &fakePublisher{}
