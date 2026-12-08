@@ -2,24 +2,23 @@ package postgres
 
 import (
 	"context"
-	"errors"
 	"time"
 
-	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/melmut-42/ft_transcendence/backend/user-service/internal/service"
+	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 var _ service.BlockStore = (*BlockRepository)(nil)
 
 // BlockRepository stores blocks and their outbox events.
 type BlockRepository struct {
-	pool *pgxpool.Pool
+	db *gorm.DB
 }
 
-// NewBlocks returns a block store; pool ownership stays with the caller.
-func NewBlocks(pool *pgxpool.Pool) *BlockRepository {
-	return &BlockRepository{pool: pool}
+// NewBlocks returns a block store on db (see NewORM).
+func NewBlocks(db *gorm.DB) *BlockRepository {
+	return &BlockRepository{db: db}
 }
 
 // PlaceBlock implements service.BlockStore.
@@ -30,29 +29,37 @@ func NewBlocks(pool *pgxpool.Pool) *BlockRepository {
 func (r *BlockRepository) PlaceBlock(ctx context.Context, blockerID, blockedID int64,
 	events service.BlockEventBuilder) (time.Time, error) {
 	var blockedAt time.Time
-	err := inTx(ctx, r.pool, func(tx pgx.Tx) error {
-		if _, err := tx.Exec(ctx, lockPair, blockerID, blockedID); err != nil {
+	err := inTx(ctx, r.db, func(tx *gorm.DB) error {
+		if err := lockPair(tx, blockerID, blockedID); err != nil {
 			return err
 		}
-		blocker, blocked, err := loadPair(ctx, tx, blockerID, blockedID)
+		blocker, blocked, err := loadPair(tx, blockerID, blockedID)
 		if err != nil {
 			return err
 		}
 		placement := service.BlockPlacement{Blocker: blocker, Blocked: blocked}
-		if err := readBlockEffects(ctx, tx, &placement); err != nil {
+		if err := readBlockEffects(tx, &placement); err != nil {
 			return err
 		}
-		err = tx.QueryRow(ctx, `INSERT INTO blocks (blocker_id, blocked_id) VALUES ($1, $2)
-			ON CONFLICT DO NOTHING RETURNING created_at`, blockerID, blockedID).Scan(&blockedAt)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return tx.QueryRow(ctx, `SELECT created_at FROM blocks WHERE blocker_id = $1 AND blocked_id = $2`,
-				blockerID, blockedID).Scan(&blockedAt)
+		row := blockRow{BlockerID: blockerID, BlockedID: blockedID}
+		inserted := tx.Select("blocker_id", "blocked_id").
+			Clauses(clause.OnConflict{DoNothing: true}, clause.Returning{Columns: []clause.Column{{Name: "created_at"}}}).
+			Create(&row)
+		if inserted.Error != nil {
+			return inserted.Error
 		}
-		if err != nil {
-			return err
+		if inserted.RowsAffected == 0 {
+			// The block already exists: it changes nothing and records no event.
+			if err := tx.Select("created_at").Where("blocker_id = ? AND blocked_id = ?", blockerID, blockedID).
+				Take(&row).Error; err != nil {
+				return err
+			}
+			blockedAt = row.CreatedAt
+			return nil
 		}
+		blockedAt = row.CreatedAt
 
-		return appendEvents(ctx, tx, events(placement))
+		return appendEvents(tx, events(placement))
 	})
 	if err != nil {
 		return time.Time{}, err
@@ -62,28 +69,23 @@ func (r *BlockRepository) PlaceBlock(ctx context.Context, blockerID, blockedID i
 }
 
 // readBlockEffects fills in what a new block between the pair is about to change.
-func readBlockEffects(ctx context.Context, tx pgx.Tx, placement *service.BlockPlacement) error {
+func readBlockEffects(tx *gorm.DB, placement *service.BlockPlacement) error {
 	blockerID, blockedID := placement.Blocker.UserID, placement.Blocked.UserID
-	if err := tx.QueryRow(ctx, activeFriendship, blockerID, blockedID).Scan(&placement.FriendshipSuspended); err != nil {
-		return err
-	}
-
-	request := service.StoredFriendRequest{State: service.FriendRequestCancelled}
-	var requesterID int64
-	err := tx.QueryRow(ctx, `SELECT id, requester_id, created_at FROM friend_requests
-		WHERE user_low = LEAST($1::bigint, $2::bigint) AND user_high = GREATEST($1::bigint, $2::bigint) AND state = 'pending'`,
-		blockerID, blockedID).Scan(&request.ID, &requesterID, &request.CreatedAt)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil
-	}
+	suspended, err := activeFriendship(tx, blockerID, blockedID)
 	if err != nil {
 		return err
 	}
-	request.From, request.To = placement.Blocker, placement.Blocked
-	if requesterID == blockedID {
+	placement.FriendshipSuspended = suspended
+
+	pending, found, err := pendingBetween(tx, blockerID, blockedID)
+	if err != nil || !found {
+		return err
+	}
+	request := service.StoredFriendRequest{ID: pending.ID, State: service.FriendRequestCancelled,
+		From: placement.Blocker, To: placement.Blocked, CreatedAt: pending.CreatedAt.UTC()}
+	if pending.RequesterID == blockedID {
 		request.From, request.To = placement.Blocked, placement.Blocker
 	}
-	request.CreatedAt = request.CreatedAt.UTC()
 	placement.CancelledRequest = &request
 
 	return nil
@@ -96,33 +98,30 @@ func readBlockEffects(ctx context.Context, tx pgx.Tx, placement *service.BlockPl
 // that is active after this delete was restored by it.
 func (r *BlockRepository) LiftBlock(ctx context.Context, blockerID, blockedID int64,
 	events service.RestoreEventBuilder) error {
-	return inTx(ctx, r.pool, func(tx pgx.Tx) error {
-		if _, err := tx.Exec(ctx, lockPair, blockerID, blockedID); err != nil {
+	return inTx(ctx, r.db, func(tx *gorm.DB) error {
+		if err := lockPair(tx, blockerID, blockedID); err != nil {
 			return err
 		}
-		blocker, blocked, err := loadPair(ctx, tx, blockerID, blockedID)
+		blocker, blocked, err := loadPair(tx, blockerID, blockedID)
 		if err != nil {
 			return err
 		}
-		removed, err := tx.Exec(ctx, `DELETE FROM blocks WHERE blocker_id = $1 AND blocked_id = $2`, blockerID, blockedID)
-		if err != nil || removed.RowsAffected() == 0 {
-			return err
+		removed := tx.Where("blocker_id = ? AND blocked_id = ?", blockerID, blockedID).Delete(&blockRow{})
+		if removed.Error != nil || removed.RowsAffected == 0 {
+			return removed.Error
 		}
-		var restored bool
-		if err := tx.QueryRow(ctx, activeFriendship, blockerID, blockedID).Scan(&restored); err != nil {
+		restored, err := activeFriendship(tx, blockerID, blockedID)
+		if err != nil || !restored {
 			return err
-		}
-		if !restored {
-			return nil
 		}
 
-		return appendEvents(ctx, tx, events(blocker, blocked))
+		return appendEvents(tx, events(blocker, blocked))
 	})
 }
 
-func appendEvents(ctx context.Context, tx pgx.Tx, events []service.OutboxEvent) error {
+func appendEvents(tx *gorm.DB, events []service.OutboxEvent) error {
 	for _, event := range events {
-		if _, err := AppendEvent(ctx, tx, event); err != nil {
+		if _, err := AppendEvent(tx, event); err != nil {
 			return err
 		}
 	}

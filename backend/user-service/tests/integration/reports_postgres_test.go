@@ -21,7 +21,7 @@ import (
 
 func reportHandler(pool *pgxpool.Pool) http.Handler {
 	gin.SetMode(gin.TestMode)
-	reports := service.NewReports(userpostgres.NewReports(pool), 24*time.Hour)
+	reports := service.NewReports(userpostgres.NewReports(testORM(pool)), 24*time.Hour)
 	health := controller.NewHealth(service.NewHealth(userpostgres.NewHealth(pool)))
 	return server.New("0", health, slog.New(slog.NewTextHandler(io.Discard, nil)), controller.NewReports(reports, fakeSessions{})).Handler
 }

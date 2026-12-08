@@ -54,14 +54,14 @@ func publicProfileHandler(t *testing.T, pool *pgxpool.Pool, stats service.StatsR
 	gin.SetMode(gin.TestMode)
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	avatars := service.AvatarURLs{}
-	requests := service.NewFriendRequests(userpostgres.NewFriendRequests(pool), avatars, service.NoPresence{})
-	profiles := service.NewPublicProfiles(userpostgres.NewPublicProfiles(pool), stats, presence, avatars)
+	requests := service.NewFriendRequests(userpostgres.NewFriendRequests(testORM(pool)), avatars, service.NoPresence{})
+	profiles := service.NewPublicProfiles(userpostgres.NewPublicProfiles(testORM(pool)), stats, presence, avatars)
 	health := controller.NewHealth(service.NewHealth(userpostgres.NewHealth(pool)))
 	return server.New("0", health, logger,
 		controller.NewFriendRequests(requests, fakeSessions{}),
-		controller.NewBlocks(service.NewBlocks(userpostgres.NewBlocks(pool), avatars), fakeSessions{}),
-		controller.NewUserSearch(service.NewUserSearch(userpostgres.NewUserSearch(pool), avatars), fakeSessions{}),
-		controller.NewReports(service.NewReports(userpostgres.NewReports(pool), time.Hour), fakeSessions{}),
+		controller.NewBlocks(service.NewBlocks(userpostgres.NewBlocks(testORM(pool)), avatars), fakeSessions{}),
+		controller.NewUserSearch(service.NewUserSearch(userpostgres.NewUserSearch(testORM(pool)), avatars), fakeSessions{}),
+		controller.NewReports(service.NewReports(userpostgres.NewReports(testORM(pool)), time.Hour), fakeSessions{}),
 		controller.NewPublicProfile(profiles, fakeSessions{})).Handler
 }
 
