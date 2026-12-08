@@ -53,7 +53,7 @@ import (
 //     table.
 func TestRegisterPostgres(t *testing.T) {
 	pool := registrationTestPool(t)
-	repo := repository.NewAuth(pool)
+	repo := repository.NewAuth(testORM(pool))
 	issuer := testutil.TokenIssuer(t)
 	checkPostgresRollbacks(t, pool, repo, issuer)
 	handler := authHandler(t, repo, issuer)

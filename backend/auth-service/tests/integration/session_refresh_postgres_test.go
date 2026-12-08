@@ -87,7 +87,7 @@ func TestSessionRefreshSurvivesRestartPostgres(t *testing.T) {
 // rotation replaces the stored cookie, and reuse revokes the family.
 func TestRefreshCookieRotationHTTPS(t *testing.T) {
 	f := newPostgresSession(t)
-	server := httptest.NewTLSServer(authHandler(t, repository.NewAuth(f.pool), testutil.TokenIssuer(t)))
+	server := httptest.NewTLSServer(authHandler(t, repository.NewAuth(testORM(f.pool)), testutil.TokenIssuer(t)))
 	t.Cleanup(server.Close)
 	client := server.Client()
 	jar, err := cookiejar.New(nil)
@@ -144,7 +144,7 @@ func restartPostgresSession(t *testing.T, f postgresSessionFixture) postgresSess
 		t.Fatal(err)
 	}
 	t.Cleanup(pool.Close)
-	auth := service.NewAuth(repository.NewAuth(pool), testutil.TokenIssuer(t))
+	auth := service.NewAuth(repository.NewAuth(testORM(pool)), testutil.TokenIssuer(t))
 	return postgresSessionFixture{ctx: f.ctx, pool: pool, auth: auth, original: f.original}
 }
 

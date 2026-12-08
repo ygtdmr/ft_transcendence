@@ -53,7 +53,12 @@ func setup(ctx context.Context, cfg config.Config, logger *slog.Logger) ([]*http
 
 	logger.InfoContext(ctx, "PostgreSQL connection established")
 
-	authRepository := authpostgres.NewAuth(pool)
+	db, err := authpostgres.NewORM(pool)
+	if err != nil {
+		pool.Close()
+		return nil, nil, err
+	}
+	authRepository := authpostgres.NewAuth(db)
 	var options []service.Option
 	if cfg.UserInternalURL != "" {
 		provisioner, err := userclient.New(cfg.UserInternalURL, cfg.UserServiceCredential, cfg.UserInternalTimeout)

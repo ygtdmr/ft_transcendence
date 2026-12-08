@@ -26,7 +26,7 @@ func TestCanonicalUsernameAfterRenamePostgres(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	auth := service.NewAuth(repository.NewAuth(pool), testutil.TokenIssuer(t),
+	auth := service.NewAuth(repository.NewAuth(testORM(pool)), testutil.TokenIssuer(t),
 		service.WithProfileProvisioner(client), service.WithProfileReader(client))
 	ctx := context.Background()
 	input := testutil.ValidInput()

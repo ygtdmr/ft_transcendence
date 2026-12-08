@@ -12,7 +12,7 @@ import (
 
 func TestSessionRevocationOutboxRollbackPostgres(t *testing.T) {
 	f := newPostgresSession(t)
-	repo := repository.NewAuth(f.pool)
+	repo := repository.NewAuth(testORM(f.pool))
 	injected := errors.New("abort revocation transaction")
 	err := repo.WithSessionTransaction(f.ctx, func(tx service.SessionTx) error {
 		if err := tx.RevokeSession(f.ctx, f.original.Credentials.Session.ID, time.Now().UTC()); err != nil {
@@ -30,7 +30,7 @@ func TestSessionRevocationOutboxRollbackPostgres(t *testing.T) {
 
 func TestSessionRevocationOutboxDeliveryPostgres(t *testing.T) {
 	f := newPostgresSession(t)
-	repo := repository.NewAuth(f.pool)
+	repo := repository.NewAuth(testORM(f.pool))
 	id := f.original.Credentials.Session.ID
 	now := time.Now().UTC().Truncate(time.Microsecond)
 	err := repo.WithSessionTransaction(f.ctx, func(tx service.SessionTx) error {
@@ -56,7 +56,7 @@ func TestSessionRevocationOutboxDeliveryPostgres(t *testing.T) {
 
 func TestSessionRevocationOutboxInsertFailurePostgres(t *testing.T) {
 	f := newPostgresSession(t)
-	repo := repository.NewAuth(f.pool)
+	repo := repository.NewAuth(testORM(f.pool))
 	_, err := f.pool.Exec(f.ctx, `
 		CREATE FUNCTION fail_revocation_enqueue() RETURNS trigger LANGUAGE plpgsql AS $$
 		BEGIN RAISE EXCEPTION 'injected outbox failure'; END; $$;

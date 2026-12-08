@@ -29,7 +29,7 @@ func newPostgresSession(t *testing.T) postgresSessionFixture {
 	pool := registrationTestPool(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	t.Cleanup(cancel)
-	auth := service.NewAuth(repository.NewAuth(pool), testutil.TokenIssuer(t))
+	auth := service.NewAuth(repository.NewAuth(testORM(pool)), testutil.TokenIssuer(t))
 	original, err := auth.Register(ctx, testutil.ValidInput())
 	if err != nil {
 		t.Fatal(err)
