@@ -4,12 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/melmut-42/ft_transcendence/backend/shared/originguard"
 	"log/slog"
 	"net/http"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/melmut-42/ft_transcendence/backend/shared/originguard"
 	"github.com/melmut-42/ft_transcendence/backend/shared/ratelimit"
 	"github.com/melmut-42/ft_transcendence/backend/user-service/internal/client/authclient"
 	"github.com/melmut-42/ft_transcendence/backend/user-service/internal/client/gameclient"

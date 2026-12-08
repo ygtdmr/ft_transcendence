@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"github.com/melmut-42/ft_transcendence/backend/shared/originguard"
 	"log/slog"
 	"net/http"
 
@@ -19,6 +18,7 @@ import (
 	"github.com/melmut-42/ft_transcendence/backend/auth-service/internal/security"
 	"github.com/melmut-42/ft_transcendence/backend/auth-service/internal/server"
 	"github.com/melmut-42/ft_transcendence/backend/auth-service/internal/service"
+	"github.com/melmut-42/ft_transcendence/backend/shared/originguard"
 	"github.com/melmut-42/ft_transcendence/backend/shared/postgres"
 	"github.com/melmut-42/ft_transcendence/backend/shared/ratelimit"
 )

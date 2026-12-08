@@ -2,10 +2,10 @@ package main
 
 import (
 	"context"
-	"github.com/melmut-42/ft_transcendence/backend/shared/originguard"
 	"log/slog"
 	"net/http"
 
+	"github.com/melmut-42/ft_transcendence/backend/shared/originguard"
 	"github.com/melmut-42/ft_transcendence/backend/shared/rabbitmq"
 	"github.com/melmut-42/ft_transcendence/backend/stats-service/internal/client/authclient"
 	"github.com/melmut-42/ft_transcendence/backend/stats-service/internal/config"
