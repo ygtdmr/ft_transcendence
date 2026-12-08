@@ -19,6 +19,7 @@ func (s *Store) DueDeadlines(now time.Time) (worker.Due, error) {
 		sql  string
 	}{
 		{&due.CountdownRooms, "SELECT room_id FROM rooms WHERE status = 'COUNTDOWN' AND countdown_ends_at <= ?"},
+		{&due.CountdownTickRooms, "SELECT room_id FROM rooms WHERE status = 'COUNTDOWN' AND countdown_ends_at > ?"},
 		{&due.PostGameRooms, "SELECT room_id FROM rooms WHERE status <> 'CLOSED' AND post_game_ends_at <= ?"},
 		{&due.CloseRooms, "SELECT room_id FROM rooms WHERE status <> 'CLOSED' AND close_at <= ?"},
 		{&due.GraceMembers, "SELECT room_id, user_id FROM room_members WHERE grace_ends_at <= ?"},
