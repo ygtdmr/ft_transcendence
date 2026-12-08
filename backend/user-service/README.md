@@ -29,6 +29,7 @@ environment only and does not load `.env` itself.
 | `INTERNAL_PORT`             | `8090`        | Private listener for `/internal/v1/*`. Must differ from `PORT`.             |
 | `INTERNAL_HOST`             | empty         | Bind host of the private listener. Empty listens on every interface; a deployment sets the container's private-network address. |
 | `APP_ENV`                   | `development` | `development`, `production` or `test`. Sets log defaults.             |
+| `PUBLIC_ORIGIN` | empty | The single public origin; a cookie-authenticated `POST`, `PUT`, `PATCH` or `DELETE` from another origin is refused with `403`. Required in production. |
 | `LOG_FORMAT`, `LOG_LEVEL` | by `APP_ENV`  | `text` or `json`; `debug`, `info`, `warn` or `error`.           |
 | `MIGRATE_ON_START`          | `true`        | Apply embedded migrations at startup.                                       |
 | `AVATAR_BASE_URL`           | none            | Public `https://` origin for avatar URLs. Empty gives root-relative URLs. |

@@ -31,7 +31,7 @@ func setEnvironment(t *testing.T, values map[string]string) {
 		"NOTIFICATION_GATEWAY_INTERNAL_URLS", "NOTIFICATION_GATEWAY_OUTBOUND_CREDENTIAL_FILE", "GATEWAY_INTERNAL_TIMEOUT",
 		"STATS_INTERNAL_URL", "STATS_SERVICE_OUTBOUND_CREDENTIAL_FILE", "STATS_INTERNAL_TIMEOUT",
 		"GAME_INTERNAL_URL", "GAME_SERVICE_OUTBOUND_CREDENTIAL_FILE", "GAME_INTERNAL_TIMEOUT",
-		"ACCOUNT_DELETION_RATE_LIMIT", "REPORT_RATE_LIMIT", "RABBITMQ_URL"} {
+		"ACCOUNT_DELETION_RATE_LIMIT", "REPORT_RATE_LIMIT", "RABBITMQ_URL", "PUBLIC_ORIGIN"} {
 		t.Setenv(name, values[name])
 	}
 }
@@ -91,6 +91,7 @@ func TestLoadEnvironmentDefaults(t *testing.T) {
 				"GAME_INTERNAL_URL":                             "http://game-session:8093",
 				"GAME_SERVICE_OUTBOUND_CREDENTIAL_FILE":         writeSecret(t, strings.Repeat("m", 40)),
 				"RABBITMQ_URL":                                  "amqp://user:secret@rabbitmq:5672/",
+				"PUBLIC_ORIGIN":                                 "https://localhost:8443",
 			})
 
 			cfg, err := config.Load()
@@ -542,5 +543,24 @@ func TestLoadInternalHost(t *testing.T) {
 		if _, err := config.Load(); err == nil || !strings.Contains(err.Error(), "INTERNAL_HOST") {
 			t.Fatalf("INTERNAL_HOST=%q: error %v, want an INTERNAL_HOST error", host, err)
 		}
+	}
+}
+
+// TestLoadPublicOrigin checks the origin the public listener accepts writes from.
+//
+// Expected output: unset is allowed outside production and refused in
+// production; an origin is kept; an origin with a path is refused.
+func TestLoadPublicOrigin(t *testing.T) {
+	setEnvironment(t, map[string]string{"DATABASE_URL": validDatabaseURL})
+	if cfg, err := config.Load(); err != nil || cfg.PublicOrigin != "" {
+		t.Fatalf("unset outside production: %q, %v", cfg.PublicOrigin, err)
+	}
+	setEnvironment(t, map[string]string{"DATABASE_URL": validDatabaseURL, "PUBLIC_ORIGIN": "https://localhost:8443"})
+	if cfg, err := config.Load(); err != nil || cfg.PublicOrigin != "https://localhost:8443" {
+		t.Fatalf("valid origin: %q, %v", cfg.PublicOrigin, err)
+	}
+	setEnvironment(t, map[string]string{"DATABASE_URL": validDatabaseURL, "PUBLIC_ORIGIN": "https://localhost:8443/app"})
+	if _, err := config.Load(); err == nil || !strings.Contains(err.Error(), "PUBLIC_ORIGIN") {
+		t.Fatalf("origin with a path: err = %v", err)
 	}
 }

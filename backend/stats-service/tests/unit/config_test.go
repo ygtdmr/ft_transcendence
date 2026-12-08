@@ -15,7 +15,7 @@ func setEnvironment(t *testing.T, values map[string]string) {
 	t.Helper()
 	for _, name := range []string{"APP_ENV", "LOG_FORMAT", "LOG_LEVEL", "PORT", "DATABASE_URL", "MIGRATE_ON_START", "INTERNAL_PORT", "INTERNAL_HOST",
 		"USER_SERVICE_CREDENTIAL_FILE", "USER_SERVICE_PREVIOUS_CREDENTIAL_FILE", "AUTH_INTERNAL_URL",
-		"AUTH_SERVICE_OUTBOUND_CREDENTIAL_FILE", "AUTH_INTERNAL_TIMEOUT", "RABBITMQ_URL", "STATS_EVENTS_QUEUE"} {
+		"AUTH_SERVICE_OUTBOUND_CREDENTIAL_FILE", "AUTH_INTERNAL_TIMEOUT", "RABBITMQ_URL", "STATS_EVENTS_QUEUE", "PUBLIC_ORIGIN"} {
 		t.Setenv(name, values[name])
 	}
 }
@@ -48,6 +48,7 @@ func TestLoadRejectsInvalidSettings(t *testing.T) {
 		{"same internal port", map[string]string{"DATABASE_URL": validDatabaseURL, "PORT": "8090"}, "INTERNAL_PORT"},
 		{"auth url alone", map[string]string{"DATABASE_URL": validDatabaseURL, "AUTH_INTERNAL_URL": "http://auth:8090"}, "set together"},
 		{"bad migrate flag", map[string]string{"DATABASE_URL": validDatabaseURL, "MIGRATE_ON_START": "maybe"}, "MIGRATE_ON_START"},
+		{"origin with a path", map[string]string{"DATABASE_URL": validDatabaseURL, "PUBLIC_ORIGIN": "https://localhost:8443/app"}, "PUBLIC_ORIGIN"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			setEnvironment(t, tt.values)

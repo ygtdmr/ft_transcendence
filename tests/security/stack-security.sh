@@ -175,6 +175,13 @@ check "... nor by its game-rest address" "000" "$(from_net private http://172.29
 check "a container on game-rest (the Web BFF's position) does reach it" "200" "$(from_net game-rest http://game-session.rest:8080/readyz)"
 check "... but a forged X-User-Id without the Web BFF's credential is refused there" "401" \
 	"$(from_net game-rest http://game-session.rest:8080/api/v2/rooms "${FORGED[@]}")"
+FOREIGN_WRITE=(-X POST -H 'Content-Type: application/json' -H 'Origin: https://attacker.example' -d '{}')
+check "Auth's public listener refuses a write from a foreign origin itself" "403" \
+	"$(from_net private http://auth-service.private:8080/api/v1/auth/login "${FOREIGN_WRITE[@]}")"
+check "User Service's public listener refuses a write from a foreign origin itself" "403" \
+	"$(from_net private http://user-service.private:8080/api/v1/friends/requests "${FOREIGN_WRITE[@]}")"
+check "Stats' public listener refuses a write from a foreign origin itself" "403" \
+	"$(from_net private http://stats-service.private:8080/api/v1/users/me/matches "${FOREIGN_WRITE[@]}")"
 check "Game Session's private listener is still on private, and wants a credential" "401" "$(from_net private http://game-session.private:8081/internal/v1/memberships/1)"
 edge_members=$(docker network inspect "${PROJECT}_edge" -f '{{range .Containers}}{{.Name}} {{end}}' | tr ' ' '\n' | grep -v '^$' | sed "s/^${PROJECT}-//; s/-1$//" | sort | tr '\n' ' ')
 check "the edge network holds the ingress and only what it forwards to" "auth-service game-gateway ingress notification-gateway user-service web-bff " "$edge_members"

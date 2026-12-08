@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"github.com/melmut-42/ft_transcendence/backend/shared/originguard"
 	"log/slog"
 	"net/http"
 
@@ -72,7 +73,18 @@ func setup(ctx context.Context, cfg config.Config, logger *slog.Logger) ([]*http
 		logger.WarnContext(ctx, "RABBITMQ_URL is not set; finalized matches and penalties are not ingested")
 	}
 
-	return []*http.Server{server.New(cfg.Port, health, logger, public...), internal}, cleanup, nil
+	publicServer := server.New(cfg.Port, health, logger, public...)
+	if cfg.PublicOrigin != "" {
+		guard, err := originguard.New(cfg.PublicOrigin)
+		if err != nil {
+			cleanup()
+			return nil, nil, err
+		}
+		// A cookie-authenticated write from another origin is refused here too,
+		// not only at the ingress and the Web BFF.
+		publicServer.Handler = guard.CSRF()(publicServer.Handler)
+	}
+	return []*http.Server{publicServer, internal}, cleanup, nil
 }
 
 // startConsumer runs the event consumer until shutdown. The returned cleanup

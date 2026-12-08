@@ -160,6 +160,8 @@ services:
     environment:
       DATABASE_URL_FILE: /run/secrets/auth-service-database-url
       APP_ENV: production
+      # A cookie-authenticated write from any other origin is refused here too.
+      PUBLIC_ORIGIN: *public_base_url
       PORT: "8080"
       # The private listener binds only to this address on the private network.
       INTERNAL_HOST: 172.29.11.10
@@ -222,6 +224,8 @@ services:
       DATABASE_URL_FILE: /run/secrets/user-service-database-url
       RABBITMQ_URL_FILE: /run/secrets/user-service-rabbitmq-url
       APP_ENV: production
+      # A cookie-authenticated write from any other origin is refused here too.
+      PUBLIC_ORIGIN: *public_base_url
       PORT: "8080"
       # The private listener binds only to this address on the private network.
       INTERNAL_HOST: 172.29.11.11
@@ -274,6 +278,8 @@ services:
       DATABASE_URL_FILE: /run/secrets/stats-service-database-url
       RABBITMQ_URL_FILE: /run/secrets/stats-service-rabbitmq-url
       APP_ENV: production
+      # A cookie-authenticated write from any other origin is refused here too.
+      PUBLIC_ORIGIN: *public_base_url
       PORT: "8080"
       # The private listener binds only to this address on the private network.
       INTERNAL_HOST: 172.29.11.12
