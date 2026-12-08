@@ -3,7 +3,6 @@ package postgres
 import (
 	"context"
 
-	"github.com/jackc/pgx/v5"
 	"github.com/melmut-42/ft_transcendence/backend/user-service/internal/service"
 )
 
@@ -11,13 +10,10 @@ var _ service.AvatarReferences = (*AvatarRepository)(nil)
 
 // ReferencedUploads implements service.AvatarReferences.
 func (r *AvatarRepository) ReferencedUploads(ctx context.Context, keys []string) (map[string]bool, error) {
-	rows, err := r.pool.Query(ctx, `SELECT avatar_ref FROM profiles
-		WHERE avatar_kind = 'upload' AND avatar_ref = ANY($1)`, keys)
-	if err != nil {
-		return nil, classify(err)
-	}
-	refs, err := pgx.CollectRows(rows, pgx.RowTo[string])
-	if err != nil {
+	var refs []string
+	if err := r.db.WithContext(ctx).Model(&profileRow{}).
+		Where("avatar_kind = ? AND avatar_ref IN ?", service.AvatarUpload, keys).
+		Pluck("avatar_ref", &refs).Error; err != nil {
 		return nil, classify(err)
 	}
 	referenced := make(map[string]bool, len(refs))

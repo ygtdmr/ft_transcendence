@@ -1,6 +1,6 @@
 package gatewayauth_test
 
-// Proof, on the running stack, that the Web BFF (#88) admits REST requests the way
+// Proof, on the running stack, that the Web BFF admits REST requests the way
 // the gateways admit sockets, and that a dependency being down is never turned
 // into access: only a verified session reaches a service, the caller is the
 // session's user whatever the client sends, and when Auth cannot answer the

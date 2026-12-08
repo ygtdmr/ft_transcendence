@@ -2,92 +2,102 @@ package postgres
 
 import (
 	"context"
-	"errors"
 	"time"
 
-	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/melmut-42/ft_transcendence/backend/stats-service/internal/service"
+	"gorm.io/gorm"
 )
 
 var _ service.StatsStore = (*StatsReadsRepository)(nil)
 
 // StatsReadsRepository reads counters and match history.
 type StatsReadsRepository struct {
-	pool *pgxpool.Pool
+	db *gorm.DB
 }
 
-// NewStatsReads returns a read store; pool ownership stays with the caller.
-func NewStatsReads(pool *pgxpool.Pool) *StatsReadsRepository {
-	return &StatsReadsRepository{pool: pool}
+// NewStatsReads returns a read store on db (see NewORM).
+func NewStatsReads(db *gorm.DB) *StatsReadsRepository {
+	return &StatsReadsRepository{db: db}
 }
 
-// Counters implements service.StatsStore.
+// Counters implements service.StatsStore. A user with no row has zero counters.
 func (r *StatsReadsRepository) Counters(ctx context.Context, userID int64) (int, int, int, error) {
-	var wins, losses, penalties int
-	err := r.pool.QueryRow(ctx, `SELECT wins, losses, penalty_points FROM user_stats WHERE user_id = $1`, userID).
-		Scan(&wins, &losses, &penalties)
-	if errors.Is(err, pgx.ErrNoRows) {
+	var row userStatsRow
+	err := r.db.WithContext(ctx).Where("user_id = ?", userID).Take(&row).Error
+	if notFound(err) {
 		return 0, 0, 0, nil
 	}
 	if err != nil {
 		return 0, 0, 0, classify(err)
 	}
 
-	return wins, losses, penalties, nil
+	return row.Wins, row.Losses, row.PenaltyPoints, nil
 }
 
-// MatchHistory implements service.StatsStore.
+// historyRow is one match from the reading user's side.
+type historyRow struct {
+	GameID     int64
+	RoomID     int64
+	Team       string
+	Role       string
+	Winner     string
+	EndReason  string
+	ScoreRed   int
+	ScoreBlue  int
+	FinishedAt time.Time
+}
+
+// MatchHistory implements service.StatsStore: the user's matches, newest first,
+// each with the other team's players in user_id order. One query reads the
+// page, a second reads the opponents of every match on it.
 func (r *StatsReadsRepository) MatchHistory(ctx context.Context, userID int64, limit int, before *time.Time) ([]service.MatchSummary, error) {
-	rows, err := r.pool.Query(ctx, `
-		SELECT m.game_id, m.room_id, p.team, p.role, m.winner, m.end_reason, m.score_red, m.score_blue, m.finished_at,
-		       o.ids, o.names
-		FROM match_participants p
-		JOIN matches m ON m.game_id = p.game_id
-		CROSS JOIN LATERAL (
-			SELECT array_agg(q.user_id ORDER BY q.user_id) AS ids, array_agg(q.username ORDER BY q.user_id) AS names
-			FROM match_participants q WHERE q.game_id = p.game_id AND q.team <> p.team
-		) o
-		WHERE p.user_id = $1 AND ($2::timestamptz IS NULL OR m.finished_at < $2)
-		ORDER BY m.finished_at DESC, m.game_id DESC
-		LIMIT $3`, userID, before, limit)
-	if err != nil {
+	db := r.db.WithContext(ctx)
+	page := db.Model(&participantRow{}).
+		Select("m.game_id, m.room_id, match_participants.team, match_participants.role, m.winner, m.end_reason, "+
+			"m.score_red, m.score_blue, m.finished_at").
+		Joins("JOIN matches m ON m.game_id = match_participants.game_id").
+		Where("match_participants.user_id = ?", userID)
+	if before != nil {
+		page = page.Where("m.finished_at < ?", *before)
+	}
+	var rows []historyRow
+	if err := page.Order("m.finished_at DESC").Order("m.game_id DESC").Limit(limit).Scan(&rows).Error; err != nil {
 		return nil, classify(err)
 	}
-	defer rows.Close()
 
-	matches := []service.MatchSummary{}
-	for rows.Next() {
-		match, err := scanSummary(rows)
-		if err != nil {
-			return nil, classify(err)
+	matches := make([]service.MatchSummary, 0, len(rows))
+	if len(rows) == 0 {
+		return matches, nil
+	}
+	gameIDs := make([]int64, len(rows))
+	for i, row := range rows {
+		gameIDs[i] = row.GameID
+	}
+	var players []participantRow
+	if err := db.Where("game_id IN ?", gameIDs).Order("game_id").Order("user_id").Find(&players).Error; err != nil {
+		return nil, classify(err)
+	}
+	byGame := map[int64][]participantRow{}
+	for _, player := range players {
+		byGame[player.GameID] = append(byGame[player.GameID], player)
+	}
+
+	for _, row := range rows {
+		match := service.MatchSummary{
+			GameID: row.GameID, RoomID: row.RoomID, Team: row.Team, Role: row.Role, Result: "LOSS",
+			EndReason: row.EndReason, ScoreRed: row.ScoreRed, ScoreBlue: row.ScoreBlue, FinishedAt: row.FinishedAt,
+			Opponents: []service.Opponent{},
+		}
+		if row.Team == row.Winner {
+			match.Result = "WIN"
+		}
+		for _, player := range byGame[row.GameID] {
+			if player.Team != row.Team {
+				match.Opponents = append(match.Opponents, service.Opponent{UserID: player.UserID, Username: player.Username})
+			}
 		}
 		matches = append(matches, match)
 	}
-	if err := rows.Err(); err != nil {
-		return nil, classify(err)
-	}
 
 	return matches, nil
-}
-
-func scanSummary(rows pgx.Rows) (service.MatchSummary, error) {
-	var match service.MatchSummary
-	var winner string
-	var ids []*int64
-	var names []string
-	if err := rows.Scan(&match.GameID, &match.RoomID, &match.Team, &match.Role, &winner, &match.EndReason,
-		&match.ScoreRed, &match.ScoreBlue, &match.FinishedAt, &ids, &names); err != nil {
-		return service.MatchSummary{}, err
-	}
-	match.Result = "LOSS"
-	if match.Team == winner {
-		match.Result = "WIN"
-	}
-	match.Opponents = make([]service.Opponent, len(ids))
-	for i := range ids {
-		match.Opponents[i] = service.Opponent{UserID: ids[i], Username: names[i]}
-	}
-
-	return match, nil
 }

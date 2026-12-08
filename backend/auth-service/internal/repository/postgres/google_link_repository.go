@@ -4,10 +4,10 @@ import (
 	"context"
 	"errors"
 
-	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/melmut-42/ft_transcendence/backend/auth-service/internal/model"
 	"github.com/melmut-42/ft_transcendence/backend/auth-service/internal/service"
+	"gorm.io/gorm/clause"
 )
 
 var (
@@ -16,16 +16,18 @@ var (
 	_ service.GoogleLinkTx       = (*authTx)(nil)
 )
 
+const providerGoogle = "google"
+
 // ConsumeOAuthState marks an unexpired, unused state as consumed exactly once.
 func (r *AuthRepository) ConsumeOAuthState(ctx context.Context, stateHash string) (bool, error) {
-	tag, err := r.pool.Exec(ctx, `
-		UPDATE oauth_states SET consumed_at = now()
-		WHERE state_hash = $1 AND consumed_at IS NULL AND expires_at > now()`, stateHash)
-	if err != nil {
-		return false, classifyUnavailable(err)
+	result := r.db.WithContext(ctx).Model(&oauthStateRow{}).
+		Where("state_hash = ? AND consumed_at IS NULL AND expires_at > now()", stateHash).
+		Update("consumed_at", clause.Expr{SQL: "now()"})
+	if result.Error != nil {
+		return false, classifyUnavailable(result.Error)
 	}
 
-	return tag.RowsAffected() == 1, nil
+	return result.RowsAffected == 1, nil
 }
 
 // FindGoogleUser returns the account linked to a Google subject.
@@ -34,12 +36,8 @@ func (r *AuthRepository) ConsumeOAuthState(ctx context.Context, stateHash string
 //
 //   - service.ErrNotFound: no account is linked to subject.
 func (r *AuthRepository) FindGoogleUser(ctx context.Context, subject string) (model.User, error) {
-	row := r.pool.QueryRow(ctx, `
-		SELECT u.id, u.email, u.username, COALESCE(u.password_hash, ''), u.status, u.created_at, u.updated_at
-		FROM oauth_links l JOIN users u ON u.id = l.user_id
-		WHERE l.provider = 'google' AND l.subject = $1`, subject)
-
-	return scanUser(row)
+	return findUser(r.db.WithContext(ctx).Table("oauth_links AS l").Select("u.*").
+		Joins("JOIN users u ON u.id = l.user_id").Where("l.provider = ? AND l.subject = ?", providerGoogle, subject))
 }
 
 // LinkGoogle links subject to an existing account.
@@ -49,23 +47,23 @@ func (r *AuthRepository) FindGoogleUser(ctx context.Context, subject string) (mo
 //   - service.ErrGoogleSubjectTaken: subject is linked to another account.
 //   - service.ErrGoogleAccountLinked: the account is linked to another subject.
 func (r *AuthRepository) LinkGoogle(ctx context.Context, subject string, userID int64) error {
-	tag, err := r.pool.Exec(ctx, `
-		INSERT INTO oauth_links (provider, subject, user_id) VALUES ('google', $1, $2)
-		ON CONFLICT DO NOTHING`, subject, userID)
-	if err != nil {
-		return classifyUnavailable(err)
+	db := r.db.WithContext(ctx)
+	result := db.Clauses(clause.OnConflict{DoNothing: true}).
+		Create(&oauthLinkRow{Provider: providerGoogle, Subject: subject, UserID: userID})
+	if result.Error != nil {
+		return classifyUnavailable(result.Error)
 	}
-	if tag.RowsAffected() == 1 {
+	if result.RowsAffected == 1 {
 		return nil
 	}
-	var linked int64
-	err = r.pool.QueryRow(ctx, `SELECT user_id FROM oauth_links WHERE provider = 'google' AND subject = $1`, subject).Scan(&linked)
+	var linked oauthLinkRow
+	err := db.Select("user_id").Where("provider = ? AND subject = ?", providerGoogle, subject).Take(&linked).Error
 	switch {
-	case err == nil && linked == userID:
+	case err == nil && linked.UserID == userID:
 		return nil
 	case err == nil:
 		return service.ErrGoogleSubjectTaken
-	case errors.Is(err, pgx.ErrNoRows):
+	case notFound(err):
 		return service.ErrGoogleAccountLinked
 	default:
 		return classifyUnavailable(err)
@@ -74,7 +72,7 @@ func (r *AuthRepository) LinkGoogle(ctx context.Context, subject string, userID 
 
 // CreateGoogleLink links subject to an account created in the same transaction.
 func (t *authTx) CreateGoogleLink(ctx context.Context, subject string, userID int64) error {
-	_, err := t.tx.Exec(ctx, `INSERT INTO oauth_links (provider, subject, user_id) VALUES ('google', $1, $2)`, subject, userID)
+	err := t.in(ctx).Create(&oauthLinkRow{Provider: providerGoogle, Subject: subject, UserID: userID}).Error
 	if isUniqueViolation(err) {
 		return service.ErrGoogleSubjectTaken
 	}

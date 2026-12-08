@@ -2,16 +2,15 @@ package postgres
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"net"
-	"strconv"
 	"time"
 
-	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
-	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/melmut-42/ft_transcendence/backend/user-service/internal/service"
+	"gorm.io/gorm"
 )
 
 var _ service.ProfileStore = (*ProfileRepository)(nil)
@@ -21,25 +20,13 @@ const (
 	usernameKey         = "profiles_username_key"
 )
 
-// lockAccount serializes every lifecycle change of one user_id for the rest of
-// the transaction. Account deletion must take the same lock, so a provisioning
-// request and a deletion for the same user never interleave.
-const lockAccount = "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))"
-
-// accountLockKey names the advisory lock for one user_id.
-func accountLockKey(userID int64) string {
-	return "users.account:" + strconv.FormatInt(userID, 10)
-}
-
-const deletionRecorded = "SELECT EXISTS (SELECT 1 FROM deletion_operations WHERE user_id = $1)"
-
 type ProfileRepository struct {
-	pool *pgxpool.Pool
+	db *gorm.DB
 }
 
-// NewProfile returns a profile store; pool ownership stays with the caller.
-func NewProfile(pool *pgxpool.Pool) *ProfileRepository {
-	return &ProfileRepository{pool: pool}
+// NewProfile returns a profile store on db (see NewORM).
+func NewProfile(db *gorm.DB) *ProfileRepository {
+	return &ProfileRepository{db: db}
 }
 
 // Provision applies the contract's decision order in one transaction.
@@ -71,51 +58,42 @@ func NewProfile(pool *pgxpool.Pool) *ProfileRepository {
 //   - service.ErrUnavailable: the database could not be reached.
 //   - Other database errors: the transaction was rolled back.
 func (r *ProfileRepository) Provision(ctx context.Context, record service.ProvisionRecord) (service.ProvisionResult, error) {
-	tx, err := r.pool.Begin(ctx)
+	var result service.ProvisionResult
+	err := inTx(ctx, r.db, func(tx *gorm.DB) error {
+		var err error
+		result, err = provision(tx, record)
+		return err
+	})
 	if err != nil {
-		return service.ProvisionResult{}, classify(err)
-	}
-	defer func() { _ = tx.Rollback(ctx) }()
-
-	result, err := provision(ctx, tx, record)
-	if err != nil {
-		return service.ProvisionResult{}, classify(err)
-	}
-	if err := tx.Commit(ctx); err != nil {
-		return service.ProvisionResult{}, classify(err)
+		return service.ProvisionResult{}, err
 	}
 
 	return result, nil
 }
 
-func provision(ctx context.Context, tx pgx.Tx, record service.ProvisionRecord) (service.ProvisionResult, error) {
-	if _, err := tx.Exec(ctx, lockAccount, accountLockKey(record.UserID)); err != nil {
+func provision(tx *gorm.DB, record service.ProvisionRecord) (service.ProvisionResult, error) {
+	if err := lockAccount(tx, record.UserID); err != nil {
 		return service.ProvisionResult{}, err
 	}
-	if err := ensureNotDeleted(ctx, tx, record.UserID); err != nil {
+	if err := ensureNotDeleted(tx, record.UserID); err != nil {
 		return service.ProvisionResult{}, err
 	}
 
-	var stored string
-	var receipt service.Receipt
-	err := tx.QueryRow(ctx, `
-		SELECT payload_fingerprint, operation_id::text, user_id, completed_at
-		FROM provisioning_operations WHERE operation_id = $1 AND state = 'completed'`,
-		record.OperationID).Scan(&stored, &receipt.OperationID, &receipt.UserID, &receipt.CompletedAt)
+	var stored provisioningRow
+	err := tx.Where("operation_id = ? AND state = ?", record.OperationID, "completed").Take(&stored).Error
 	switch {
-	case err == nil && stored == record.Fingerprint:
-		receipt.Outcome = service.OutcomeProvisioned
-		return service.ProvisionResult{Receipt: receipt, Created: false}, nil
+	case err == nil && stored.PayloadFingerprint == record.Fingerprint:
+		return service.ProvisionResult{Receipt: receiptOf(stored), Created: false}, nil
 	case err == nil:
 		return service.ProvisionResult{}, service.ErrOperationConflict
-	case !errors.Is(err, pgx.ErrNoRows):
+	case !notFound(err):
 		return service.ProvisionResult{}, err
 	}
 
-	var owned bool
-	err = tx.QueryRow(ctx, `
-		SELECT EXISTS (SELECT 1 FROM provisioning_operations WHERE user_id = $1)
-		    OR EXISTS (SELECT 1 FROM profiles WHERE user_id = $1)`, record.UserID).Scan(&owned)
+	owned, err := exists(tx, &provisioningRow{}, "user_id = ?", record.UserID)
+	if err == nil && !owned {
+		owned, err = exists(tx, &profileRow{}, "user_id = ?", record.UserID)
+	}
 	if err != nil {
 		return service.ProvisionResult{}, err
 	}
@@ -123,13 +101,9 @@ func provision(ctx context.Context, tx pgx.Tx, record service.ProvisionRecord) (
 		return service.ProvisionResult{}, service.ErrUserAlreadyProvisioned
 	}
 
-	err = tx.QueryRow(ctx, `
-		INSERT INTO provisioning_operations (operation_id, user_id, state, payload_fingerprint, completed_at)
-		VALUES ($1, $2, 'completed', $3, now())
-		RETURNING operation_id::text, user_id, completed_at`,
-		record.OperationID, record.UserID, record.Fingerprint).
-		Scan(&receipt.OperationID, &receipt.UserID, &receipt.CompletedAt)
-	if err != nil {
+	operation := provisioningRow{OperationID: record.OperationID, UserID: record.UserID, State: "completed",
+		PayloadFingerprint: record.Fingerprint, CompletedAt: gormNow(tx)}
+	if err := tx.Create(&operation).Error; err != nil {
 		// Another transaction committed the same operation id for a different
 		// user between the lookup above and this insert.
 		if isUniqueViolation(err, "") {
@@ -138,17 +112,34 @@ func provision(ctx context.Context, tx pgx.Tx, record service.ProvisionRecord) (
 		return service.ProvisionResult{}, err
 	}
 
-	_, err = tx.Exec(ctx, `INSERT INTO profiles (user_id, username, created_at) VALUES ($1, $2, $3)`,
-		record.UserID, record.Username, record.CreatedAt)
-	if err != nil {
+	profile := profileRow{UserID: record.UserID, Username: record.Username, CreatedAt: record.CreatedAt}
+	if err := tx.Select("user_id", "username", "created_at").Create(&profile).Error; err != nil {
 		if isUniqueViolation(err, usernameKey) {
 			return service.ProvisionResult{}, service.ErrUsernameTaken
 		}
 		return service.ProvisionResult{}, err
 	}
-	receipt.Outcome = service.OutcomeProvisioned
 
-	return service.ProvisionResult{Receipt: receipt, Created: true}, nil
+	return service.ProvisionResult{Receipt: receiptOf(operation), Created: true}, nil
+}
+
+// gormNow returns the transaction's clock reading, as now() would store it.
+func gormNow(tx *gorm.DB) *time.Time {
+	var now time.Time
+	if err := tx.Raw("SELECT now()").Scan(&now).Error; err != nil {
+		now = tx.NowFunc()
+	}
+
+	return &now
+}
+
+func receiptOf(row provisioningRow) service.Receipt {
+	receipt := service.Receipt{OperationID: row.OperationID, UserID: row.UserID, Outcome: service.OutcomeProvisioned}
+	if row.CompletedAt != nil {
+		receipt.CompletedAt = row.CompletedAt.UTC()
+	}
+
+	return receipt
 }
 
 // ReceiptByOperation reads the receipt of one completed operation.
@@ -159,11 +150,11 @@ func provision(ctx context.Context, tx pgx.Tx, record service.ProvisionRecord) (
 //   - *service.UserDeletedError: account deletion is recorded for its user.
 //   - service.ErrUnavailable or other database errors.
 func (r *ProfileRepository) ReceiptByOperation(ctx context.Context, operationID string) (service.Receipt, error) {
-	receipt, err := r.readReceipt(ctx, "operation_id = $1", operationID)
+	receipt, err := r.readReceipt(ctx, "operation_id = ?", operationID)
 	if err != nil {
 		return service.Receipt{}, err
 	}
-	if err := ensureNotDeleted(ctx, r.pool, receipt.UserID); err != nil {
+	if err := ensureNotDeleted(r.db.WithContext(ctx), receipt.UserID); err != nil {
 		return service.Receipt{}, classify(err)
 	}
 
@@ -178,45 +169,24 @@ func (r *ProfileRepository) ReceiptByOperation(ctx context.Context, operationID 
 //   - service.ErrProvisioningNotFound: no completed operation exists for userID.
 //   - service.ErrUnavailable or other database errors.
 func (r *ProfileRepository) ReceiptByUser(ctx context.Context, userID int64) (service.Receipt, error) {
-	if err := ensureNotDeleted(ctx, r.pool, userID); err != nil {
+	if err := ensureNotDeleted(r.db.WithContext(ctx), userID); err != nil {
 		return service.Receipt{}, classify(err)
 	}
 
-	return r.readReceipt(ctx, "user_id = $1", userID)
+	return r.readReceipt(ctx, "user_id = ?", userID)
 }
 
 func (r *ProfileRepository) readReceipt(ctx context.Context, condition string, value any) (service.Receipt, error) {
-	var receipt service.Receipt
-	err := r.pool.QueryRow(ctx, `
-		SELECT operation_id::text, user_id, completed_at
-		FROM provisioning_operations WHERE state = 'completed' AND `+condition, value).
-		Scan(&receipt.OperationID, &receipt.UserID, &receipt.CompletedAt)
-	if errors.Is(err, pgx.ErrNoRows) {
+	var row provisioningRow
+	err := r.db.WithContext(ctx).Where("state = ?", "completed").Where(condition, value).Take(&row).Error
+	if notFound(err) {
 		return service.Receipt{}, service.ErrProvisioningNotFound
 	}
 	if err != nil {
 		return service.Receipt{}, classify(err)
 	}
-	receipt.Outcome = service.OutcomeProvisioned
 
-	return receipt, nil
-}
-
-type querier interface {
-	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
-}
-
-// ensureNotDeleted returns *service.UserDeletedError when deletion is recorded for userID.
-func ensureNotDeleted(ctx context.Context, q querier, userID int64) error {
-	var deleted bool
-	if err := q.QueryRow(ctx, deletionRecorded, userID).Scan(&deleted); err != nil {
-		return err
-	}
-	if deleted {
-		return &service.UserDeletedError{UserID: userID}
-	}
-
-	return nil
+	return receiptOf(row), nil
 }
 
 // isUniqueViolation reports a unique violation, on constraint when it is not empty.
@@ -263,27 +233,26 @@ var _ service.ProfileReader = (*ProfileRepository)(nil)
 //   - service.ErrUserNotFound: no profile exists for userID.
 //   - service.ErrUnavailable or other database errors.
 func (r *ProfileRepository) StoredProfile(ctx context.Context, userID int64) (service.StoredProfile, error) {
-	var deleted bool
-	var id *int64
-	var username, kind, ref *string
-	var createdAt *time.Time
-	err := r.pool.QueryRow(ctx, `
-		SELECT EXISTS (SELECT 1 FROM deletion_operations WHERE user_id = $1),
-		       p.user_id, p.username, p.avatar_kind, p.avatar_ref, p.created_at
-		FROM (SELECT 1) AS one LEFT JOIN profiles p ON p.user_id = $1`, userID).
-		Scan(&deleted, &id, &username, &kind, &ref, &createdAt)
+	var profile service.StoredProfile
+	// One snapshot answers both questions, so a deletion that commits between
+	// two reads cannot be missed.
+	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := ensureNotDeleted(tx, userID); err != nil {
+			return err
+		}
+		var row profileRow
+		if err := tx.Where("user_id = ?", userID).Take(&row).Error; err != nil {
+			if notFound(err) {
+				return service.ErrUserNotFound
+			}
+			return err
+		}
+		profile = service.StoredProfile{UserID: row.UserID, Username: row.Username, AvatarKind: row.AvatarKind,
+			AvatarRef: row.ref(), CreatedAt: row.CreatedAt.UTC()}
+		return nil
+	}, &sql.TxOptions{Isolation: sql.LevelRepeatableRead, ReadOnly: true})
 	if err != nil {
 		return service.StoredProfile{}, classify(err)
-	}
-	if deleted {
-		return service.StoredProfile{}, &service.UserDeletedError{UserID: userID}
-	}
-	if id == nil {
-		return service.StoredProfile{}, service.ErrUserNotFound
-	}
-	profile := service.StoredProfile{UserID: *id, Username: *username, AvatarKind: *kind, CreatedAt: createdAt.UTC()}
-	if ref != nil {
-		profile.AvatarRef = *ref
 	}
 
 	return profile, nil

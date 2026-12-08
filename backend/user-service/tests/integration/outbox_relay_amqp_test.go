@@ -95,7 +95,7 @@ func TestOutboxRelayPublishesToBroker(t *testing.T) {
 	rabbitURL := os.Getenv("USER_TEST_RABBITMQ_URL")
 	pub := publisher.New(rabbitURL)
 	defer pub.Close()
-	relay := service.NewOutboxRelay(userpostgres.NewOutbox(pool), pub, service.WithRelayBackoff(noBackoff))
+	relay := service.NewOutboxRelay(userpostgres.NewOutbox(testORM(pool)), pub, service.WithRelayBackoff(noBackoff))
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()

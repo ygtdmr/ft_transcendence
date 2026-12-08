@@ -49,7 +49,7 @@ func TestAvatarSweepPostgres(t *testing.T) {
 		}
 	}
 
-	sweep := service.NewAvatarSweep(store, userpostgres.NewAvatars(pool))
+	sweep := service.NewAvatarSweep(store, userpostgres.NewAvatars(testORM(pool)))
 	var failures []string
 	sweep.OnError = func(name string, _ error) { failures = append(failures, name) }
 	removed, err := sweep.Sweep(context.Background(), now)

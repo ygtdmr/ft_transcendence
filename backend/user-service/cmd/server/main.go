@@ -8,6 +8,7 @@ import (
 	"syscall"
 
 	"github.com/gin-gonic/gin"
+	sharedconfig "github.com/melmut-42/ft_transcendence/backend/shared/config"
 	"github.com/melmut-42/ft_transcendence/backend/shared/logging"
 	"github.com/melmut-42/ft_transcendence/backend/user-service/internal/config"
 )
@@ -27,6 +28,10 @@ func run() error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
+	// Connection URLs that carry a password arrive as files (NAME_FILE).
+	if err := sharedconfig.FromFiles("DATABASE_URL", "RABBITMQ_URL"); err != nil {
+		return err
+	}
 	cfg, err := config.Load()
 	if err != nil {
 		return err

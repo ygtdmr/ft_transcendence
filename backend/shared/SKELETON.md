@@ -5,7 +5,7 @@ Every backend service is its own Go module and its own container, built on
 skeleton is compiled and tested with this module (`tests/unit/skeleton_test.go`),
 so it always matches the shared library, but no service imports it: copy it.
 
-The first service built this way is `notification-gateway` (#276).
+The first service built this way is `notification-gateway`.
 
 ## Start a new service
 
@@ -32,7 +32,7 @@ The first service built this way is `notification-gateway` (#276).
 3. Add `./<service>` to `backend/go.work`. Two tests fail otherwise:
    - `TestWorkspaceListsEveryBackendModule` checks that every module is listed;
    - `TestBackendModulesShareOneGoVersion` checks that every module uses the
-     workspace's Go version (one toolchain pin, see #133).
+     workspace's Go version (one toolchain pin).
 4. Copy `skeleton/Dockerfile`. Copy the service's own directory next to `shared`
    and build `./cmd/server` from it, as `notification-gateway/Dockerfile` does.
 5. Add `.env.example` with placeholders only, and a README.
@@ -127,5 +127,5 @@ is each owner's change. Known differences, left to their owners:
 | Service | Difference | Convention |
 | --- | --- | --- |
 | game-session | `USER_SERVICE_INTERNAL_URL`, `GAME_TO_USER_SERVICE_CREDENTIAL_FILE` | `USER_INTERNAL_URL`, `USER_SERVICE_OUTBOUND_CREDENTIAL_FILE` |
-| game-session | No `*_PREVIOUS_CREDENTIAL_FILE`; no `<RECEIVER>_INTERNAL_TIMEOUT` | Rotation with two credentials (finding F2 on #157); a configured timeout |
+| game-session | No `*_PREVIOUS_CREDENTIAL_FILE`; no `<RECEIVER>_INTERNAL_TIMEOUT` | Rotation with two credentials; a configured timeout |
 | game-session | Does not read `APP_ENV`, `LOG_FORMAT`, `LOG_LEVEL` | Common settings |

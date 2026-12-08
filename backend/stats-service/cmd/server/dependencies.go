@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"net/http"
 
+	"github.com/melmut-42/ft_transcendence/backend/shared/originguard"
 	"github.com/melmut-42/ft_transcendence/backend/shared/rabbitmq"
 	"github.com/melmut-42/ft_transcendence/backend/stats-service/internal/client/authclient"
 	"github.com/melmut-42/ft_transcendence/backend/stats-service/internal/config"
@@ -38,16 +39,21 @@ func setup(ctx context.Context, cfg config.Config, logger *slog.Logger) ([]*http
 		return nil, nil, err
 	}
 	logger.InfoContext(ctx, "PostgreSQL connection established")
+	db, err := statspostgres.NewORM(pool)
+	if err != nil {
+		pool.Close()
+		return nil, nil, err
+	}
 
 	health := controller.NewHealth(service.NewHealth(statspostgres.NewHealth(pool)))
 
-	reads := service.NewStatsReads(statspostgres.NewStatsReads(pool))
+	reads := service.NewStatsReads(statspostgres.NewStatsReads(db))
 	auth := serviceauth.New(cfg.CallerCredentials, serviceauth.DefaultMatrix())
 	if len(cfg.CallerCredentials) == 0 {
 		logger.WarnContext(ctx, "no service credentials configured; private routes accept no caller")
 	}
 	internal := server.NewInternal(cfg.InternalAddress(), logger, controller.NewInternalStats(reads, auth),
-		controller.NewInternalCleanup(service.NewAccountCleanup(statspostgres.NewAccountCleanup(pool)), auth))
+		controller.NewInternalCleanup(service.NewAccountCleanup(statspostgres.NewAccountCleanup(db)), auth))
 
 	var public []server.RouteRegistrar
 	if cfg.AuthInternalURL != "" {
@@ -63,8 +69,8 @@ func setup(ctx context.Context, cfg config.Config, logger *slog.Logger) ([]*http
 
 	cleanup := pool.Close
 	if cfg.BrokerURL != "" {
-		handler := consumer.NewHandler(service.NewMatchIngest(statspostgres.NewMatches(pool)),
-			service.NewPenaltyIngest(statspostgres.NewPenalties(pool)))
+		handler := consumer.NewHandler(service.NewMatchIngest(statspostgres.NewMatches(db)),
+			service.NewPenaltyIngest(statspostgres.NewPenalties(db)))
 		runner := consumer.NewRunner(rabbitmq.Config{URL: cfg.BrokerURL, Name: "stats-service"}, cfg.EventsQueue,
 			handler, logger)
 		cleanup = startConsumer(ctx, runner, cleanup)
@@ -72,7 +78,18 @@ func setup(ctx context.Context, cfg config.Config, logger *slog.Logger) ([]*http
 		logger.WarnContext(ctx, "RABBITMQ_URL is not set; finalized matches and penalties are not ingested")
 	}
 
-	return []*http.Server{server.New(cfg.Port, health, logger, public...), internal}, cleanup, nil
+	publicServer := server.New(cfg.Port, health, logger, public...)
+	if cfg.PublicOrigin != "" {
+		guard, err := originguard.New(cfg.PublicOrigin)
+		if err != nil {
+			cleanup()
+			return nil, nil, err
+		}
+		// A cookie-authenticated write from another origin is refused here too,
+		// not only at the ingress and the Web BFF.
+		publicServer.Handler = guard.CSRF()(publicServer.Handler)
+	}
+	return []*http.Server{publicServer, internal}, cleanup, nil
 }
 
 // startConsumer runs the event consumer until shutdown. The returned cleanup

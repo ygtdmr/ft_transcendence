@@ -64,7 +64,7 @@ func newDeletionFixture(t *testing.T) deletionFixture {
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	t.Cleanup(cancel)
 	recorder := &revocationRecorder{causes: map[string]string{}}
-	auth := service.NewAuth(repository.NewAuth(pool), testutil.TokenIssuer(t), service.WithSessionLifecycle(recorder))
+	auth := service.NewAuth(repository.NewAuth(testORM(pool)), testutil.TokenIssuer(t), service.WithSessionLifecycle(recorder))
 	original, err := auth.Register(ctx, testutil.ValidInput())
 	if err != nil {
 		t.Fatal(err)
@@ -287,7 +287,7 @@ func TestAccountDeletionProvisioningPostgres(t *testing.T) {
 	}
 
 	expectReceipt(t, f.begin(deletionOperation, userID), http.StatusCreated, userID, "BEGUN")
-	repo := repository.NewAuth(f.pool)
+	repo := repository.NewAuth(testORM(f.pool))
 	if _, err := repo.ActivateProvisionedAccount(f.ctx, userID, operation); !errors.Is(err, service.ErrNotFound) {
 		t.Fatalf("activation after Begin = %v, want ErrNotFound", err)
 	}

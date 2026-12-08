@@ -1,8 +1,9 @@
 // Package rabbitmq opens and supervises a service's RabbitMQ connection with
 // explicit timeouts, credential-safe errors and a readiness check.
 //
-// It only provides connectivity. Exchanges, queues, publisher confirms and
-// retry policy are the transport layer of issue #189.
+// It only provides connectivity. Exchanges and queues are the broker topology
+// (deploy/rabbitmq/definitions.json); publisher confirms and retry policy
+// belong to each service's publisher and consumer.
 package rabbitmq
 
 import (

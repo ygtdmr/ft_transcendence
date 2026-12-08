@@ -112,7 +112,7 @@ func (g *gatewayStub) notifications() []string {
 //     revokes nothing, so the client can retry it.
 func TestLogoutLifecyclePostgres(t *testing.T) {
 	f := newPostgresSession(t)
-	repo := repository.NewAuth(f.pool)
+	repo := repository.NewAuth(testORM(f.pool))
 
 	game := &gameSessionStub{departures: map[string]int64{}}
 	gameServer := httptest.NewServer(game)

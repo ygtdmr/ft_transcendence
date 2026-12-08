@@ -4,29 +4,37 @@ import (
 	"context"
 	"time"
 
-	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/melmut-42/ft_transcendence/backend/user-service/internal/service"
+	"gorm.io/gorm"
 )
 
 var _ service.ReportStore = (*ReportRepository)(nil)
 
 // ReportRepository stores reports.
 type ReportRepository struct {
-	pool *pgxpool.Pool
+	db *gorm.DB
 }
 
-// NewReports returns a report store; pool ownership stays with the caller.
-func NewReports(pool *pgxpool.Pool) *ReportRepository {
-	return &ReportRepository{pool: pool}
+// NewReports returns a report store on db (see NewORM).
+func NewReports(db *gorm.DB) *ReportRepository {
+	return &ReportRepository{db: db}
+}
+
+// fileReportResult is the row users.file_report returns.
+type fileReportResult struct {
+	ReportID          *int64     `gorm:"column:out_report_id"`
+	CreatedAt         *time.Time `gorm:"column:out_created_at"`
+	RetryAfterSeconds *int64     `gorm:"column:retry_after_seconds"`
 }
 
 // FileReport implements service.ReportStore. users.file_report checks the
 // window and inserts under one lock, so racing reports store one row. The
 // target is not locked, because a report outlives the profile it names.
 func (r *ReportRepository) FileReport(ctx context.Context, report service.NewReport) (service.StoredReport, error) {
-	var available bool
-	err := r.pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM profiles p WHERE p.user_id = $1
-		AND NOT EXISTS (SELECT 1 FROM deletion_operations d WHERE d.user_id = p.user_id))`, report.TargetID).Scan(&available)
+	db := r.db.WithContext(ctx)
+	deleting := db.Session(&gorm.Session{NewDB: true}).Model(&deletionRow{}).Select("1").
+		Where("deletion_operations.user_id = profiles.user_id")
+	available, err := exists(db, &profileRow{}, "user_id = ? AND NOT EXISTS (?)", report.TargetID, deleting)
 	if err != nil {
 		return service.StoredReport{}, classify(err)
 	}
@@ -34,18 +42,18 @@ func (r *ReportRepository) FileReport(ctx context.Context, report service.NewRep
 		return service.StoredReport{}, service.ErrUserNotFound
 	}
 
-	var id, retryAfter *int64
-	var createdAt *time.Time
-	err = r.pool.QueryRow(ctx, `SELECT out_report_id, out_created_at, retry_after_seconds
-		FROM file_report($1, $2, $3, $4, $5, make_interval(secs => $6))`,
+	// The window check and the insert share one lock inside a SQL function,
+	// which GORM calls as a table source.
+	var result fileReportResult
+	err = db.Table("file_report(?, ?, ?, ?, ?, make_interval(secs => ?))",
 		report.ReporterID, report.TargetID, report.Reason, report.Details, report.RoomID, report.Window.Seconds()).
-		Scan(&id, &createdAt, &retryAfter)
+		Select("out_report_id, out_created_at, retry_after_seconds").Scan(&result).Error
 	if err != nil {
 		return service.StoredReport{}, classify(err)
 	}
-	if id == nil {
-		return service.StoredReport{}, &service.AlreadyReportedError{RetryAfterSeconds: *retryAfter}
+	if result.ReportID == nil {
+		return service.StoredReport{}, &service.AlreadyReportedError{RetryAfterSeconds: *result.RetryAfterSeconds}
 	}
 
-	return service.StoredReport{ID: *id, CreatedAt: createdAt.UTC()}, nil
+	return service.StoredReport{ID: *result.ReportID, CreatedAt: result.CreatedAt.UTC()}, nil
 }

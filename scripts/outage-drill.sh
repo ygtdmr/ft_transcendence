@@ -1,6 +1,6 @@
 #!/bin/sh
 # Proves, on the running stack, that the services survive their dependencies going away
-# and shut down gracefully (issues #199, #85):
+# and shut down gracefully:
 #
 #   1. PostgreSQL stops: the services that need it report not ready, a logged-in request
 #      answers 503 SERVICE_UNAVAILABLE, the others stay ready; when it is back everything

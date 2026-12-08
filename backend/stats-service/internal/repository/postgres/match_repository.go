@@ -8,22 +8,22 @@ import (
 	"net"
 	"slices"
 
-	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
-	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/melmut-42/ft_transcendence/backend/stats-service/internal/service"
+	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 var _ service.MatchStore = (*MatchRepository)(nil)
 
 // MatchRepository stores finalized matches and their counters.
 type MatchRepository struct {
-	pool *pgxpool.Pool
+	db *gorm.DB
 }
 
-// NewMatches returns a match store; pool ownership stays with the caller.
-func NewMatches(pool *pgxpool.Pool) *MatchRepository {
-	return &MatchRepository{pool: pool}
+// NewMatches returns a match store on db (see NewORM).
+func NewMatches(db *gorm.DB) *MatchRepository {
+	return &MatchRepository{db: db}
 }
 
 // RecordFinalizedMatch implements service.MatchStore.
@@ -32,72 +32,76 @@ func NewMatches(pool *pgxpool.Pool) *MatchRepository {
 // waits for the first to commit and then inserts nothing. Counters are updated
 // in user_id order, so two matches sharing players cannot deadlock.
 func (r *MatchRepository) RecordFinalizedMatch(ctx context.Context, match service.MatchFinalized) (bool, error) {
-	tx, err := r.pool.Begin(ctx)
+	var recorded bool
+	err := inTransaction(ctx, r.db, func(tx *gorm.DB) error {
+		var err error
+		recorded, err = applyMatch(tx, match)
+		return err
+	})
 	if err != nil {
-		return false, classify(err)
-	}
-	defer func() { _ = tx.Rollback(context.WithoutCancel(ctx)) }()
-
-	recorded, err := applyMatch(ctx, tx, match)
-	if err != nil {
-		return false, classify(err)
-	}
-	if err := tx.Commit(ctx); err != nil {
 		return false, classify(err)
 	}
 
 	return recorded, nil
 }
 
-func applyMatch(ctx context.Context, tx pgx.Tx, match service.MatchFinalized) (bool, error) {
-	inserted, err := tx.Exec(ctx, `
-		INSERT INTO matches (game_id, room_id, winner, loser, end_reason, score_red, score_blue, started_at, finished_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-		ON CONFLICT (game_id) DO NOTHING`,
-		match.GameID, match.RoomID, match.Winner, match.Loser, match.EndReason,
-		match.Score.Red, match.Score.Blue, match.StartedAt, match.FinishedAt)
-	if err != nil {
-		return false, err
+func applyMatch(tx *gorm.DB, match service.MatchFinalized) (bool, error) {
+	inserted := tx.Clauses(clause.OnConflict{Columns: []clause.Column{{Name: "game_id"}}, DoNothing: true}).
+		Create(&matchRow{
+			GameID: match.GameID, RoomID: match.RoomID, Winner: match.Winner, Loser: match.Loser,
+			EndReason: match.EndReason, ScoreRed: match.Score.Red, ScoreBlue: match.Score.Blue,
+			StartedAt: match.StartedAt, FinishedAt: match.FinishedAt,
+		})
+	if inserted.Error != nil {
+		return false, inserted.Error
 	}
-	if inserted.RowsAffected() == 0 {
+	if inserted.RowsAffected == 0 {
 		return false, nil
 	}
 
 	players := slices.Clone(match.Players)
 	slices.SortFunc(players, func(a, b service.FinalizedPlayer) int { return cmp.Compare(a.UserID, b.UserID) })
 	for _, player := range players {
-		if err := lockUser(ctx, tx, player.UserID); err != nil {
+		if err := lockUser(tx, player.UserID); err != nil {
 			return false, err
 		}
-		deleted, err := isDeleted(ctx, tx, player.UserID)
+		deleted, err := isDeleted(tx, player.UserID)
 		if err != nil {
 			return false, err
 		}
-		if deleted {
-			if _, err := tx.Exec(ctx, `INSERT INTO match_participants (game_id, user_id, username, team, role)
-				VALUES ($1, NULL, $2, $3, $4)`, match.GameID, deletedUsername, player.Team, player.Role); err != nil {
-				return false, err
-			}
-			continue
+		participant := participantRow{GameID: match.GameID, Username: deletedUsername, Team: player.Team, Role: player.Role}
+		if !deleted {
+			participant.UserID, participant.Username = &player.UserID, player.Username
 		}
-		if _, err := tx.Exec(ctx, `INSERT INTO match_participants (game_id, user_id, username, team, role)
-			VALUES ($1, $2, $3, $4, $5)`, match.GameID, player.UserID, player.Username, player.Team, player.Role); err != nil {
+		if err := tx.Create(&participant).Error; err != nil {
 			return false, err
+		}
+		if deleted {
+			continue
 		}
 		wins, losses := 0, 1
 		if player.Team == match.Winner {
 			wins, losses = 1, 0
 		}
-		if _, err := tx.Exec(ctx, `
-			INSERT INTO user_stats (user_id, wins, losses) VALUES ($1, $2, $3)
-			ON CONFLICT (user_id) DO UPDATE
-			SET wins = user_stats.wins + EXCLUDED.wins, losses = user_stats.losses + EXCLUDED.losses, updated_at = now()`,
-			player.UserID, wins, losses); err != nil {
+		if err := addCounters(tx, userStatsRow{UserID: player.UserID, Wins: wins, Losses: losses}, "wins", "losses"); err != nil {
 			return false, err
 		}
 	}
 
 	return true, nil
+}
+
+// addCounters inserts row, or adds its named counters to the existing row.
+func addCounters(tx *gorm.DB, row userStatsRow, counters ...string) error {
+	updates := map[string]any{"updated_at": gorm.Expr("now()")}
+	for _, counter := range counters {
+		updates[counter] = gorm.Expr("user_stats." + counter + " + EXCLUDED." + counter)
+	}
+
+	return tx.Clauses(clause.OnConflict{
+		Columns:   []clause.Column{{Name: "user_id"}},
+		DoUpdates: clause.Assignments(updates),
+	}).Create(&row).Error
 }
 
 // classify marks connection failures as service.ErrUnavailable.

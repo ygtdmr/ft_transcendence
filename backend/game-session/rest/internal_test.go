@@ -37,7 +37,7 @@ func newInternalServers(t *testing.T) (public *httptest.Server, internal *httpte
 		map[string][]string{"user-service": {"secret"}, "auth-service": {"auth-secret"}, "game-gateway": {"gateway-secret"}},
 		map[string][]string{"user-service": {"account.cleanup"}, "auth-service": {"session.departure"}, "game-gateway": {"room.socket"}},
 	)
-	public = httptest.NewServer(handler.Routes())
+	public = httptest.NewServer(handler.Routes(bffAccess()))
 	internal = httptest.NewServer(handler.InternalRoutes(access))
 	t.Cleanup(public.Close)
 	t.Cleanup(internal.Close)

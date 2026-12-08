@@ -34,6 +34,7 @@ var callerCredentialFiles = map[string][2]string{
 	"auth-service": {"AUTH_SERVICE_CREDENTIAL_FILE", "AUTH_SERVICE_PREVIOUS_CREDENTIAL_FILE"},
 	"user-service": {"USER_SERVICE_CREDENTIAL_FILE", "USER_SERVICE_PREVIOUS_CREDENTIAL_FILE"},
 	"game-gateway": {"GAME_GATEWAY_CREDENTIAL_FILE", "GAME_GATEWAY_PREVIOUS_CREDENTIAL_FILE"},
+	"web-bff":      {"WEB_BFF_CREDENTIAL_FILE", "WEB_BFF_PREVIOUS_CREDENTIAL_FILE"},
 }
 
 // loadServiceTokens reads each caller's current and previous credential files.
@@ -81,7 +82,8 @@ func loadUserServiceConfig(cfg *Config) error {
 	return nil
 }
 
-// env isimleri Furkan'ın shared/config paketi merge olunca ona göre güncellenecek
+// Load reads the configuration from the environment. DATABASE_URL and
+// RABBITMQ_URL may arrive as files (shared/config.FromFiles, called first in main).
 func Load() (Config, error) {
 	cfg := Config{
 		DatabaseURL:   os.Getenv("DATABASE_URL"),
@@ -144,11 +146,11 @@ func Load() (Config, error) {
 }
 
 // PublicAddress returns the address the public listener binds to, PUBLIC_HOST
-// joined with PORT. The public room routes take the acting user from X-User-Id
-// and check no credential, so a deployment sets PUBLIC_HOST to the container's
-// address on the one network it shares with the Web BFF: no other container can
-// then connect to that port, even one that shares the private network. Empty
-// listens on every interface, for local runs only.
+// joined with PORT. The public room routes accept only the Web BFF's service
+// credential (scope room.rest) and take the acting user from X-User-Id. A
+// deployment also sets PUBLIC_HOST to the container's address on the one network
+// it shares with the Web BFF, so no other container can connect to that port.
+// Empty listens on every interface, for local runs only.
 func (cfg Config) PublicAddress() string {
 	return net.JoinHostPort(cfg.PublicHost, strconv.Itoa(cfg.Port))
 }

@@ -90,7 +90,7 @@ func TestSessionClientReportsAnUnreachableAuthAsUnavailable(t *testing.T) {
 	}
 }
 
-// gatewayChain builds a gateway the way #89/#90/#88 will: the shared guard in
+// gatewayChain builds a gateway the way the gateways and the Web BFF do: the shared guard in
 // front of a handler, validating through the private session client.
 func gatewayChain(t *testing.T, authURL, serviceCredential string) (*httptest.Server, *lockedBuffer) {
 	t.Helper()

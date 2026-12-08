@@ -4,10 +4,9 @@ import (
 	"context"
 	"errors"
 
-	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
-	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/melmut-42/ft_transcendence/backend/stats-service/internal/service"
+	"gorm.io/gorm"
 )
 
 const deletedUsername = "deleted_user"
@@ -16,51 +15,48 @@ var _ service.CleanupStore = (*AccountCleanupRepository)(nil)
 
 // AccountCleanupRepository removes deleted users from Stats records.
 type AccountCleanupRepository struct {
-	pool *pgxpool.Pool
+	db *gorm.DB
 }
 
-// NewAccountCleanup returns a cleanup store; pool ownership stays with the caller.
-func NewAccountCleanup(pool *pgxpool.Pool) *AccountCleanupRepository {
-	return &AccountCleanupRepository{pool: pool}
+// NewAccountCleanup returns a cleanup store on db (see NewORM).
+func NewAccountCleanup(db *gorm.DB) *AccountCleanupRepository {
+	return &AccountCleanupRepository{db: db}
 }
 
 // CleanUp implements service.CleanupStore.
 func (r *AccountCleanupRepository) CleanUp(ctx context.Context, operationID string, userID int64) (service.CleanupReceipt, bool, error) {
-	tx, err := r.pool.Begin(ctx)
+	var receipt service.CleanupReceipt
+	var created bool
+	err := inTransaction(ctx, r.db, func(tx *gorm.DB) error {
+		var err error
+		receipt, created, err = applyCleanup(tx, operationID, userID)
+		return err
+	})
 	if err != nil {
-		return service.CleanupReceipt{}, false, classify(err)
-	}
-	defer func() { _ = tx.Rollback(context.WithoutCancel(ctx)) }()
-
-	receipt, created, err := applyCleanup(ctx, tx, operationID, userID)
-	if err != nil {
-		return service.CleanupReceipt{}, false, cleanupError(err)
-	}
-	if err := tx.Commit(ctx); err != nil {
 		return service.CleanupReceipt{}, false, cleanupError(err)
 	}
 
 	return receipt, created, nil
 }
 
-func applyCleanup(ctx context.Context, tx pgx.Tx, operationID string, userID int64) (service.CleanupReceipt, bool, error) {
-	if err := lockUser(ctx, tx, userID); err != nil {
+func applyCleanup(tx *gorm.DB, operationID string, userID int64) (service.CleanupReceipt, bool, error) {
+	if err := lockUser(tx, userID); err != nil {
 		return service.CleanupReceipt{}, false, err
 	}
 	receipt := service.CleanupReceipt{OperationID: operationID, UserID: userID}
-	var storedUser int64
-	err := tx.QueryRow(ctx, `SELECT user_id, completed_at FROM deleted_users WHERE operation_id = $1`, operationID).
-		Scan(&storedUser, &receipt.CompletedAt)
+	var stored deletedUserRow
+	err := tx.Where("operation_id = ?", operationID).Take(&stored).Error
 	if err == nil {
-		if storedUser != userID {
+		if stored.UserID != userID {
 			return service.CleanupReceipt{}, false, service.ErrOperationConflict
 		}
+		receipt.CompletedAt = stored.CompletedAt
 		return receipt, false, nil
 	}
-	if !errors.Is(err, pgx.ErrNoRows) {
+	if !notFound(err) {
 		return service.CleanupReceipt{}, false, err
 	}
-	deleted, err := isDeleted(ctx, tx, userID)
+	deleted, err := isDeleted(tx, userID)
 	if err != nil {
 		return service.CleanupReceipt{}, false, err
 	}
@@ -68,21 +64,20 @@ func applyCleanup(ctx context.Context, tx pgx.Tx, operationID string, userID int
 		return service.CleanupReceipt{}, false, service.ErrDeletionConflict
 	}
 
-	if err := tx.QueryRow(ctx, `INSERT INTO deleted_users (user_id, operation_id) VALUES ($1, $2) RETURNING completed_at`,
-		userID, operationID).Scan(&receipt.CompletedAt); err != nil {
+	row := deletedUserRow{UserID: userID, OperationID: operationID}
+	if err := tx.Create(&row).Error; err != nil {
 		return service.CleanupReceipt{}, false, err
 	}
-	for _, statement := range []struct {
-		sql  string
-		args []any
-	}{
-		{`DELETE FROM user_stats WHERE user_id = $1`, []any{userID}},
-		{`UPDATE match_participants SET user_id = NULL, username = $2 WHERE user_id = $1`, []any{userID, deletedUsername}},
-		{`UPDATE penalties SET user_id = NULL WHERE user_id = $1`, []any{userID}},
-	} {
-		if _, err := tx.Exec(ctx, statement.sql, statement.args...); err != nil {
-			return service.CleanupReceipt{}, false, err
-		}
+	receipt.CompletedAt = row.CompletedAt
+	if err := tx.Where("user_id = ?", userID).Delete(&userStatsRow{}).Error; err != nil {
+		return service.CleanupReceipt{}, false, err
+	}
+	if err := tx.Model(&participantRow{}).Where("user_id = ?", userID).
+		Updates(map[string]any{"user_id": nil, "username": deletedUsername}).Error; err != nil {
+		return service.CleanupReceipt{}, false, err
+	}
+	if err := tx.Model(&penaltyRow{}).Where("user_id = ?", userID).Update("user_id", nil).Error; err != nil {
+		return service.CleanupReceipt{}, false, err
 	}
 
 	return receipt, true, nil
@@ -99,15 +94,14 @@ func cleanupError(err error) error {
 
 // lockUser serializes cleanup and event ingestion for one user until the
 // transaction ends. Callers holding several users lock them in user_id order.
-func lockUser(ctx context.Context, tx pgx.Tx, userID int64) error {
-	_, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended('stats-user:' || $1::bigint::text, 0))`, userID)
-
-	return err
+// PostgreSQL advisory locks have no ORM form, so this one statement is SQL.
+func lockUser(tx *gorm.DB, userID int64) error {
+	return tx.Exec(`SELECT pg_advisory_xact_lock(hashtextextended('stats-user:' || ?::bigint::text, 0))`, userID).Error
 }
 
-func isDeleted(ctx context.Context, tx pgx.Tx, userID int64) (bool, error) {
-	var deleted bool
-	err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM deleted_users WHERE user_id = $1)`, userID).Scan(&deleted)
+func isDeleted(tx *gorm.DB, userID int64) (bool, error) {
+	var count int64
+	err := tx.Model(&deletedUserRow{}).Where("user_id = ?", userID).Limit(1).Count(&count).Error
 
-	return deleted, err
+	return count > 0, err
 }

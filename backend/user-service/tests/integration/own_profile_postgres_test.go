@@ -67,8 +67,8 @@ func ownProfileHandler(t *testing.T, pool *pgxpool.Pool, accounts service.Accoun
 	gin.SetMode(gin.TestMode)
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	avatars := service.AvatarURLs{}
-	reads := service.NewProfileRead(userpostgres.NewProfile(pool), avatars)
-	public := service.NewPublicProfiles(userpostgres.NewPublicProfiles(pool), statsStub{}, onlineStub{}, avatars)
+	reads := service.NewProfileRead(userpostgres.NewProfile(testORM(pool)), avatars)
+	public := service.NewPublicProfiles(userpostgres.NewPublicProfiles(testORM(pool)), statsStub{}, onlineStub{}, avatars)
 	own := service.NewOwnProfiles(reads, accounts, stats, memberships)
 	health := controller.NewHealth(service.NewHealth(userpostgres.NewHealth(pool)))
 	return server.New("0", health, logger,

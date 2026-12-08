@@ -10,7 +10,7 @@ import (
 
 func TestSessionRevocationRetryPostgres(t *testing.T) {
 	f := newPostgresSession(t)
-	repo := repository.NewAuth(f.pool)
+	repo := repository.NewAuth(testORM(f.pool))
 	other := postgresSessionLogin(t, f)
 	id := f.original.Credentials.Session.ID
 	now := time.Now().UTC().Truncate(time.Microsecond)

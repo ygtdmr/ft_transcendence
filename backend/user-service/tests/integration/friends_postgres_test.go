@@ -153,7 +153,7 @@ func TestRemoveFriendPostgres(t *testing.T) {
 	pool := schemaPool(t)
 	seedProfiles(t, pool, 1, 2, 3, 4)
 	handler := blockHandler(t, pool)
-	verdicts := verdictHandler(userpostgres.NewFriendshipVerdicts(pool))
+	verdicts := verdictHandler(userpostgres.NewFriendshipVerdicts(testORM(pool)))
 	befriend(t, handler, 2, 1)
 	wantVerdict(t, verdicts, 1, 2, verdictTrue)
 
@@ -200,7 +200,7 @@ func TestRemoveFriendRollbackPostgres(t *testing.T) {
 	befriend(t, blockHandler(t, pool), 1, 2)
 	bad := service.OutboxEvent{AggregateType: "friendship", AggregateID: "1:2", EventType: "not.in.catalog", Payload: map[string]any{}}
 
-	if err := userpostgres.NewFriends(pool).RemoveFriendship(context.Background(), 1, 2, bad); !errors.Is(err, service.ErrInvalidEvent) {
+	if err := userpostgres.NewFriends(testORM(pool)).RemoveFriendship(context.Background(), 1, 2, bad); !errors.Is(err, service.ErrInvalidEvent) {
 		t.Fatalf("RemoveFriendship = %v, want ErrInvalidEvent", err)
 	}
 	if got := count(t, pool, `SELECT count(*) FROM friendships WHERE active`); got != 1 {

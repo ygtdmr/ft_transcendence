@@ -21,9 +21,9 @@ func profileUpdateHandler(t *testing.T, pool *pgxpool.Pool) http.Handler {
 	gin.SetMode(gin.TestMode)
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	avatars := service.AvatarURLs{}
-	own := service.NewOwnProfiles(service.NewProfileRead(userpostgres.NewProfile(pool), avatars),
+	own := service.NewOwnProfiles(service.NewProfileRead(userpostgres.NewProfile(testORM(pool)), avatars),
 		accountStub{}, ownStatsStub{}, service.NoMembership{})
-	usernames := service.NewUsernames(userpostgres.NewUsernames(pool), avatars)
+	usernames := service.NewUsernames(userpostgres.NewUsernames(testORM(pool)), avatars)
 	health := controller.NewHealth(service.NewHealth(userpostgres.NewHealth(pool)))
 	return server.New("0", health, logger,
 		controller.NewOwnProfile(own, fakeSessions{}),

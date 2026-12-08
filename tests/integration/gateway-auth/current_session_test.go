@@ -1,6 +1,6 @@
 package gatewayauth_test
 
-// Proof, on the running stack, that GET /api/v1/auth/session (#105) reports what the
+// Proof, on the running stack, that GET /api/v1/auth/session reports what the
 // owning services know right now: the username comes from User Service, so a rename
 // shows at once, even in a token issued before it; the room comes from Game Session,
 // so a member who opens a new browser recovers the room and its protocol version, and

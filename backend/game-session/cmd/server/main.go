@@ -20,25 +20,26 @@ import (
 	"game-session/userclient"
 	"game-session/websocketprotocol"
 	"game-session/worker"
+	sharedconfig "github.com/melmut-42/ft_transcendence/backend/shared/config"
 	"github.com/melmut-42/ft_transcendence/backend/shared/logging"
 )
 
 func createServers(cfg config.Config, handler *rest.Handler, log *slog.Logger) (*http.Server, *http.Server) {
-	server := &http.Server{
-		Addr:              cfg.PublicAddress(),
-		Handler:           handler.Routes(),
-		ReadHeaderTimeout: 5 * time.Second,
-	}
-
 	serviceScopes := map[string][]string{
 		"auth-service": {"membership.read", "session.departure"},
 		"user-service": {"membership.read", "account.cleanup"},
 		"game-gateway": {"room.socket"},
+		"web-bff":      {"room.rest"},
 	}
 	if len(cfg.ServiceTokens) == 0 {
-		log.Warn("no service credential files configured, internal API will reject every caller")
+		log.Warn("no service credential files configured, every room and internal route will reject every caller")
 	}
 	access := rest.NewServiceAccessCheck(cfg.ServiceTokens, serviceScopes)
+	server := &http.Server{
+		Addr:              cfg.PublicAddress(),
+		Handler:           handler.Routes(access),
+		ReadHeaderTimeout: 5 * time.Second,
+	}
 	internal := &http.Server{
 		Addr:              cfg.InternalAddress(),
 		Handler:           handler.InternalRoutes(access),
@@ -97,6 +98,11 @@ func main() {
 	}
 	slog.SetDefault(log)
 
+	// Connection URLs that carry a password arrive as files (NAME_FILE).
+	if err := sharedconfig.FromFiles("DATABASE_URL", "RABBITMQ_URL"); err != nil {
+		log.Error("config", "err", err)
+		os.Exit(1)
+	}
 	cfg, err := config.Load()
 	if err != nil {
 		log.Error("config", "err", err)

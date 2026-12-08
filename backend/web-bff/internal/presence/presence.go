@@ -95,6 +95,9 @@ type Options struct {
 	Transport http.RoundTripper
 	// Timeout bounds the snapshot request.
 	Timeout time.Duration
+	// GameCredential is the BFF's Bearer credential for Game Session's room
+	// routes (scope room.rest).
+	GameCredential string
 	// Presence reads presence for the members.
 	Presence Reader
 	// Logger receives dependency failures, by kind only. May be nil.
@@ -105,6 +108,7 @@ type Options struct {
 // to have run and reads the room id from the room_id path value.
 type Handler struct {
 	game     *url.URL
+	gameAuth string
 	client   *http.Client
 	presence Reader
 	logger   *slog.Logger
@@ -122,7 +126,8 @@ func New(opts Options) *Handler {
 	}
 
 	return &Handler{
-		game: opts.Game,
+		game:     opts.Game,
+		gameAuth: opts.GameCredential,
 		client: &http.Client{
 			Timeout:       opts.Timeout,
 			Transport:     requestcontext.Transport(transport),
@@ -195,6 +200,9 @@ func (h *Handler) members(ctx context.Context, roomID string, userID int64) ([]i
 	}
 	req.Header.Set("Accept", "application/json")
 	req.Header.Set("X-User-Id", strconv.FormatInt(userID, 10))
+	if h.gameAuth != "" {
+		req.Header.Set("Authorization", "Bearer "+h.gameAuth)
+	}
 
 	resp, err := h.client.Do(req)
 	if err != nil {

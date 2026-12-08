@@ -34,7 +34,7 @@ func (s sessionStub) ValidateSession(context.Context, string) (int64, error) { r
 
 func publicHandler(pool *pgxpool.Pool, sessions sessionStub) http.Handler {
 	gin.SetMode(gin.TestMode)
-	reads := service.NewStatsReads(statspostgres.NewStatsReads(pool))
+	reads := service.NewStatsReads(statspostgres.NewStatsReads(testORM(pool)))
 
 	return server.New("0", controller.NewHealth(nil), slog.New(slog.NewTextHandler(io.Discard, nil)),
 		controller.NewMatches(reads, sessions)).Handler
@@ -42,7 +42,7 @@ func publicHandler(pool *pgxpool.Pool, sessions sessionStub) http.Handler {
 
 func internalHandler(pool *pgxpool.Pool) http.Handler {
 	gin.SetMode(gin.TestMode)
-	reads := service.NewStatsReads(statspostgres.NewStatsReads(pool))
+	reads := service.NewStatsReads(statspostgres.NewStatsReads(testORM(pool)))
 	auth := serviceauth.New(map[string][]string{"user-service": {userCredential}, "other-service": {"other-credential-0123456789"}},
 		serviceauth.Matrix{"user-service": {serviceauth.ScopeStatsRead}, "other-service": {"unrelated.scope"}})
 
@@ -163,7 +163,7 @@ func TestUserStatsPrivateRoutePostgres(t *testing.T) {
 	for i := range int64(4) {
 		mustIngest(t, ingest, matchFor(5001+i, "RED", []int64{1}, []int64{2}))
 	}
-	if _, err := service.NewPenaltyIngest(statspostgres.NewPenalties(pool)).Ingest(context.Background(), "event-1", penaltyPayload(1, 3)); err != nil {
+	if _, err := service.NewPenaltyIngest(statspostgres.NewPenalties(testORM(pool))).Ingest(context.Background(), "event-1", penaltyPayload(1, 3)); err != nil {
 		t.Fatal(err)
 	}
 	handler := internalHandler(pool)
@@ -213,11 +213,11 @@ func TestPenaltyIdempotencyPostgres(t *testing.T) {
 	pool := statsPool(t)
 	mustIngest(t, newIngest(pool), matchFor(5001, "RED", []int64{1}, []int64{2}))
 	ctx := context.Background()
-	first := service.NewPenaltyIngest(statspostgres.NewPenalties(pool))
+	first := service.NewPenaltyIngest(statspostgres.NewPenalties(testORM(pool)))
 	if recorded, err := first.Ingest(ctx, "event-1", penaltyPayload(1, 7)); err != nil || !recorded {
 		t.Fatalf("first = %v, %v", recorded, err)
 	}
-	restarted := service.NewPenaltyIngest(statspostgres.NewPenalties(pool))
+	restarted := service.NewPenaltyIngest(statspostgres.NewPenalties(testORM(pool)))
 	if recorded, err := restarted.Ingest(ctx, "event-1", penaltyPayload(1, 100)); err != nil || recorded {
 		t.Fatalf("duplicate = %v, %v", recorded, err)
 	}
@@ -233,7 +233,7 @@ func TestPenaltyIdempotencyPostgres(t *testing.T) {
 func TestConcurrentPenaltiesAndMatchesPostgres(t *testing.T) {
 	pool := statsPool(t)
 	ctx := context.Background()
-	penalties := service.NewPenaltyIngest(statspostgres.NewPenalties(pool))
+	penalties := service.NewPenaltyIngest(statspostgres.NewPenalties(testORM(pool)))
 	matches := newIngest(pool)
 	var group sync.WaitGroup
 	failures := make(chan error, 64)

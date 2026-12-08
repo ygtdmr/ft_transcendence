@@ -18,6 +18,9 @@ const (
 )
 
 type Config struct {
+	// PublicOrigin is the single public origin a cookie-authenticated write must
+	// come from (PUBLIC_ORIGIN); required in production.
+	PublicOrigin string
 	Environment  string
 	LogFormat    string
 	LogLevel     string
@@ -143,6 +146,9 @@ func Load() (Config, error) {
 		return Config{}, err
 	}
 	if err := cfg.loadBroker(); err != nil {
+		return Config{}, err
+	}
+	if err := cfg.loadPublicOrigin(); err != nil {
 		return Config{}, err
 	}
 

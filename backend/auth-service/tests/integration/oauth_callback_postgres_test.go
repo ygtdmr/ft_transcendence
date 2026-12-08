@@ -60,7 +60,7 @@ func newCallbackFixture(t *testing.T) callbackFixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	repo := repository.NewAuth(pool)
+	repo := repository.NewAuth(testORM(pool))
 	auth := service.NewAuth(repo, testutil.TokenIssuer(t), service.WithProfileProvisioner(client))
 	sealer, _ := security.NewOAuthStateSealer([]byte(testutil.TestSigningKey))
 	google := &fakeGoogle{identities: map[string]service.GoogleIdentity{}}

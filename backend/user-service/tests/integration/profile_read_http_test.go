@@ -24,7 +24,7 @@ func profileHandler(t *testing.T, pool *pgxpool.Pool) http.Handler {
 	matrix := serviceauth.DefaultMatrix()
 	matrix["game-session"] = []string{"friend.verdict"}
 	auth := serviceauth.New(map[string][]string{"auth-service": {authCredential}, "game-session": {otherCredential}}, matrix)
-	repository := userpostgres.NewProfile(pool)
+	repository := userpostgres.NewProfile(testORM(pool))
 
 	return server.NewInternal("0", slog.New(slog.NewTextHandler(io.Discard, nil)),
 		controller.NewInternalProvisioning(service.NewProfile(repository), auth),

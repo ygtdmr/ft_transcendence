@@ -25,14 +25,14 @@ func blockHandler(t *testing.T, pool *pgxpool.Pool) http.Handler {
 	gin.SetMode(gin.TestMode)
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	avatars := service.AvatarURLs{}
-	requests := service.NewFriendRequests(userpostgres.NewFriendRequests(pool), avatars, service.NoPresence{})
-	blocks := service.NewBlocks(userpostgres.NewBlocks(pool), avatars)
+	requests := service.NewFriendRequests(userpostgres.NewFriendRequests(testORM(pool)), avatars, service.NoPresence{})
+	blocks := service.NewBlocks(userpostgres.NewBlocks(testORM(pool)), avatars)
 	health := controller.NewHealth(service.NewHealth(userpostgres.NewHealth(pool)))
 	return server.New("0", health, logger,
 		controller.NewFriendRequests(requests, fakeSessions{}),
 		controller.NewBlocks(blocks, fakeSessions{}),
-		controller.NewFriends(service.NewFriends(userpostgres.NewFriends(pool), avatars, service.NoPresence{}), fakeSessions{}),
-		controller.NewUserSearch(service.NewUserSearch(userpostgres.NewUserSearch(pool), avatars), fakeSessions{})).Handler
+		controller.NewFriends(service.NewFriends(userpostgres.NewFriends(testORM(pool)), avatars, service.NoPresence{}), fakeSessions{}),
+		controller.NewUserSearch(service.NewUserSearch(userpostgres.NewUserSearch(testORM(pool)), avatars), fakeSessions{})).Handler
 }
 
 func blockPath(target int64) string { return fmt.Sprintf("/api/v1/users/%d/block", target) }
@@ -267,7 +267,7 @@ func TestBlockRollbackPostgres(t *testing.T) {
 	seedProfiles(t, pool, 1, 2, 3, 4)
 	handler := blockHandler(t, pool)
 	ctx := context.Background()
-	store := userpostgres.NewBlocks(pool)
+	store := userpostgres.NewBlocks(testORM(pool))
 	bad := []service.OutboxEvent{{AggregateType: "friendship", AggregateID: "1:2", EventType: "not.in.catalog", Payload: map[string]any{}}}
 	badPlacement := func(service.BlockPlacement) []service.OutboxEvent { return bad }
 	badRestore := func(_, _ service.StoredProfile) []service.OutboxEvent { return bad }
