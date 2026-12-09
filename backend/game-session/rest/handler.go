@@ -61,6 +61,11 @@ func (h *Handler) Routes(access *ServiceAccessCheck) http.Handler {
 func (h *Handler) InternalRoutes(access *ServiceAccessCheck) http.Handler {
 	router := gin.New()
 	router.Use(ginhttp.Trace(), ginhttp.AccessLog(h.log), gin.Recovery())
+	// Liveness and readiness carry no room data, so they need no credential. The
+	// public listener answers only on game-rest; these let a probe on the private
+	// network (the status service) see Game Session without joining game-rest.
+	router.GET("/healthz", h.health)
+	router.GET("/readyz", h.ready)
 	router.GET("/internal/v1/memberships/:user_id", access.RequireScope("membership.read"), h.membership)
 	router.PUT("/internal/v1/account-cleanups/:operation_id", access.RequireScope("account.cleanup"), h.accountCleanup)
 	router.PUT("/internal/v1/session-departures/:session_id", access.RequireScope("session.departure"), h.sessionDeparture)
