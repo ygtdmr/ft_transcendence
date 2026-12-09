@@ -2,7 +2,7 @@ info:
   name: Social events
   type: websocket
   seq: 2
-  tags: [server-event, friends, blocking, profile]
+  tags: [server-event, friends, profile]
 websocket:
   url: "{{wsUrl}}/ws/{{notificationApiVersion}}/notifications"
 docs: |-
@@ -13,12 +13,9 @@ docs: |-
   | Type | Sent to | When | Payload |
   | --- | --- | --- | --- |
   | `friend.request.received` | recipient and sender | `Send friend request` succeeded | `request` (friend request object, `status: PENDING`) |
-  | `friend.request.resolved` | recipient and sender | a pending request was accepted, declined, cancelled by its sender, or cancelled by a block | `request_id`, `from_user_id`, `to_user_id`, `status` (`ACCEPTED`, `DECLINED`, `CANCELLED`), `friend` (`ACCEPTED` only: the other user's `user_id`, `username` and `avatar_url`, from the recipient socket's point of view) |
-  | `friend.removed` | both users | a friendship was removed, or suspended by a block | `user_id` (the other user, from the recipient socket's point of view) |
-  | `friend.restored` | both users | a suspended friendship became active after the last block was lifted | `friend` (the other user's `user_id`, `username` and `avatar_url`) |
+  | `friend.request.resolved` | recipient and sender | a pending request was accepted, declined or cancelled by its sender | `request_id`, `from_user_id`, `to_user_id`, `status` (`ACCEPTED`, `DECLINED`, `CANCELLED`), `friend` (`ACCEPTED` only: the other user's `user_id`, `username` and `avatar_url`, from the recipient socket's point of view) |
+  | `friend.removed` | both users | a friendship was removed | `user_id` (the other user, from the recipient socket's point of view) |
   | `user.profile.updated` | the user, their friends, and the other side of each of their pending friend requests | `Update own profile` changed the username, or `Upload avatar` or `Select avatar preset` changed the avatar | `user_id`, `username`, `avatar_url` (the user's current values after the change) |
-
-  A block is never named in these events: the blocked user sees `friend.removed` and `friend.request.resolved` with `CANCELLED`, exactly as for an ordinary removal or a withdrawn request.
 
   ```json
   {
@@ -54,9 +51,9 @@ docs: |-
 
   The event above is the copy user `46` receives: `friend` is the other user, `player_one`. User `42` receives the same event with `friend` set to `extra_red`.
 
-  `friend` in `friend.request.resolved` and `friend.restored` carries no `is_online`: presence is not part of a social event. A client that shows the friend's presence reads `GET /api/v1/friends` again after it applies the event.
+  `friend` in `friend.request.resolved` carries no `is_online`: presence is not part of a social event. A client that shows the friend's presence reads `GET /api/v1/friends` again after it applies the event.
 
-  A client applies `user.profile.updated` wherever it shows that user: the friend list, friend requests, open profiles and,  for the user's own sessions, their own profile. A blocked user receives no `user.profile.updated` for the user who blocked them. Members of the user's active room learn the change from `room.player.updated` on the room socket instead.
+  A client applies `user.profile.updated` wherever it shows that user: the friend list, friend requests, open profiles and,  for the user's own sessions, their own profile. Members of the user's active room learn the change from `room.player.updated` on the room socket instead.
 
   ```json
   {

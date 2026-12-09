@@ -43,8 +43,6 @@ docs: |-
   | `422` | `INVALID_AVATAR_PRESET` | `Avatar preset 'dragon' does not exist.` | select avatar preset |
   | `422` | `INVALID_IMAGE` | `Avatar must be image/jpeg, image/png, or image/webp under 2 MiB.` | upload avatar |
   | `422` | `CONFIRMATION_MISMATCH` | `confirm_username must match your current username.` | delete own account |
-  | `422` | `CANNOT_REPORT_SELF` | `You cannot report yourself.` | report user |
-  | `409` | `ALREADY_REPORTED` | `You already reported user 44 recently.` | report user |
   | `400` or `422` | `VALIDATION_ERROR` | `user_id must be a positive integer.` | malformed JSON or field/path validation |
   | `429` | `RATE_LIMITED` | `Too many registration attempts; retry after 60 seconds.` | throttled operation |
 

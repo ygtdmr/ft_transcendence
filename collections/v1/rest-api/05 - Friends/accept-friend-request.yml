@@ -32,7 +32,6 @@ docs: |-
   | Status | Code | When |
   | --- | --- | --- |
   | `401` | `UNAUTHORIZED` | invalid session |
-  | `403` | `RELATIONSHIP_BLOCKED` | either user blocks the other |
   | `404` | `REQUEST_NOT_FOUND` | no pending request with this ID is addressed to the caller: it does not exist, was already accepted, declined or cancelled, or was sent by the caller |
   | `422` | `VALIDATION_ERROR` | `request_id` is not a positive integer |
 examples:

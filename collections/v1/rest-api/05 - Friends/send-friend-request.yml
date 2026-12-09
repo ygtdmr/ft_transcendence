@@ -54,7 +54,6 @@ docs: |-
   | Status | Code | When |
   | --- | --- | --- |
   | `401` | `UNAUTHORIZED` | invalid session |
-  | `403` | `RELATIONSHIP_BLOCKED` | either user blocks the other; the message never says which |
   | `404` | `USER_NOT_FOUND` | `user_id` does not exist |
   | `409` | `ALREADY_FRIENDS` | an active friendship exists |
   | `409` | `REQUEST_ALREADY_SENT` | the sender already has a pending request to this user |
@@ -89,9 +88,6 @@ examples:
   - name: Error - Request already sent
     request: {url: "{{baseUrl}}/api/{{apiVersion}}/friends/requests", method: POST, headers: [], params: [], body: {mode: json, json: '{"user_id":43}'}}
     response: {status: 409, headers: [{name: Content-Type, value: application/json}], body: {type: json, data: '{"error":{"code":"REQUEST_ALREADY_SENT","message":"A friend request to user 43 is already pending.","details":{"user_id":43,"request_id":701}}}'}}
-  - name: Error - Blocked
-    request: {url: "{{baseUrl}}/api/{{apiVersion}}/friends/requests", method: POST, headers: [], params: [], body: {mode: json, json: '{"user_id":45}'}}
-    response: {status: 403, headers: [{name: Content-Type, value: application/json}], body: {type: json, data: '{"error":{"code":"RELATIONSHIP_BLOCKED","message":"You cannot send a friend request to this user.","details":{"user_id":45}}}'}}
   - name: Error - Self request
     request: {url: "{{baseUrl}}/api/{{apiVersion}}/friends/requests", method: POST, headers: [], params: [], body: {mode: json, json: '{"user_id":42}'}}
     response: {status: 422, headers: [{name: Content-Type, value: application/json}], body: {type: json, data: '{"error":{"code":"VALIDATION_ERROR","message":"You cannot send a friend request to yourself.","details":{"field":"user_id"}}}'}}
