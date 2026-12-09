@@ -22,21 +22,34 @@ export const list: string =
   '-mx-1 flex max-h-[246px] flex-col gap-[10px] overflow-y-auto overscroll-contain px-1 ' +
   'pb-1 md:max-h-[196px] md:gap-[8px]';
 
+/** Below 360px the opponents and details move under the badge and the score, to keep their width. */
 export const row: string =
   'flex shrink-0 items-center gap-[14px] rounded-[18px] bg-surface-muted px-[16px] ' +
-  'py-[12px] md:gap-[11px] md:rounded-[14px] md:px-[13px] md:py-[10px]';
+  'py-[12px] max-[359px]:flex-wrap max-[359px]:gap-y-[8px] md:gap-[11px] md:rounded-[14px] ' +
+  'md:px-[13px] md:py-[10px]';
 
+/**
+ * The badge holds both results' words in one grid cell, the other one invisible, so every badge
+ * is as wide as the longer word of the current language: rows stay aligned and a long word such
+ * as "MAĞLUBİYET" stays inside. The minimum keeps the design's width for short words.
+ */
 export const resultBase: string =
-  'inline-flex h-[30px] w-[76px] shrink-0 items-center justify-center rounded-[15px] ' +
-  'text-[15px] leading-none font-black text-surface md:h-[24px] md:w-[61px] ' +
-  'md:rounded-[12px] md:text-sm';
+  'inline-grid h-[30px] min-w-[76px] shrink-0 place-items-center rounded-[15px] px-[8px] ' +
+  'text-[15px] leading-none font-black whitespace-nowrap text-surface md:h-[24px] ' +
+  'md:min-w-[61px] md:rounded-[12px] md:px-[6px] md:text-sm';
+
+export const resultWord: string = 'col-start-1 row-start-1';
+
+export const resultSpacer: string = `${resultWord} invisible`;
 
 export const result = {
   WIN: 'bg-success-soft',
   LOSS: 'bg-secondary-deep',
 };
 
-export const info: string = 'flex min-w-0 flex-1 flex-col gap-[4px] md:gap-[3px]';
+export const info: string =
+  'flex min-w-0 flex-1 flex-col gap-[4px] max-[359px]:order-last max-[359px]:basis-full ' +
+  'md:gap-[3px]';
 
 export const opponents: string =
   'truncate text-xl leading-[1.1] font-bold text-text-ink md:text-[16px]';
@@ -45,7 +58,8 @@ export const opponents: string =
 export const meta: string =
   'text-md leading-[1.1] font-regular text-text-muted md:truncate md:text-sm';
 
-export const scoreColumn: string = 'flex shrink-0 flex-col items-end gap-[4px] md:gap-[3px]';
+export const scoreColumn: string =
+  'flex shrink-0 flex-col items-end gap-[4px] max-[359px]:ml-auto md:gap-[3px]';
 
 export const score: string =
   'text-xl leading-[1.1] font-black whitespace-nowrap text-text-ink tabular-nums ' +
