@@ -93,19 +93,24 @@ export const reportPlacement: string = 'mx-auto not-aria-disabled:hover:text-acc
 
 export const statsBlock: string = 'flex flex-col gap-[8px] md:gap-[6px]';
 
-export const stats: string = 'grid grid-cols-3 gap-[12px] md:gap-[13px]';
+export const stats: string = 'grid grid-cols-3 gap-[8px] md:gap-[13px]';
 
 /** Matches played, under the three tiles: every settled match, forfeits included. */
 export const statsCaption: string =
   'text-center text-md leading-[20px] font-bold text-text-muted md:text-sm md:leading-[18px]';
 
 export const stat: string =
-  'flex min-w-0 flex-col items-center gap-[4px] rounded-[20px] bg-surface-muted px-[6px] ' +
+  'flex min-w-0 flex-col items-center gap-[4px] rounded-[20px] bg-surface-muted px-[4px] ' +
   'py-[16px] md:gap-[3px] md:rounded-[16px] md:px-[8px] md:py-[13px]';
 
+/**
+ * Small on phones, where a third of the pop-up is narrow for a long word such as "MAĞLUBİYET";
+ * on the narrowest screens the word breaks rather than leave its tile.
+ */
 export const statLabel: string =
-  'text-lg leading-none font-black tracking-[2px] text-text-muted uppercase ' +
-  'md:text-md md:tracking-[1.6px]';
+  'max-w-full text-center text-sm leading-tight font-black tracking-[0.5px] text-text-muted ' +
+  'uppercase [overflow-wrap:anywhere] max-[359px]:text-[11px] max-[359px]:tracking-normal ' +
+  'md:text-md md:leading-none md:tracking-[1.6px]';
 
 export const statValue: string =
   'text-4xl leading-none font-bold text-text-ink tabular-nums md:text-[26px]';

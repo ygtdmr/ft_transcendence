@@ -122,7 +122,10 @@ function MatchRow({ match }: { match: MatchHistoryEntry }) {
   return (
     <div className={styles.row}>
       <span className={cn(styles.resultBase, styles.result[match.result])}>
-        {t(`profile.history.result.${match.result}`)}
+        <span className={styles.resultWord}>{t(`profile.history.result.${match.result}`)}</span>
+        <span aria-hidden="true" className={styles.resultSpacer}>
+          {t(`profile.history.result.${match.result === 'WIN' ? 'LOSS' : 'WIN'}`)}
+        </span>
       </span>
       <span className={styles.info}>
         <span className={styles.opponents}>
