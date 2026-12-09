@@ -7,6 +7,7 @@ use (
 	./notification-gateway
 	./shared
 	./stats-service
+	./status-service
 	./user-service
 	./web-bff
 )
