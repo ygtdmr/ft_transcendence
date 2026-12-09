@@ -16,13 +16,15 @@ The backend answers on `https://localhost:8443` (`INGRESS_PORT` in `.env` change
 
 | Container | Image | Role |
 | --- | --- | --- |
-| `ingress` | `nginxinc/nginx-unprivileged` with the frontend's build (`deploy/ingress/Dockerfile`) | TLS, the frontend, the public allowlist (`/api/` to the Web BFF, the two sockets, the avatar files), the cross-site write rule. The only published port, on `127.0.0.1`. |
+| `ingress` | `nginxinc/nginx-unprivileged` with the frontend's build (`deploy/ingress/Dockerfile`) | TLS, the frontend, the public allowlist (`/api/` to the Web BFF, the two sockets, the avatar files, the status page), the cross-site write rule. The only published port, on `127.0.0.1`. |
 | `web-bff` | built from `backend/web-bff` | The browser's REST entry: origin check, session check through Auth, then the route table to Auth, User, Stats and Game Session, and room presence composed from Game Session members and User Service presence. One public listener, no private one. |
 | `auth-service`, `user-service`, `stats-service`, `game-session` | built from `backend/<service>` | One public listener (8080) and one private listener (8081, `/internal/v1`). |
 | `game-gateway`, `notification-gateway` | built from `backend/<service>` | The room socket and the notification socket, plus a private listener. |
 | `postgres` | `postgres:17.12-alpine` | One database and one login role per service. |
 | `rabbitmq` | `rabbitmq:4.4.1-alpine` | The broker. It imports `deploy/rabbitmq/definitions.json` (queues, exchanges, bindings) each time it starts, and `make up` applies it again to a running broker and checks it (`scripts/sync-broker.sh`); that file is the broker topology. |
 | `auth-migrate`, `game-migrate` | `migrate/migrate` | One-shot: apply each service's `migrations/` before it starts. |
+| `status-service` | built from `backend/status-service` | The public status page (`/status`): every component's readiness and the newest backup's age. No database, no secret. |
+| `backup` | built from `deploy/backup` | A backup of the four databases and the avatar files at start and every `BACKUP_INTERVAL`, kept `BACKUP_RETENTION_DAYS`; restores and the drill are in [`DISASTER-RECOVERY.md`](DISASTER-RECOVERY.md). |
 
 User Service and Stats apply their embedded migrations when they start (`MIGRATE_ON_START`). Redis is
 left out: it is optional and never holds durable state. The tables, columns and keys of the four databases are in
@@ -80,7 +82,8 @@ docker compose exec rabbitmq rabbitmqctl list_queues name messages
 
 ```
  browser ──TLS──> ingress ──edge network──> web-bff, game-gateway, notification-gateway (:8080)
-                                      └──> user-service (:8080, /static/avatars/ only)
+                                      ├──> user-service (:8080, /static/avatars/ only)
+                                      └──> status-service (:8080, /status, /status.css, /status.json)
 
  private network (internal: true, no route out)
    postgres, rabbitmq, web-bff ──> the public listeners (:8080) of Auth, User and Stats
@@ -91,8 +94,8 @@ docker compose exec rabbitmq rabbitmqctl list_queues name messages
 ```
 
 - Only `ingress` publishes a port. The ingress is on `edge` only; PostgreSQL and RabbitMQ are on `private` only.
-- `edge` holds the ingress, the Web BFF, both gateways, User Service (avatar files) and Auth (Google sign-in
-  needs a route out). Stats and Game Session are not on it: their public listeners answer the Web BFF, and the
+- `edge` holds the ingress, the Web BFF, both gateways, User Service (avatar files), the Status Service (status
+  page) and Auth (Google sign-in needs a route out). Stats and Game Session are not on it: their public listeners answer the Web BFF, and the
   ingress cannot reach them at all. The BFF reaches Stats as `stats-service.private:8080`.
 - **Game Session's public listener answers the Web BFF only.** Its room routes take the caller from the
   `X-User-Id` header, and only from a request that carries the BFF's service credential (scope `room.rest`,
@@ -102,6 +105,10 @@ docker compose exec rabbitmq rabbitmqctl list_queues name messages
   Game Session and nothing else (the private listener binds `INTERNAL_HOST` on `private`, as everywhere).
   `make security-test` proves both: a container on `private` gets no connection to port 8080 by name or by address,
   and a container on `game-rest` reaches it but is refused without the credential.
+- The Status Service probes every component from `private`: each service's `/readyz`, and a TCP connection to
+  PostgreSQL and RabbitMQ. Game Session answers `/healthz` and `/readyz` on its private listener without a
+  credential (they carry no data), so the status page does not need a place on `game-rest`. The backup job is on
+  `private` only. Both are described in [`DISASTER-RECOVERY.md`](DISASTER-RECOVERY.md).
 - Every service binds its private listener to its own `private` address (`INTERNAL_HOST`), so the ingress cannot
   connect to it even though it shares `edge` with four of them (`make security-test` checks all four).
 - Auth trusts two proxies for the client address (`TRUSTED_PROXIES`): the ingress, which overwrites
