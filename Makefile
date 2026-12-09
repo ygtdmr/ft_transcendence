@@ -3,7 +3,7 @@
 
 COMPOSE ?= docker compose
 
-.PHONY: up deploy down restart build logs ps config secrets cert security-test integration-test flows-test rotation-drill outage-drill sync-broker release-check concurrency-test prune-logs upgrade-test schema-doc schema-doc-check vuln-scan clean help
+.PHONY: up deploy down restart build logs ps config secrets cert backup backups restore dr-drill security-test integration-test flows-test rotation-drill outage-drill sync-broker release-check concurrency-test prune-logs upgrade-test schema-doc schema-doc-check vuln-scan clean help
 
 up: secrets cert ## Build and start the whole stack, bring the broker up to date with deploy/rabbitmq, then wait until it is ready
 	$(COMPOSE) up -d --build
@@ -42,6 +42,18 @@ secrets: ## Create any missing secret (never overwrites one) and refresh the URL
 
 cert: ## Create the local TLS certificate if none exists
 	@sh scripts/make-cert.sh
+
+backup: ## Take a backup now (PostgreSQL databases and avatar files) into the backups volume
+	$(COMPOSE) exec -T backup backup.sh once
+
+backups: ## List the complete backups, newest first
+	@$(COMPOSE) exec -T backup backup.sh list
+
+restore: ## DESTRUCTIVE: replace PostgreSQL and the avatar files with a backup (NAME=<backup>, default the newest; asks first)
+	@COMPOSE="$(COMPOSE)" sh scripts/restore.sh $(NAME)
+
+dr-drill: ## Disaster-recovery drill: back up, delete the database volume, restore, and prove every row and file came back
+	@COMPOSE="$(COMPOSE)" sh scripts/dr-drill.sh
 
 security-test: ## Run the negative and least-privilege checks against the running stack
 	@# Rate-limit counters live in memory; start from empty ones so the suite can be repeated.

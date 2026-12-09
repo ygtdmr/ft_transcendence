@@ -192,11 +192,12 @@ check "User Service's public listener refuses a write from a foreign origin itse
 check "Stats' public listener refuses a write from a foreign origin itself" "403" \
 	"$(from_net private http://stats-service.private:8080/api/v1/users/me/matches "${FOREIGN_WRITE[@]}")"
 check "Game Session's private listener is still on private, and wants a credential" "401" "$(from_net private http://game-session.private:8081/internal/v1/memberships/1)"
+check "... except its readiness, which carries no data (the status page reads it)" "200" "$(from_net private http://game-session.private:8081/readyz)"
 edge_members=$(docker network inspect "${PROJECT}_edge" -f '{{range .Containers}}{{.Name}} {{end}}' | tr ' ' '\n' | grep -v '^$' | sed "s/^${PROJECT}-//; s/-1$//" | sort | tr '\n' ' ')
-check "the edge network holds the ingress and only what it forwards to" "auth-service game-gateway ingress notification-gateway user-service web-bff " "$edge_members"
+check "the edge network holds the ingress and only what it forwards to" "auth-service game-gateway ingress notification-gateway status-service user-service web-bff " "$edge_members"
 ingress_nets=$(docker inspect -f '{{range $k,$v := .NetworkSettings.Networks}}{{$k}} {{end}}' "${PROJECT}-ingress-1")
 check "the ingress is on the edge network only" "${PROJECT}_edge " "$ingress_nets"
-for store in postgres rabbitmq; do
+for store in postgres rabbitmq backup; do
 	nets=$(docker inspect -f '{{range $k,$v := .NetworkSettings.Networks}}{{$k}} {{end}}' "${PROJECT}-${store}-1")
 	check "$store is on the private network only" "${PROJECT}_private " "$nets"
 done
@@ -268,7 +269,7 @@ notroute "no route deletes another user's account" "$(status -b "$JAR_A" -X DELE
 
 # ==================================================================================
 section "8. Least privilege: containers, database roles, broker"
-for svc in auth-service user-service stats-service game-session game-gateway notification-gateway web-bff ingress; do
+for svc in auth-service user-service stats-service game-session game-gateway notification-gateway web-bff status-service backup ingress; do
 	cid="${PROJECT}-${svc}-1"
 	read -r user ro priv nnp caps <<<"$(docker inspect -f '{{.Config.User}}|{{.HostConfig.ReadonlyRootfs}}|{{.HostConfig.Privileged}}|{{index .HostConfig.SecurityOpt 0}}|{{.HostConfig.CapDrop}}' "$cid" | tr '|' ' ')"
 	[ "$ro" = "true" ] && [ "$priv" = "false" ] && [ "$nnp" = "no-new-privileges:true" ] && [ "$caps" = "[ALL]" ] \
@@ -277,7 +278,7 @@ for svc in auth-service user-service stats-service game-session game-gateway not
 	# The container's own config is the user it actually runs as (the image's USER unless Compose overrides
 	# it). Reading the image by ID instead fails after a rebuild, once the tag has moved on.
 	uid=$user
-	case "$svc:$uid" in ingress:101|ingress:nginx|*:nonroot|*:65532*) ok "$svc: runs as a non-root user ($uid)" ;; *) bad "$svc: runs as a non-root user" "image user [$uid]" ;; esac
+	case "$svc:$uid" in ingress:101|ingress:nginx|backup:70:65532|*:nonroot|*:65532*) ok "$svc: runs as a non-root user ($uid)" ;; *) bad "$svc: runs as a non-root user" "image user [$uid]" ;; esac
 done
 mounts=$(docker ps -q --filter "label=com.docker.compose.project=$PROJECT" | xargs docker inspect -f '{{.Name}} {{range .Mounts}}{{.Source}} {{end}}' | grep -c 'docker.sock')
 check "no container mounts the Docker socket" "0" "$mounts"
