@@ -97,7 +97,7 @@ docs:
 
     ## Example index
 
-    `01 - Room Lobby` contains independent Back to Lobby, host kick, and post-game timeout events. `03 - Ready & Countdown` contains minimum valid room, countdown, and cancellation. `07 - Full State Scenarios` contains full Spymaster and Operative boards plus the mixed `IN_LOBBY`/`POST_GAME` projection. `04 - Game` contains clue, reveal outcomes, pass, terminal results, and invalid-action cases.
+    `01 - Room Lobby` contains independent Back to Lobby, host kick, and post-game deadline events. `03 - Ready & Countdown` contains minimum valid room, countdown, and cancellation. `07 - Full State Scenarios` contains full Spymaster and Operative boards plus the mixed `IN_LOBBY`/`POST_GAME` projection. `04 - Game` contains clue, reveal outcomes, pass, terminal results, and invalid-action cases.
   type: text/markdown
 bundled: false
 extensions: {}

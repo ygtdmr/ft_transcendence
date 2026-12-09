@@ -13,7 +13,7 @@ docs: |-
 
   ## Purpose and trigger
 
-  Observes membership changes produced by join, Exit, host kick, disconnect expiry, and post-game timeout. `room.player.joined` occurs only in `WAITING`; `room.player.left` may occur in any non-closed state.
+  Observes membership changes produced by join, Exit, host kick, and disconnect expiry. `room.player.joined` occurs only in `WAITING`; `room.player.left` may occur in any non-closed state.
 
   ## Connection parameters
 
