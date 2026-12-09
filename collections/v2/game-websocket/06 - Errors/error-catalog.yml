@@ -66,7 +66,6 @@ docs: |-
   | `NOT_HOST` | non-host sends `room.settings.update` or `room.member.kick` | unchanged; open |
   | `CANNOT_KICK_SELF` | host targets their own user ID | unchanged; open |
   | `POST_GAME_PENDING` | ready/countdown action while any member remains `POST_GAME` | unchanged; open |
-  | `POST_GAME_DEADLINE_EXPIRED` | return command reaches server after the decision deadline | member is removed by timeout processing; socket closes `4403` |
   | `TEAM_REQUIRED` | ready/role before team | unchanged; open |
   | `ROLE_REQUIRED` | ready before role | unchanged; open |
   | `ROLE_CONFLICT` | second Spymaster on one team | unchanged; open |

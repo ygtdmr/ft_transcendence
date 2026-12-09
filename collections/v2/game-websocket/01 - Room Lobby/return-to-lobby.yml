@@ -93,5 +93,5 @@ docs: |-
   }
   ```
 
-  Identical retries return the original ack without another event. A different member returning later produces their own event. Errors: `NOT_ROOM_MEMBER`, `INVALID_ROOM_STATE` when the requester is not `POST_GAME`, and `POST_GAME_DEADLINE_EXPIRED` when the deadline has passed.
+  Identical retries return the original ack without another event. A different member returning later produces their own event. Errors: `NOT_ROOM_MEMBER`, `INVALID_ROOM_STATE` when the requester is not `POST_GAME`. A command that reaches the server after the deadline succeeds like any other; the server returns the remaining `POST_GAME` members to the lobby itself at the deadline.
 examples: []
