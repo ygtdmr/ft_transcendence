@@ -29,7 +29,8 @@ all_ready() {
 		probe_on private stats-service.private /readyz &&
 		probe_on game-rest game-session.rest /readyz &&
 		probe_ok game-gateway /readyz &&
-		probe_ok notification-gateway /readyz
+		probe_ok notification-gateway /readyz &&
+		probe_ok status-service /readyz
 }
 
 until all_ready; do

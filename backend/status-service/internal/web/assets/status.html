@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="{{.Lang}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="refresh" content="15">
+<title>{{.T.title}}</title>
+<link rel="stylesheet" href="/status.css">
+</head>
+<body>
+<main>
+  <header>
+    <a class="back" href="/">← {{.T.back}}</a>
+    <nav aria-label="{{.T.language}}">
+      <ul class="languages">
+        {{- range .Languages}}
+        <li><a href="/status?lang={{.Code}}" lang="{{.Code}}"{{if .Current}} aria-current="page"{{end}}>{{.Code}}</a></li>
+        {{- end}}
+      </ul>
+    </nav>
+  </header>
+
+  <h1>{{.T.heading}}</h1>
+  <p class="overall overall-{{.Overall}}" role="status">{{.Headline}}</p>
+
+  <section aria-labelledby="services-heading">
+    <h2 id="services-heading">{{.T.services}}</h2>
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">{{.T.component}}</th>
+          <th scope="col">{{.T.status}}</th>
+          <th scope="col" class="num">{{.T.latency}}</th>
+          <th scope="col">{{.T.since}}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {{- range .Services}}
+        <tr>
+          <th scope="row"><code>{{.Name}}</code></th>
+          <td><span class="pill {{if .Up}}up{{else}}down{{end}}">{{.Status}}</span></td>
+          <td class="num">{{.Latency}}</td>
+          <td>{{.Since}}</td>
+        </tr>
+        {{- end}}
+      </tbody>
+    </table>
+  </section>
+
+  {{- with .Backups}}
+  <section aria-labelledby="backups-heading">
+    <h2 id="backups-heading">{{$.T.backups}}</h2>
+    <dl class="backups">
+      <div><dt>{{$.T.backupState}}</dt><dd><span class="pill {{if .OK}}up{{else}}down{{end}}">{{.State}}</span></dd></div>
+      <div><dt>{{$.T.latest}}</dt><dd>{{.Latest}}</dd></div>
+      <div><dt>{{$.T.age}}</dt><dd>{{.Age}}</dd></div>
+      <div><dt>{{$.T.size}}</dt><dd>{{.Size}}</dd></div>
+      <div><dt>{{$.T.kept}}</dt><dd>{{.Kept}}</dd></div>
+    </dl>
+    <p class="note">{{.MaxAge}}</p>
+  </section>
+  {{- end}}
+
+  <footer>
+    <p>{{.T.updated}}: {{.Updated}}. {{.T.refresh}}</p>
+    <p><a href="/status.json">{{.T.json}}</a></p>
+  </footer>
+</main>
+</body>
+</html>

@@ -3,9 +3,9 @@
 #
 # Networks
 #   edge     the ingress and the services it forwards to: the Web BFF, both gateways,
-#            User Service (static avatars) and Auth (Google sign-in needs a route
-#            out). Stats and Game Session are not on it: their public listeners (8080)
-#            answer only the Web BFF.
+#            User Service (static avatars), the Status Service (status page) and Auth
+#            (Google sign-in needs a route out). Stats and Game Session are not on it:
+#            their public listeners (8080) answer only the Web BFF.
 #   private  internal: true, so it has no route out. PostgreSQL, RabbitMQ, the BFF's
 #            way to the public listeners (8080) of Auth, User and Stats, and every
 #            service's private listener (8081, /internal/v1) live here.
@@ -465,6 +465,61 @@ services:
         ipv4_address: 172.29.11.21
         aliases: [notification-gateway.private]
 
+  # --- Operations: status page and backups --------------------------------------------
+  # The public status page: polls every component on private and reports the newest
+  # backup from the backups volume (read-only). On edge only so the ingress can reach it.
+  status-service:
+    <<: *hardened
+    build: {context: ./backend, dockerfile: status-service/Dockerfile}
+    image: ${IMAGE_PREFIX:-ft-transcendence}/status-service:${IMAGE_TAG:-local}
+    environment:
+      APP_ENV: production
+      PORT: "8080"
+      # name=address: http:// is up on a 2xx answer, tcp:// when the port accepts a connection.
+      # Game Session is read on its private listener, whose /readyz needs no credential.
+      STATUS_TARGETS: >-
+        web-bff=http://web-bff.private:8080/readyz,
+        auth-service=http://auth-service.private:8080/readyz,
+        user-service=http://user-service.private:8080/readyz,
+        stats-service=http://stats-service.private:8080/readyz,
+        game-session=http://game-session.private:8081/readyz,
+        game-gateway=http://game-gateway.private:8080/readyz,
+        notification-gateway=http://notification-gateway.private:8080/readyz,
+        postgres=tcp://postgres:5432,
+        rabbitmq=tcp://rabbitmq:5672
+      BACKUP_DIR: /backups
+      # A backup older than this is reported out of date (the job runs every BACKUP_INTERVAL).
+      BACKUP_MAX_AGE: ${BACKUP_MAX_AGE:-26h}
+    volumes:
+      - backups:/backups:ro
+    networks:
+      edge:
+      private:
+        aliases: [status-service.private]
+
+  # The backup job (deploy/backup/backup.sh): a backup at start, then one every
+  # BACKUP_INTERVAL seconds, kept BACKUP_RETENTION_DAYS days (never fewer than three).
+  # It reads PostgreSQL as the superuser and the avatar files through User Service's
+  # group (65532); it reaches nothing but PostgreSQL.
+  backup:
+    <<: *hardened
+    build: {context: ./deploy/backup}
+    image: ${IMAGE_PREFIX:-ft-transcendence}/backup:${IMAGE_TAG:-local}
+    user: "70:65532"
+    environment:
+      PGHOST: postgres
+      PGUSER: postgres
+      PGPASSWORD_FILE: /run/secrets/postgres_superuser
+      BACKUP_INTERVAL: ${BACKUP_INTERVAL:-86400}
+      BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-7}
+    secrets: [postgres_superuser]
+    volumes:
+      - backups:/backups
+      - user-avatars:/avatars:ro
+    depends_on:
+      postgres: {condition: service_healthy}
+    networks: [private]
+
   # --- Ingress: the only published port ---------------------------------------------
   ingress:
     <<: *hardened
@@ -511,6 +566,9 @@ volumes:
   postgres-data:
   rabbitmq-data:
   user-avatars:
+  # Written by the backup job, read by the status page. docs/DISASTER-RECOVERY.md says
+  # how to keep a copy off this host.
+  backups:
 
 secrets:
   auth-service-database-url:              {file: ./secrets/urls/auth-service.database_url}

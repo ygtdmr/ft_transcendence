@@ -123,6 +123,30 @@ func TestSessionDepartureRemovesMember(t *testing.T) {
 	}
 }
 
+func TestInternalHealthNeedsNoCredential(t *testing.T) {
+	_, internal := newInternalServers(t)
+
+	for _, path := range []string{"/healthz", "/readyz"} {
+		resp, err := http.Get(internal.URL + path)
+		if err != nil {
+			t.Fatalf("%s: %v", path, err)
+		}
+		resp.Body.Close()
+		if resp.StatusCode != http.StatusOK {
+			t.Fatalf("%s without a credential: want 200, got %d", path, resp.StatusCode)
+		}
+	}
+	// The room routes on the same listener still want one.
+	resp, err := http.Get(internal.URL + "/internal/v1/memberships/1")
+	if err != nil {
+		t.Fatalf("membership: %v", err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("membership without a credential: want 401, got %d", resp.StatusCode)
+	}
+}
+
 func gatewayCall(t *testing.T, internal *httptest.Server, method, path, body string) *http.Response {
 	t.Helper()
 	req, _ := http.NewRequest(method, internal.URL+path, strings.NewReader(body))

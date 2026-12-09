@@ -17,7 +17,7 @@ set -eu
 cd "$(dirname "$0")/.."
 compose=${COMPOSE:-docker compose}
 max_days=${LOG_MAX_AGE_DAYS:-13}
-services="ingress web-bff auth-service user-service stats-service game-session game-gateway notification-gateway"
+services="ingress web-bff auth-service user-service stats-service game-session game-gateway notification-gateway status-service backup"
 dry_run=0
 [ "${1:-}" = "--dry-run" ] && dry_run=1
 

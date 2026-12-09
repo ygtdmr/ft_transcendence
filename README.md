@@ -52,6 +52,9 @@ ends it. After a match, the members review the result and return to the room tog
 - An interface in English, French and Turkish, with board word packs in the same three languages.
 - A custom design system: design tokens, typography, icons and reusable components.
 - Privacy Policy and Terms of Service pages, linked from every page footer.
+- A public status page with every service's health, automated daily backups of all data, and a tested
+  disaster-recovery procedure.
+- Tested in Chrome, Firefox and Safari.
 
 ## Instructions
 
@@ -63,7 +66,7 @@ ends it. After a match, the members review the result and return to the room tog
 | Docker Compose plugin | 2 or later (tested with 5.8) | Starting the stack with one command |
 | GNU Make | 3.81 or later | The `make` targets below |
 | OpenSSL | 3 (tested with 3.4) | The local TLS certificate and the generated secrets |
-| A Chromium-based browser | latest stable Google Chrome | Playing the game |
+| A web browser | latest stable Google Chrome, Mozilla Firefox or Apple Safari ([`docs/BROWSERS.md`](docs/BROWSERS.md)) | Playing the game |
 
 No local Go or Node.js installation is needed: every service and the frontend build inside Docker.
 
@@ -98,7 +101,12 @@ certificate. The frontend, `/api` and `/ws` share that one origin.
 | `make down` | Stop the stack and keep its data |
 | `make restart` | Rebuild and recreate the services, keeping data |
 | `make logs` | Follow the logs of every service |
+| `make backup` | Take a backup of every database and the avatar files now |
+| `make restore` | Restore a backup after data loss (destructive; asks first) |
 | `make help` | List every target |
+
+The status page is at <https://localhost:8443/status>. Backups, restores and the recovery procedure are described in
+[`docs/DISASTER-RECOVERY.md`](docs/DISASTER-RECOVERY.md).
 
 ### Verification
 
@@ -114,6 +122,7 @@ race detector against real PostgreSQL and RabbitMQ, and writes an evidence repor
 | `make outage-drill` | PostgreSQL, RabbitMQ and each service go away and come back without a restart |
 | `make rotation-drill` | A service credential rotates with no downtime |
 | `make upgrade-test` | Each database keeps its data when migrated from an older version |
+| `make dr-drill` | The PostgreSQL volume is deleted and a backup brings back every row and every avatar file |
 
 The frontend can also run on its own with in-memory mocks for REST and both sockets. See
 [`frontend/README.md`](frontend/README.md).
@@ -198,6 +207,8 @@ flowchart LR
 | Game Session | Rooms, membership, the game engine and board generator, the room protocol, deadlines and match results |
 | Game Gateway | Holds the room sockets and delivers each member's room and game events |
 | Notification Gateway | Holds each signed-in user's notification socket and delivers social and profile events |
+| Status Service | Polls every component's readiness and serves the public status page with the age of the newest backup |
+| Backup job | Backs up the four databases and the avatar files at start and once a day, and checks every backup |
 
 ### Technical Choices
 
@@ -421,11 +432,15 @@ The diagrams show the key fields; [`docs/SCHEMA.md`](docs/SCHEMA.md) lists every
 | Legal pages | Privacy Policy and Terms of Service with real content, linked from every footer | Yiğit |
 | Deployment and security | One-command start, TLS, least-privilege database roles and broker accounts, per-caller service credentials, secrets as files | Furkan |
 | Verification | Security, integration, flow, concurrency, outage, rotation and upgrade suites, and CI | Furkan, Yiğit, Ayşe |
+| Status page | Public page with each component's state, response time and last change, and the backups' state, in three languages | Yiğit |
+| Backups and disaster recovery | Daily verified backups of every database and the avatar files, 7-day retention, `make restore`, and a drill that proves the restore | Yiğit |
+| Browser support | Every flow tested in Chrome, Firefox and Safari; limitations documented | Berçem, Furkan, Yiğit |
 
 ## Modules
 
-The project claims **11 modules: 7 Major and 4 Minor, for 18 points** (7 × 2 + 4 × 1). The subject requires 14
-points; the remaining 4 are bonus.
+The project claims **13 modules: 7 Major and 6 Minor, for 20 points** (7 × 2 + 6 × 1). The subject requires 14
+points and counts at most 5 bonus points, so at most 19 count; the sixth bonus point keeps that total if one module
+is not validated.
 
 | # | Module | Type | Points | Team members |
 | --- | --- | --- | --- | --- |
@@ -440,7 +455,9 @@ points; the remaining 4 are bonus.
 | 9 | ORM for the database | Minor | 1 | Berçem, Yiğit |
 | 10 | Multiple languages (at least three) | Minor | 1 | Yiğit |
 | 11 | Custom-made design system | Minor | 1 | Yiğit |
-| | **Total** | **7 Major + 4 Minor** | **18** | |
+| 12 | Support for additional browsers (Firefox, Safari) | Minor | 1 | Berçem, Furkan, Yiğit |
+| 13 | Health check and status page with automated backups and disaster recovery | Minor | 1 | Yiğit |
+| | **Total** | **7 Major + 6 Minor** | **20** (19 counted at most) | |
 
 ### Module Details
 
@@ -512,6 +529,22 @@ points; the remaining 4 are bonus.
       `Avatar`, `Badge`, `Card`, `Dialog`, `ConfirmDialog`, `Toast`, `WordCard`, `Alert`, `Skeleton`,
       `LoadingState`, `ErrorState` and `Icon`, documented in
       [`frontend/src/shared/ui/README.md`](frontend/src/shared/ui/README.md).
+12. **Support for additional browsers**
+    - *Why:* players join a room from their own computers, and not every player uses Chrome; a match mixes browsers.
+    - *How:* the application relies only on standards all three engines implement (Blink, Gecko, WebKit). Every flow,
+      from registration to a full match, reconnection and account deletion, is tested in Firefox and Safari as well
+      as Chrome, with the console open and at phone and desktop widths. The procedure, the results and the
+      browser-specific limitations are in [`docs/BROWSERS.md`](docs/BROWSERS.md).
+13. **Health check and status page system with automated backups and disaster recovery**
+    - *Why:* a multi-service stack fails in parts. Players and the team need to see which part is down, and the
+      accounts, friendships and match history must survive the loss of the database.
+    - *How:* every service answers `/healthz` and `/readyz`. The Status Service polls them, PostgreSQL and RabbitMQ
+      every 10 seconds and serves `/status` (in the three languages, linked from the footer) and `/status.json`,
+      including the age of the newest backup. The backup job dumps the four databases with `pg_dump` and archives
+      the avatar files at start and once a day, verifies each backup and keeps 7 days. `make restore` rebuilds
+      PostgreSQL from a backup, and `make dr-drill` proves it: it deletes the database volume, restores, and checks
+      every row and file against a fingerprint taken before. The procedure, RPO and RTO are in
+      [`docs/DISASTER-RECOVERY.md`](docs/DISASTER-RECOVERY.md).
 
 ## Individual Contributions
 
@@ -527,6 +560,8 @@ points; the remaining 4 are bonus.
 - **Stats Service and Web BFF.** Match ingestion, levels and history, penalty points; the BFF that checks sessions and
   forwards REST calls.
 - **Database access.** Moved Auth, User and Stats to GORM, so every service that owns a database uses the ORM.
+- **Operations.** The Status Service and its status page, the backup job, the restore procedure and the
+  disaster-recovery drill; tested the application in Safari.
 - **Frontend.** The whole React application: every page and flow, the REST and socket clients with reconnection, the
   mocks, the design system, the three translations and the legal pages.
 - **Challenge.** Two members left mid-project, and their User and Stats work moved to Yiğit. Writing the contract
@@ -543,6 +578,7 @@ points; the remaining 4 are bonus.
   credentials and the shared event queue consumer.
 - **Verification.** The security, integration, flow, concurrency, outage, rotation and upgrade suites,
   `make release-check`, CI and the vulnerability scan.
+- **Browser testing.** Tested the application in Firefox.
 - **Challenge.** Proving behavior across many services on one machine. The suites start from a clean stack, stop and
   restart real dependencies, and record what each run proved.
 
@@ -553,6 +589,7 @@ points; the remaining 4 are bonus.
 - **Game Session service.** The room WebSocket protocol, the per-recipient projection that hides card colors from
   Operatives, persistence with GORM, the command ledger, the transactional outbox, leave penalties, staffing pauses
   and deadlines.
+- **Browser testing.** Tested the application in Chrome, the reference browser for the other two.
 - **Challenge.** Keeping a running match consistent when several players act at once or leave mid-turn. Room commands
   run under a row lock, each command is recorded once, and a deficient team pauses the match with a server deadline
   instead of ending it at once.
@@ -637,6 +674,8 @@ before the team relied on it.
   after an outage of more than about a minute players return to the lobby without the results screen. The match is
   still recorded in Stats.
 - The stack is designed and tested for one instance of each service on one host.
+- Backups are kept in a Docker volume on the same host. They survive the loss of the database, not the loss of the
+  host; copying them off the host is a manual step ([`docs/DISASTER-RECOVERY.md`](docs/DISASTER-RECOVERY.md)).
 - The full list, with an owner for each gap, is the *Known gaps* table in [`docs/DEPLOY.md`](docs/DEPLOY.md#known-gaps-stated-not-hidden).
 
 ## Repository Guide
@@ -646,10 +685,10 @@ before the team relied on it.
 | `frontend/` | The React application; [`ARCHITECTURE.md`](frontend/ARCHITECTURE.md) and [`README.md`](frontend/README.md) |
 | `backend/<service>/` | One Go service each, with its routes, configuration and tests in its own `README.md` |
 | `backend/shared/` | Shared Go libraries: configuration, logging, health, private-API credentials, event queues |
-| `deploy/` | Ingress, PostgreSQL initialization, RabbitMQ topology and broker accounts |
-| `scripts/` | Secret and certificate generation, readiness checks, release check |
+| `deploy/` | Ingress, PostgreSQL initialization, RabbitMQ topology and broker accounts, the backup job |
+| `scripts/` | Secret and certificate generation, readiness checks, restore and recovery drill, release check |
 | `tests/` | Stack-level integration and security suites |
-| `docs/` | [`DEPLOY.md`](docs/DEPLOY.md), [`SCHEMA.md`](docs/SCHEMA.md) and [`LOGGING.md`](docs/LOGGING.md) |
+| `docs/` | [`DEPLOY.md`](docs/DEPLOY.md), [`SCHEMA.md`](docs/SCHEMA.md), [`LOGGING.md`](docs/LOGGING.md), [`DISASTER-RECOVERY.md`](docs/DISASTER-RECOVERY.md) and [`BROWSERS.md`](docs/BROWSERS.md) |
 
 Other branches: `bruno` holds the REST and WebSocket contract as a Bruno collection, and `ui-design` holds the design
 source and assets.

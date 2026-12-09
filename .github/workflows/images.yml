@@ -35,6 +35,8 @@ jobs:
           - {image: web-bff, context: backend, dockerfile: backend/web-bff/Dockerfile}
           - {image: game-gateway, context: backend, dockerfile: backend/game-gateway/Dockerfile}
           - {image: notification-gateway, context: backend, dockerfile: backend/notification-gateway/Dockerfile}
+          - {image: status-service, context: backend, dockerfile: backend/status-service/Dockerfile}
+          - {image: backup, context: deploy/backup, dockerfile: deploy/backup/Dockerfile}
           - {image: ingress, context: frontend, dockerfile: deploy/ingress/Dockerfile}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4

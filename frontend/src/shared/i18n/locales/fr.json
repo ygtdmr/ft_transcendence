@@ -129,6 +129,7 @@
 		"privacy": "Politique de confidentialité",
 		"terms": "Conditions d'utilisation",
 		"help": "Aide",
+		"status": "État des services",
 		"copyright": "© 2026 équipe ft_transcendence. Créé pour les étudiants de 42 İstanbul (ft_transcendence). Tous droits réservés.",
 		"accountDeleted": "Votre compte a été supprimé."
 	},
@@ -140,6 +141,7 @@
 		"howToPlay": "Comment jouer",
 		"privacy": "Confidentialité",
 		"terms": "Conditions",
+		"status": "État des services",
 		"privacyPolicy": "Politique de confidentialité",
 		"termsOfService": "Conditions d'utilisation",
 		"logIn": "Se connecter",

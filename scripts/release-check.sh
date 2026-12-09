@@ -21,7 +21,7 @@ cd "$(dirname "$0")/.."
 WITH_STACK=0
 [ "${1:-}" = "--stack" ] && WITH_STACK=1
 
-MODULES="shared auth-service user-service stats-service game-gateway notification-gateway web-bff game-session"
+MODULES="shared auth-service user-service stats-service game-gateway notification-gateway web-bff game-session status-service"
 RUN=$(date -u +%Y%m%dT%H%M%SZ)
 SHA=$(git rev-parse --short HEAD)
 DIRTY=$(git status --porcelain | grep -c -v '^??' || true)
@@ -196,6 +196,8 @@ if [ "$WITH_STACK" = 1 ]; then
 	say "| \`make rotation-drill\` | $r |"
 	if make outage-drill >"$LOGS/outage-drill.log" 2>&1; then r=ok; else r=FAILED; fail; fi
 	say "| \`make outage-drill\` | $r: $(grep -E '[0-9]+ passed, [0-9]+ failed' "$LOGS/outage-drill.log" | tail -1) |"
+	if make dr-drill >"$LOGS/dr-drill.log" 2>&1; then r=ok; else r=FAILED; fail; fi
+	say "| \`make dr-drill\` | $r: $(grep -E '^data compared:' "$LOGS/dr-drill.log" | sed 's/^data compared: *//') |"
 	say ""
 fi
 
@@ -205,7 +207,7 @@ say ""
 say "- Behaviour under representative load, and several users on different clients playing real games."
 say "- A real Google sign-in, and the frontend's flows in a browser (the security test only checks that the app is served)."
 say "- A second gateway instance (the contract assumes one), and a real upgrade with a new migration."
-[ "$WITH_STACK" = 1 ] || say "- The running stack: run with \`--stack\` for the security test, the integration test, the flows test, the rotation drill and the outage drill."
+[ "$WITH_STACK" = 1 ] || say "- The running stack: run with \`--stack\` for the security test, the integration test, the flows test, the rotation drill, the outage drill and the disaster-recovery drill."
 say ""
 if [ "$FAILURES" = 0 ]; then
 	say "**Result: PASS** (commit \`$SHA\`)"
