@@ -129,6 +129,7 @@
 		"privacy": "Privacy Policy",
 		"terms": "Terms of Service",
 		"help": "Help",
+		"status": "Status",
 		"copyright": "© 2026 ft_transcendence team. Created for 42 İstanbul students (ft_transcendence). All rights reserved.",
 		"accountDeleted": "Your account was deleted."
 	},
@@ -140,6 +141,7 @@
 		"howToPlay": "How to Play",
 		"privacy": "Privacy",
 		"terms": "Terms",
+		"status": "Status",
 		"privacyPolicy": "Privacy Policy",
 		"termsOfService": "Terms of Service",
 		"logIn": "Log In",

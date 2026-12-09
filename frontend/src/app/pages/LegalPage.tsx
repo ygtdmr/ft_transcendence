@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, NavLink } from 'react-router-dom';
 
-import { ROUTES } from '@shared/constants';
+import { ROUTES, statusPagePath } from '@shared/constants';
 
 import * as styles from './LegalPage.styles';
 
@@ -28,7 +28,7 @@ const REPOSITORY_URL = 'https://github.com/ygtdmr/ft_transcendence';
  * columns on desktop. The `contact` section ends with a link to the project repository.
  */
 export function LegalPage({ document }: { document: LegalDocument }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const sections = t(`${document}.sections`, { returnObjects: true }) as LegalSection[];
   const half = Math.ceil(sections.length / 2);
   const columns = [sections.slice(0, half), sections.slice(half)];
@@ -123,6 +123,15 @@ export function LegalPage({ document }: { document: LegalDocument }) {
           <NavLink to={ROUTES.terms} className={styles.footerLink}>
             {t('legal.termsOfService')}
           </NavLink>
+          <span aria-hidden="true" className="whitespace-pre">
+            {'   •   '}
+          </span>
+          <a
+            href={statusPagePath(i18n.resolvedLanguage ?? i18n.language)}
+            className={styles.footerLink}
+          >
+            {t('legal.status')}
+          </a>
         </nav>
         <p className={styles.footerNote}>{t('legal.footer')}</p>
       </footer>

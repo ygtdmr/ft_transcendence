@@ -19,7 +19,7 @@ import guessTogetherArtwork from '@assets/landing/landing-step-guess-together.sv
 import { AuthDialog } from '@features/auth/components/AuthDialog';
 import type { AuthMode } from '@features/auth/components/AuthDialog.types';
 import { SESSION_EXPIRED_NOTICE, oauthFailure } from '@features/auth/model/feedback';
-import { ROUTES } from '@shared/constants';
+import { ROUTES, statusPagePath } from '@shared/constants';
 import { LanguageSelector } from '@shared/i18n/LanguageSelector';
 import { useSessionStore } from '@shared/stores';
 import { Button, Icon, Toast, ToastStack } from '@shared/ui';
@@ -97,7 +97,7 @@ const COMMUNITY_AVATARS = [
  * section into view.
  */
 export function LandingPage({ authMode: linkedAuthMode }: { authMode?: AuthMode }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { hash } = useLocation();
   const navigate = useNavigate();
   const authenticated = useSessionStore((state) => state.status === 'AUTHENTICATED');
@@ -257,6 +257,15 @@ export function LandingPage({ authMode: linkedAuthMode }: { authMode?: AuthMode 
             </span>
             <a href={`#${HOW_TO_PLAY_ID}`} className={styles.footerLink}>
               {t('landing.help')}
+            </a>
+            <span aria-hidden="true" className="whitespace-pre">
+              {'   •   '}
+            </span>
+            <a
+              href={statusPagePath(i18n.resolvedLanguage ?? i18n.language)}
+              className={styles.footerLink}
+            >
+              {t('landing.status')}
             </a>
           </nav>
           <LanguageSelector size="sm" className={styles.language} />

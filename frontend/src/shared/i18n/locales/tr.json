@@ -129,6 +129,7 @@
 		"privacy": "Gizlilik Politikası",
 		"terms": "Kullanım Koşulları",
 		"help": "Yardım",
+		"status": "Sistem durumu",
 		"copyright": "© 2026 ft_transcendence ekibi. 42 İstanbul öğrencileri için oluşturuldu (ft_transcendence). Tüm hakları saklıdır.",
 		"accountDeleted": "Hesabın silindi."
 	},
@@ -140,6 +141,7 @@
 		"howToPlay": "Nasıl Oynanır",
 		"privacy": "Gizlilik",
 		"terms": "Koşullar",
+		"status": "Sistem durumu",
 		"privacyPolicy": "Gizlilik Politikası",
 		"termsOfService": "Hizmet Koşulları",
 		"logIn": "Giriş Yap",
