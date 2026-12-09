@@ -101,7 +101,7 @@ func (s *RoomService) ReturnToLobby(tx RoomStore, roomID int64, userID int64, no
 	if err != nil {
 		return room.ReturnResult{}, err
 	}
-	result, err := r.ReturnToLobby(room.RoomInput{Members: members}, userID, now)
+	result, err := r.ReturnToLobby(room.RoomInput{Members: members}, userID)
 	if err != nil {
 		return room.ReturnResult{}, err
 	}
@@ -154,10 +154,10 @@ func (s *RoomService) ExpirePostGame(tx RoomStore, roomID int64, now time.Time) 
 	if err != nil {
 		return room.PostGameTimeoutResult{}, err
 	}
-	if len(result.RemovedUserIDs) == 0 {
+	if len(result.ReturnedMembers) == 0 {
 		return result, nil
 	}
-	if err := tx.SaveExpiredPostGame(r, result.RemovedUserIDs); err != nil {
+	if err := tx.SaveExpiredPostGame(r, result.ReturnedMembers); err != nil {
 		return room.PostGameTimeoutResult{}, err
 	}
 	return result, nil
