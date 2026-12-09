@@ -36,7 +36,7 @@ The server is authoritative for everything that matters. It generates the board,
 and decides the winner. Each player receives only what their role may see: Spymasters see every card's color, while
 Operatives see a card's color only after it is revealed. A dropped connection does not end a match. The player
 reconnects into the same seat, and a team that loses a player pauses the match until the seat is filled or a deadline
-ends it. After a match, the members review the result and return to the room together for the next game.
+ends it. After a match, the members see the result and are back in the room's lobby a few seconds later, ready for the next game.
 
 ### Key Features
 
@@ -419,8 +419,8 @@ The diagrams show the key fields; [`docs/SCHEMA.md`](docs/SCHEMA.md) lists every
 | Game | 25-card board from the word pack, clues, guesses, pass, turn timer, win and assassin endings | Berçem, Yiğit |
 | Role-safe state | Card colors are filtered per recipient; Operatives see only revealed colors | Berçem, Furkan |
 | Reconnection and pauses | Reconnect into the same seat; a deficient team pauses the match until a seat is filled or a deadline ends it; leave penalties | Berçem, Furkan, Yiğit, Beşir |
-| Post-game | Results screen with every card revealed; members return to the reusable room independently | Berçem, Yiğit |
-| Profiles | Own and public profiles, username changes, avatar presets and uploads, levels, wins and losses | Yiğit, Beşir |
+| Post-game | Results screen with every card revealed; each member returns to the reusable room's lobby, by choice or automatically 10 seconds after the end | Berçem, Yiğit |
+| Profiles | Own and public profiles, username changes, avatar presets and uploads, levels, wins and losses, and the own leave penalty points | Yiğit, Beşir |
 | Match history | Each player's finished matches, with team, role, opponents, result and score | Yiğit |
 | Friends and blocks | Friend requests, accept, decline, cancel, remove, block and unblock, all live on both sides | Yiğit |
 | Presence | Online status from both gateways, and "unknown" instead of "offline" while a gateway's registry is lost | Yiğit, Furkan |

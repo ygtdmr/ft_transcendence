@@ -654,7 +654,7 @@
 			"sent": "Clue Sent",
 			"sentLabel": "Clue:",
 			"sentNumber": "Number:",
-			"value": "Clue: {{word}} · {{number}}",
+			"value": "Clue: {{word}} ({{number}})",
 			"guesses": "Guesses Remaining: {{count}}"
 		},
 		"status": {
@@ -708,7 +708,8 @@
 			"exit": "Exit Room",
 			"returning": "Returning…",
 			"returnFailed": "Couldn't go back to the lobby. Try again.",
-			"deadline": "{{seconds}}s left to choose. Players who stay undecided leave the room."
+			"deadline": "{{seconds}}s left to choose. Players who stay undecided leave the room.",
+			"autoReturn": "Back to the lobby in {{seconds}}s."
 		},
 		"errors": {
 			"invalidClue": "The clue must be one word of up to 30 letters.",
@@ -789,7 +790,9 @@
 			"losses": "Losses",
 			"level": "Level",
 			"played_one": "{{count}} match played",
-			"played_other": "{{count}} matches played"
+			"played_other": "{{count}} matches played",
+			"penalty_one": "{{count}} penalty point",
+			"penalty_other": "{{count}} penalty points"
 		},
 		"friend": {
 			"add": "Add Friend",

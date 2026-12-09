@@ -654,7 +654,7 @@
 			"sent": "İpucu Gönderildi",
 			"sentLabel": "İpucu:",
 			"sentNumber": "Sayı:",
-			"value": "İpucu: {{word}} · {{number}}",
+			"value": "İpucu: {{word}} ({{number}})",
 			"guesses": "Kalan Tahmin: {{count}}"
 		},
 		"status": {
@@ -708,7 +708,8 @@
 			"exit": "Odadan Çık",
 			"returning": "Dönülüyor…",
 			"returnFailed": "Lobiye dönülemedi. Tekrar dene.",
-			"deadline": "Seçmek için {{seconds}} sn kaldı. Karar vermeyen oyuncular odadan çıkar."
+			"deadline": "Seçmek için {{seconds}} sn kaldı. Karar vermeyen oyuncular odadan çıkar.",
+			"autoReturn": "{{seconds}} sn içinde lobiye dönülecek."
 		},
 		"errors": {
 			"invalidClue": "İpucu en fazla 30 harflik tek bir kelime olmalı.",
@@ -789,7 +790,9 @@
 			"losses": "Mağlubiyet",
 			"level": "Seviye",
 			"played_one": "{{count}} maç oynandı",
-			"played_other": "{{count}} maç oynandı"
+			"played_other": "{{count}} maç oynandı",
+			"penalty_one": "{{count}} ceza puanı",
+			"penalty_other": "{{count}} ceza puanı"
 		},
 		"friend": {
 			"add": "Arkadaş Ekle",

@@ -27,6 +27,8 @@ export interface ProfileView {
   losses: number;
   matches_played: number;
   is_online: boolean;
+  /** Own profile only: the server gives no one else's leave penalties. */
+  penalty_points?: number;
 }
 
 export type ProfileStatus = 'LOADING' | 'READY' | 'NOT_FOUND' | 'ERROR';
@@ -43,6 +45,7 @@ async function fetchProfile(userId: number, isSelf: boolean): Promise<ProfileVie
     losses: own.losses,
     matches_played: own.matches_played,
     is_online: true,
+    penalty_points: own.penalty_points,
   };
 }
 
