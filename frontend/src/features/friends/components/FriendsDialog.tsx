@@ -314,12 +314,6 @@ function SearchResults({
                       {t('friends.requests.sent')}
                     </span>
                   )}
-                  {state === 'BLOCKED' && (
-                    <span className={styles.badgeOffline}>
-                      <Icon name="block" />
-                      {t('friends.search.blocked')}
-                    </span>
-                  )}
                 </PlayerIdentity>
                 {state === 'NONE' && (
                   <Button

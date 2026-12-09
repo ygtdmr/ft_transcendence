@@ -16,7 +16,6 @@ const (
 	EventFriendRequestReceived = "friend.request.received"
 	EventFriendRequestResolved = "friend.request.resolved"
 	EventFriendRemoved         = "friend.removed"
-	EventFriendRestored        = "friend.restored"
 )
 
 var knownEvents = map[string]bool{
@@ -24,7 +23,6 @@ var knownEvents = map[string]bool{
 	EventFriendRequestReceived: true,
 	EventFriendRequestResolved: true,
 	EventFriendRemoved:         true,
-	EventFriendRestored:        true,
 }
 
 // ErrInvalidEvent reports an outbox event that cannot be recorded.

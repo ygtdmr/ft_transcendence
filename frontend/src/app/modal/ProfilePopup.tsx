@@ -9,7 +9,7 @@ import { useSessionStore } from '@shared/stores';
 /**
  * The Profile pop-up with everything it needs from other features, joined here at app
  * level so no feature imports another: the relationship and its actions from `friends`, the room the user
- * is in from the room store, GAME HISTORY from `stats`, and the Room Owner's Remove from
+ * is in from the room store for the kick, GAME HISTORY from `stats`, and the Room Owner's Remove from
  * Room, which the room screen confirms.
  */
 export function ProfilePopup({ userId, onClose }: { userId: number; onClose: () => void }) {
@@ -17,7 +17,7 @@ export function ProfilePopup({ userId, onClose }: { userId: number; onClose: () 
   const isSelf = me?.user_id === userId;
 
   return isSelf ? (
-    <ProfileModal userId={userId} isSelf onClose={onClose} room={null} history={<GameHistory />} />
+    <ProfileModal userId={userId} isSelf onClose={onClose} history={<GameHistory />} />
   ) : (
     <OtherProfile userId={userId} onClose={onClose} />
   );
@@ -47,7 +47,6 @@ function OtherProfile({ userId, onClose }: { userId: number; onClose: () => void
       isSelf={false}
       onClose={onClose}
       friendship={friendship}
-      room={room}
       onKick={canKick ? onKick : undefined}
     />
   );

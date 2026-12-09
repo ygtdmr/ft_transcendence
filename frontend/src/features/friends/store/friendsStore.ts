@@ -24,23 +24,17 @@ interface FriendsState {
   outgoing: FriendRequest[];
   /** The request lists have been read from the server at least once this session. */
   requestsLoaded: boolean;
-  /**
-   * The user's own blocks this session has seen: `true` blocked, `false` not blocked. The
-   * contract has no block list; what is unknown is absent.
-   */
-  blocks: Record<number, boolean>;
 
   setFriends: (friends: Friend[], friendCount: number) => void;
-  /** Record a friendship the server just confirmed or restored. */
+  /** Record a friendship the server just confirmed. */
   addFriend: (friend: Friend) => void;
-  /** Drop a friendship the server just ended, suspended, or reported as absent. */
+  /** Drop a friendship the server just ended or reported as absent. */
   removeFriend: (userId: number) => void;
   setRequests: (incoming: FriendRequest[], outgoing: FriendRequest[]) => void;
   /** File a new pending request under incoming or outgoing, by who sent it. */
   addRequest: (request: FriendRequest, selfId: number) => void;
   /** A request is no longer pending: accepted, declined or cancelled. */
   removeRequest: (requestId: number) => void;
-  setBlocked: (userId: number, blocked: boolean) => void;
   /** Show a user's new username and avatar in the friend list and the requests. */
   updateUser: (userId: number, username: string, avatarUrl: string) => void;
   clear: () => void;
@@ -53,7 +47,6 @@ const initial = {
   incoming: [],
   outgoing: [],
   requestsLoaded: false,
-  blocks: {},
 };
 
 export const useFriendsStore = create<FriendsState>((set) => ({
@@ -87,8 +80,6 @@ export const useFriendsStore = create<FriendsState>((set) => ({
       incoming: state.incoming.filter((r) => r.request_id !== requestId),
       outgoing: state.outgoing.filter((r) => r.request_id !== requestId),
     })),
-  setBlocked: (userId, blocked) =>
-    set((state) => ({ blocks: { ...state.blocks, [userId]: blocked } })),
   updateUser: (userId, username, avatarUrl) =>
     set((state) => {
       const user = <T extends { user_id: number }>(u: T): T =>
@@ -120,24 +111,17 @@ export function pendingRequestWith(
 
 /**
  * The relationship to `userId` from what this session knows, falling back to the server's
- * answer (`reported`, from a profile or a search result) for what it cannot know: a block
- * this session has not seen, or lists not read yet. The store is newer than any one
+ * answer (`reported`, from a profile or a search result) while the lists are not read yet. The store is newer than any one
  * answer, since every change the server makes reaches it as an event.
  */
 export function relationshipOf(
-  state: Pick<
-    FriendsState,
-    'friends' | 'loaded' | 'incoming' | 'outgoing' | 'requestsLoaded' | 'blocks'
-  >,
+  state: Pick<FriendsState, 'friends' | 'loaded' | 'incoming' | 'outgoing' | 'requestsLoaded'>,
   userId: number,
   reported: Relationship | null,
 ): Relationship | null {
-  const blocked = state.blocks[userId];
-  if (blocked === true) return 'BLOCKED';
   if (state.friends.some((f) => f.user_id === userId)) return 'FRIENDS';
   const pending = pendingRequestWith(state, userId);
   if (pending) return pending.direction === 'SENT' ? 'REQUEST_SENT' : 'REQUEST_RECEIVED';
-  if (reported === 'BLOCKED' && blocked === undefined) return 'BLOCKED';
   if (state.loaded && state.requestsLoaded) return 'NONE';
   return reported;
 }

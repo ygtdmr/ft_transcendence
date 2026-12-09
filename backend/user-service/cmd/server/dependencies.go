@@ -117,11 +117,6 @@ func setup(ctx context.Context, cfg config.Config, logger *slog.Logger) ([]*http
 		cleanup = startAvatarSweep(ctx, sweep, cleanup, logger)
 	}
 
-	reportLimiter, err := ratelimit.New(ratelimit.Config{Limit: cfg.ReportRateLimit.Count, Window: cfg.ReportRateLimit.Window})
-	if err != nil {
-		cleanup()
-		return nil, nil, err
-	}
 	deletionLimiter, err := ratelimit.New(ratelimit.Config{Limit: cfg.AccountDeletionRateLimit.Count, Window: cfg.AccountDeletionRateLimit.Window})
 	if err != nil {
 		cleanup()
@@ -136,13 +131,9 @@ func setup(ctx context.Context, cfg config.Config, logger *slog.Logger) ([]*http
 		}
 		avatars := service.AvatarURLs{Base: cfg.AvatarBaseURL}
 		requests := service.NewFriendRequests(userpostgres.NewFriendRequests(db), avatars, presence)
-		blocks := service.NewBlocks(userpostgres.NewBlocks(db), avatars)
 		friends := service.NewFriends(userpostgres.NewFriends(db), avatars, presence)
-		public = append(public, controller.NewFriendRequests(requests, sessions), controller.NewBlocks(blocks, sessions),
-			controller.NewFriends(friends, sessions),
-			controller.NewUserSearch(service.NewUserSearch(userpostgres.NewUserSearch(db), avatars), sessions),
-			controller.NewReports(service.NewReports(userpostgres.NewReports(db), cfg.ReportWindow), sessions).
-				WithRateLimit(reportLimiter))
+		public = append(public, controller.NewFriendRequests(requests, sessions), controller.NewFriends(friends, sessions),
+			controller.NewUserSearch(service.NewUserSearch(userpostgres.NewUserSearch(db), avatars), sessions))
 		if cfg.StatsInternalURL != "" {
 			stats, err := statsclient.New(cfg.StatsInternalURL, cfg.StatsServiceCredential, cfg.StatsInternalTimeout)
 			if err != nil {

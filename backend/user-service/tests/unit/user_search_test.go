@@ -32,7 +32,7 @@ func (s *userSearchStoreStub) SearchUsers(_ context.Context, _ int64, query stri
 func userSearchRequest(store *userSearchStoreStub, target, cookie string) *httptest.ResponseRecorder {
 	gin.SetMode(gin.TestMode)
 	engine := gin.New()
-	controller.NewUserSearch(service.NewUserSearch(store, service.AvatarURLs{}), blockSessions{}).RegisterRoutes(engine)
+	controller.NewUserSearch(service.NewUserSearch(store, service.AvatarURLs{}), testSessions{}).RegisterRoutes(engine)
 	request := httptest.NewRequest(http.MethodGet, target, nil)
 	if cookie != "" {
 		request.AddCookie(&http.Cookie{Name: "ft_session", Value: cookie})
@@ -44,7 +44,7 @@ func userSearchRequest(store *userSearchStoreStub, target, cookie string) *httpt
 
 // TestProjectRelationship checks every combination that decides a relationship.
 //
-// Expected output: a viewer's own block wins, then friendship, then the pending
+// Expected output: friendship wins over the pending
 // request, and only the two request states carry an id.
 func TestProjectRelationship(t *testing.T) {
 	for _, tt := range []struct {
@@ -54,12 +54,9 @@ func TestProjectRelationship(t *testing.T) {
 		request int64
 	}{
 		{"nothing", service.RelationshipFacts{}, service.RelationshipNone, 0},
-		{"viewer blocks", service.RelationshipFacts{ViewerBlocks: true}, service.RelationshipBlocked, 0},
 		{"friends", service.RelationshipFacts{Friends: true}, service.RelationshipFriends, 0},
 		{"sent", service.RelationshipFacts{PendingRequestID: 7, PendingFromViewer: true}, service.RelationshipRequestSent, 7},
 		{"received", service.RelationshipFacts{PendingRequestID: 8}, service.RelationshipRequestReceived, 8},
-		{"block beats friendship", service.RelationshipFacts{ViewerBlocks: true, Friends: true}, service.RelationshipBlocked, 0},
-		{"block beats request", service.RelationshipFacts{ViewerBlocks: true, PendingRequestID: 9}, service.RelationshipBlocked, 0},
 		{"friendship beats request", service.RelationshipFacts{Friends: true, PendingRequestID: 9}, service.RelationshipFriends, 0},
 	} {
 		t.Run(tt.name, func(t *testing.T) {

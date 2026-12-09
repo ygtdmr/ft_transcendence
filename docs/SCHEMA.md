@@ -144,21 +144,7 @@ Keys and relations:
 
 ## User Service
 
-Database `users`, owned by the login role `users`; schema `users`; 9 migrations in `backend/user-service/migrations` (newest 000009). Foreign keys that leave this service's schema: **0**.
-
-### `blocks`
-
-| Column | Type | Null | Default |
-| --- | --- | --- | --- |
-| `blocker_id` | bigint | no |  |
-| `blocked_id` | bigint | no |  |
-| `created_at` | timestamp with time zone | no | `now()` |
-
-Keys and relations:
-
-- `PRIMARY KEY (blocker_id, blocked_id)`
-- `FOREIGN KEY (blocked_id) REFERENCES users.profiles(user_id) ON DELETE CASCADE`
-- `FOREIGN KEY (blocker_id) REFERENCES users.profiles(user_id) ON DELETE CASCADE`
+Database `users`, owned by the login role `users`; schema `users`; 10 migrations in `backend/user-service/migrations` (newest 000010). Foreign keys that leave this service's schema: **0**.
 
 ### `deletion_operations`
 
@@ -210,7 +196,6 @@ Keys and relations:
 | `user_low` | bigint | no |  |
 | `user_high` | bigint | no |  |
 | `initiated_by` | bigint | no |  |
-| `active` | boolean | no | `true` |
 | `created_at` | timestamp with time zone | no | `now()` |
 | `updated_at` | timestamp with time zone | no | `now()` |
 
@@ -275,22 +260,6 @@ Keys and relations:
 
 - `PRIMARY KEY (operation_id)`
 - `CREATE UNIQUE INDEX provisioning_operations_user_key ON users.provisioning_operations USING btree (user_id)`
-
-### `reports`
-
-| Column | Type | Null | Default |
-| --- | --- | --- | --- |
-| `id` | bigint | no | `identity (always)` |
-| `reporter_id` | bigint | no |  |
-| `target_id` | bigint | no |  |
-| `reason` | text | no |  |
-| `details` | text | no | `''::text` |
-| `room_id` | bigint | yes |  |
-| `created_at` | timestamp with time zone | no | `clock_timestamp()` |
-
-Keys and relations:
-
-- `PRIMARY KEY (id)`
 
 ## Stats Service
 

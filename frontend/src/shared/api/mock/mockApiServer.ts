@@ -9,11 +9,9 @@
  * room the mock room socket connects to.
  */
 
-import { REPORT_DETAILS_MAX, REPORT_REASONS, ROOM_CAPACITY } from '@shared/types';
+import { ROOM_CAPACITY } from '@shared/types';
 import type {
   ApiErrorBody,
-  BlockResponse,
-  ReportUserResponse,
   Friend,
   FriendListResponse,
   FriendRequest,
@@ -68,8 +66,6 @@ const LOOKUP_CODE_PATTERN = /^[A-Za-z0-9]{6}$/;
 const AVATAR_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 const AVATAR_MAX_BYTES = 2 * 1024 * 1024;
 const ACCESS_TTL_MS = 15 * 60 * 1000;
-/** Window in which a repeat report of the same user is refused (24 hours in Bruno examples). */
-const REPORT_WINDOW_MS = 24 * 60 * 60 * 1000;
 
 /** A contract error response. Thrown by handlers, turned into an `{ error }` envelope. */
 class HttpError extends Error {
@@ -157,10 +153,6 @@ const roomPattern = (suffix: string): RegExp =>
 const isPositiveInt = (value: unknown): value is number =>
   typeof value === 'number' && Number.isInteger(value) && value > 0;
 
-const blockedError = (userId: number) =>
-  new HttpError(403, 'RELATIONSHIP_BLOCKED', 'You cannot send a friend request to this user.', {
-    user_id: userId,
-  });
 const requestNotFound = (requestId: number) =>
   new HttpError(404, 'REQUEST_NOT_FOUND', `Friend request ${requestId} is not pending for you.`, {
     request_id: requestId,
@@ -177,15 +169,8 @@ interface MockFriendRequest {
 export class MockApiServer {
   private readonly config: MockApiConfig;
   private accounts: MockAccount[] = [];
-  /**
-   * Friendships of the signed-in user, active or suspended by a block. Only an active one
-   * (no block either way) counts as a friend anywhere.
-   */
+  /** Friendships of the signed-in user. */
   private friendIds = new Set<number>();
-  /** Users the signed-in user blocks. */
-  private blockedIds = new Set<number>();
-  /** Users who block the signed-in user; never revealed, only enforced. */
-  private blockedByIds = new Set<number>();
   private requests = new Map<number, MockFriendRequest>();
   private nextRequestId = 701;
   private sessionUserId: number | null = null;
@@ -194,9 +179,6 @@ export class MockApiServer {
   private refreshValid = true;
   private rooms = new Map<number, MockRoomEntry>();
   private nextRoomId = 1001;
-  /** When the signed-in user last reported each user, by reported user ID. */
-  private reports = new Map<number, number>();
-  private nextReportId = 9001;
   private readonly routes: Route[];
 
   constructor(config: MockApiConfig) {
@@ -234,8 +216,6 @@ export class MockApiServer {
   reset(): void {
     this.accounts = seedAccounts();
     this.friendIds = new Set(SEED_FRIEND_IDS);
-    this.blockedIds = new Set();
-    this.blockedByIds = new Set();
     this.requests = new Map();
     this.nextRequestId = 701;
     for (const fromId of SEED_INCOMING_REQUEST_IDS) {
@@ -244,8 +224,6 @@ export class MockApiServer {
     this.rooms.forEach((_entry, id) => mockRooms.delete(id));
     this.rooms = new Map();
     this.nextRoomId = 1001;
-    this.reports = new Map();
-    this.nextReportId = 9001;
     this.seedRooms();
 
     const auth = this.config.auth;
@@ -285,7 +263,7 @@ export class MockApiServer {
   /** `userId` sends the signed-in user a friend request. */
   friendRequestFrom(userId: number): void {
     const me = this.sessionUserId ?? SELF_USER_ID;
-    if (this.relationshipTo(userId) !== 'NONE' || this.blockedByIds.has(userId)) {
+    if (this.relationshipTo(userId) !== 'NONE') {
       console.warn(
         `[mock api] ${userId} cannot send a request now (${this.relationshipTo(userId)}).`,
       );
@@ -313,12 +291,6 @@ export class MockApiServer {
       return;
     }
     this.resolve(request, 'DECLINED');
-  }
-
-  /** `userId` blocks (or, with `false`, unblocks) the signed-in user. */
-  blockedBy(userId: number, blocking = true): void {
-    if (blocking) this.applyBlock(userId, () => this.blockedByIds.add(userId));
-    else this.liftBlock(userId, () => this.blockedByIds.delete(userId));
   }
 
   /** `userId` changes their username or avatar, as `Update own profile` would. */
@@ -360,17 +332,9 @@ export class MockApiServer {
 
   /* ------------------------------ relationships ----------------------------- */
 
-  private isActiveFriend(userId: number): boolean {
-    return (
-      this.friendIds.has(userId) && !this.blockedIds.has(userId) && !this.blockedByIds.has(userId)
-    );
-  }
-
-  /** The signed-in user's view; a block by the other user reads as `NONE`. */
+  /** The signed-in user's view of their relationship to `userId`. */
   private relationshipTo(userId: number): Relationship {
-    if (this.blockedIds.has(userId)) return 'BLOCKED';
-    if (this.isActiveFriend(userId)) return 'FRIENDS';
-    if (this.blockedByIds.has(userId)) return 'NONE';
+    if (this.friendIds.has(userId)) return 'FRIENDS';
     const me = this.sessionUserId ?? SELF_USER_ID;
     const request = this.pendingBetween(me, userId) ?? this.pendingBetween(userId, me);
     if (!request) return 'NONE';
@@ -471,30 +435,6 @@ export class MockApiServer {
       friend,
     });
     return friend;
-  }
-
-  /**
-   * A block, either way: pending requests between the two users are cancelled and their
-   * friendship is suspended, all in one step.
-   */
-  private applyBlock(userId: number, add: () => void): void {
-    const wasFriend = this.isActiveFriend(userId);
-    add();
-    for (const request of [...this.requests.values()]) {
-      if (this.otherOf(request) === userId) this.resolve(request, 'CANCELLED');
-    }
-    if (wasFriend) {
-      mockNotifications.notify('friend.removed', { user_id: userId });
-    }
-  }
-
-  /** Lifting a block restores a suspended friendship once no block is left; nothing else. */
-  private liftBlock(userId: number, remove: () => void): void {
-    const wasFriend = this.isActiveFriend(userId);
-    remove();
-    if (!wasFriend && this.isActiveFriend(userId)) {
-      mockNotifications.notify('friend.restored', { friend: this.toFriend(userId) });
-    }
   }
 
   private requireUser(userId: unknown, field = 'user_id'): MockAccount {
@@ -929,8 +869,6 @@ export class MockApiServer {
             mockRooms.get(roomId)?.playerLeave(account.user_id, 'ACCOUNT_DELETED');
           this.accounts = this.accounts.filter((a) => a.user_id !== account.user_id);
           this.friendIds = new Set();
-          this.blockedIds = new Set();
-          this.blockedByIds = new Set();
           this.requests = new Map();
           this.sessionUserId = null;
           this.refreshValid = false;
@@ -945,78 +883,6 @@ export class MockApiServer {
               'confirm_username must match your current username.',
               { field: 'confirm_username' },
             ),
-        },
-      ),
-
-      route(
-        'reportUser',
-        'POST',
-        /^\/v1\/users\/(\d+)\/reports$/,
-        true,
-        ({ params, options }) => {
-          const reporterId = selfId();
-          const targetId = Number(params[0]);
-          if (!this.accounts.some((a) => a.user_id === targetId)) {
-            throw new HttpError(404, 'USER_NOT_FOUND', `User ${targetId} was not found.`, {
-              user_id: targetId,
-            });
-          }
-          if (targetId === reporterId) {
-            throw new HttpError(422, 'CANNOT_REPORT_SELF', 'You cannot report yourself.', {
-              user_id: targetId,
-            });
-          }
-          const body = bodyOf<{ reason: string; details: string; room_id: number }>(options);
-          const reason = REPORT_REASONS.find((value) => value === body.reason);
-          if (!reason)
-            throw validation(`reason must be one of ${REPORT_REASONS.join(', ')}.`, 'reason');
-          if (body.details !== undefined) {
-            if (
-              typeof body.details !== 'string' ||
-              body.details.trim().length > REPORT_DETAILS_MAX
-            ) {
-              throw validation(
-                `details must be at most ${REPORT_DETAILS_MAX} characters.`,
-                'details',
-              );
-            }
-          }
-          if (body.room_id !== undefined && !isPositiveInt(body.room_id)) {
-            throw validation('room_id must be a positive integer.', 'room_id');
-          }
-          const last = this.reports.get(targetId);
-          if (last !== undefined && Date.now() - last < REPORT_WINDOW_MS) {
-            throw new HttpError(
-              409,
-              'ALREADY_REPORTED',
-              `You already reported user ${targetId} recently.`,
-              {
-                user_id: targetId,
-                retry_after_seconds: Math.ceil((REPORT_WINDOW_MS - (Date.now() - last)) / 1000),
-              },
-            );
-          }
-          const createdAt = new Date();
-          this.reports.set(targetId, createdAt.getTime());
-          return created({
-            report_id: this.nextReportId++,
-            reported_user_id: targetId,
-            reason,
-            created_at: createdAt.toISOString(),
-          } satisfies ReportUserResponse);
-        },
-        {
-          'not-found': () =>
-            new HttpError(404, 'USER_NOT_FOUND', 'User 9999 was not found.', { user_id: 9999 }),
-          conflict: () =>
-            new HttpError(409, 'ALREADY_REPORTED', 'You already reported user 44 recently.', {
-              user_id: 44,
-              retry_after_seconds: 82800,
-            }),
-          'validation-error': () =>
-            new HttpError(422, 'CANNOT_REPORT_SELF', 'You cannot report yourself.', {
-              user_id: 42,
-            }),
         },
       ),
 
@@ -1176,7 +1042,7 @@ export class MockApiServer {
           throw validation('offset must be a non-negative integer.', 'offset');
         }
         const all: Friend[] = this.accounts
-          .filter((a) => this.isActiveFriend(a.user_id))
+          .filter((a) => this.friendIds.has(a.user_id))
           .sort(
             (a, b) =>
               a.username.toLowerCase().localeCompare(b.username.toLowerCase()) ||
@@ -1219,9 +1085,7 @@ export class MockApiServer {
           if (rawId === me)
             throw validation('You cannot send a friend request to yourself.', 'user_id');
           const userId = this.requireUser(rawId).user_id;
-          if (this.blockedIds.has(userId) || this.blockedByIds.has(userId))
-            throw blockedError(userId);
-          if (this.isActiveFriend(userId)) {
+          if (this.friendIds.has(userId)) {
             throw new HttpError(409, 'ALREADY_FRIENDS', `User ${userId} is already a friend.`, {
               user_id: userId,
             });
@@ -1249,7 +1113,6 @@ export class MockApiServer {
           return created(request);
         },
         {
-          forbidden: () => blockedError(45),
           'not-found': () =>
             new HttpError(404, 'USER_NOT_FOUND', 'User 9999 was not found.', { user_id: 9999 }),
           conflict: () =>
@@ -1278,8 +1141,6 @@ export class MockApiServer {
             throw validation('request_id must be a positive integer.', 'request_id');
           const request = this.requests.get(requestId);
           if (!request || request.to_user_id !== selfId()) throw requestNotFound(requestId);
-          const other = request.from_user_id;
-          if (this.blockedIds.has(other) || this.blockedByIds.has(other)) throw blockedError(other);
           return ok(this.resolveAccepted(request) satisfies Friend);
         },
         { 'not-found': () => requestNotFound(702) },
@@ -1333,7 +1194,7 @@ export class MockApiServer {
         true,
         ({ params }) => {
           const userId = Number(params[0]);
-          if (!this.isActiveFriend(userId)) {
+          if (!this.friendIds.has(userId)) {
             throw new HttpError(404, 'NOT_FRIENDS', `User ${params[0]} is not a friend.`, {
               user_id: userId,
             });
@@ -1345,50 +1206,6 @@ export class MockApiServer {
         {
           'not-found': () =>
             new HttpError(404, 'NOT_FRIENDS', 'User 9999 is not a friend.', { user_id: 9999 }),
-        },
-      ),
-
-      /* -------------------------------- blocking ----------------------------- */
-
-      route(
-        'blockUser',
-        'PUT',
-        /^\/v1\/users\/([^/]+)\/block$/,
-        true,
-        ({ params }) => {
-          const userId = Number(params[0]);
-          if (userId === selfId()) throw validation('You cannot block yourself.', 'user_id');
-          this.requireUser(userId);
-          if (!this.blockedIds.has(userId)) {
-            this.applyBlock(userId, () => this.blockedIds.add(userId));
-          }
-          return ok({
-            user_id: userId,
-            blocked_at: new Date().toISOString(),
-          } satisfies BlockResponse);
-        },
-        {
-          'not-found': () =>
-            new HttpError(404, 'USER_NOT_FOUND', 'User 9999 was not found.', { user_id: 9999 }),
-          'validation-error': () => validation('You cannot block yourself.', 'user_id'),
-        },
-      ),
-
-      route(
-        'unblockUser',
-        'DELETE',
-        /^\/v1\/users\/([^/]+)\/block$/,
-        true,
-        ({ params }) => {
-          const userId = Number(params[0]);
-          if (userId === selfId()) throw validation('You cannot unblock yourself.', 'user_id');
-          this.requireUser(userId);
-          this.liftBlock(userId, () => this.blockedIds.delete(userId));
-          return noContent;
-        },
-        {
-          'not-found': () =>
-            new HttpError(404, 'USER_NOT_FOUND', 'User 9999 was not found.', { user_id: 9999 }),
         },
       ),
 

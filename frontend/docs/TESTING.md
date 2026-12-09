@@ -312,7 +312,7 @@ frame is also logged in the console.
 ### Public profile popup
 
 Click a player name in a room or the friends list. Verify level, wins, losses and the
-online status. Report the user once; a second report answers `ALREADY_REPORTED`.
+online status.
 
 ### Friends
 
@@ -329,17 +329,6 @@ online status. Report the user once; a second report answers `ALREADY_REPORTED`.
    Friend; the request is gone for both users.
 5. Accept `clue_crafter`'s request. Decline one from
    `mockApi.server.friendRequestFrom(46)`.
-
-### Blocking
-
-1. Open `red_agent`'s profile and press **Block User**. Expected: the friendship
-   disappears; the button reads **Unblock User**.
-2. Expected: search shows `red_agent` as Blocked.
-3. **Unblock User**. Expected: the suspended friendship returns; a request cancelled by
-   the block does not.
-4. Run `mockApi.server.blockedBy(46)`, then search `extra_red` and press Add Friend.
-   Expected: "You cannot send a friend request to this user." The block itself is never
-   shown.
 
 ### Match history and statistics
 

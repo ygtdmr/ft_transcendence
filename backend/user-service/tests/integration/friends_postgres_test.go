@@ -66,7 +66,7 @@ func removeFriend(handler http.Handler, user, friend int64) friendResponse {
 func TestFriendListPostgres(t *testing.T) {
 	pool := schemaPool(t)
 	seedProfiles(t, pool, 1, 2, 3, 4, 5, 6)
-	handler := blockHandler(t, pool)
+	handler := socialHandler(t, pool)
 	mustExec(t, pool, `UPDATE profiles SET username = 'Zed' WHERE user_id = 2`)
 	mustExec(t, pool, `UPDATE profiles SET username = 'alice' WHERE user_id = 3`)
 	mustExec(t, pool, `UPDATE profiles SET username = 'Bob' WHERE user_id = 4`)
@@ -103,35 +103,17 @@ func TestFriendListPostgres(t *testing.T) {
 	}
 }
 
-// TestFriendListHidesInactivePostgres checks who is withheld from the list.
+// TestFriendListHidesDeletingPostgres checks who is withheld from the list.
 //
-// Expected output:
-//
-//   - A block in either direction hides the friend from both lists and the count.
-//   - The friend returns once neither user blocks the other.
-//   - A friend being deleted is withheld.
-func TestFriendListHidesInactivePostgres(t *testing.T) {
+// Expected output: a friend being deleted is withheld from the list and the count.
+func TestFriendListHidesDeletingPostgres(t *testing.T) {
 	pool := schemaPool(t)
 	seedProfiles(t, pool, 1, 2, 3)
-	handler := blockHandler(t, pool)
+	handler := socialHandler(t, pool)
 	befriend(t, handler, 1, 2)
 	befriend(t, handler, 1, 3)
-
-	mustBlock(t, handler, 2, 1)
-	if list := listFriends(t, handler, 1, ""); friendIDs(list) != "3" || list.FriendCount != 1 {
-		t.Fatalf("blocked side = %+v", list)
-	}
-	if list := listFriends(t, handler, 2, ""); list.FriendCount != 0 {
-		t.Fatalf("blocker side = %+v", list)
-	}
-	mustBlock(t, handler, 1, 2)
-	mustUnblock(t, handler, 2, 1)
-	if list := listFriends(t, handler, 1, ""); list.FriendCount != 1 {
-		t.Fatalf("one block left = %+v", list)
-	}
-	mustUnblock(t, handler, 1, 2)
 	if list := listFriends(t, handler, 1, ""); friendIDs(list) != "2,3" {
-		t.Fatalf("after unblock = %+v", list)
+		t.Fatalf("before deletion = %+v", list)
 	}
 
 	mustExec(t, pool, `INSERT INTO deletion_operations (operation_id, user_id) VALUES ('3f9b2c71-5d4e-4a86-9c1b-7e2a6d0f8b53', 3)`)
@@ -147,12 +129,11 @@ func TestFriendListHidesInactivePostgres(t *testing.T) {
 //   - Removal is symmetric, records one friend.removed and ends the verdict.
 //   - A second removal, the other side, a stranger and the caller's own id are
 //     404 NOT_FRIENDS and record nothing.
-//   - A suspended friendship is 404 NOT_FRIENDS and stays stored.
 //   - A new request and acceptance create the friendship again.
 func TestRemoveFriendPostgres(t *testing.T) {
 	pool := schemaPool(t)
 	seedProfiles(t, pool, 1, 2, 3, 4)
-	handler := blockHandler(t, pool)
+	handler := socialHandler(t, pool)
 	verdicts := verdictHandler(userpostgres.NewFriendshipVerdicts(testORM(pool)))
 	befriend(t, handler, 2, 1)
 	wantVerdict(t, verdicts, 1, 2, verdictTrue)
@@ -180,31 +161,24 @@ func TestRemoveFriendPostgres(t *testing.T) {
 		t.Fatalf("removed events after refusals = %d", got)
 	}
 
-	befriend(t, handler, 3, 4)
-	mustBlock(t, handler, 3, 4)
-	expectCode(t, removeFriend(handler, 3, 4), http.StatusNotFound, "NOT_FRIENDS")
-	if got := count(t, pool, `SELECT count(*) FROM friendships WHERE user_low = 3 AND user_high = 4 AND NOT active`); got != 1 {
-		t.Fatal("a suspended friendship must stay stored")
-	}
-
 	befriend(t, handler, 1, 2)
 	wantVerdict(t, verdicts, 1, 2, verdictTrue)
 }
 
 // TestRemoveFriendRollbackPostgres checks that removal and its event are atomic.
 //
-// Expected output: when the event cannot be recorded, the friendship stays active.
+// Expected output: when the event cannot be recorded, the friendship stays.
 func TestRemoveFriendRollbackPostgres(t *testing.T) {
 	pool := schemaPool(t)
 	seedProfiles(t, pool, 1, 2)
-	befriend(t, blockHandler(t, pool), 1, 2)
+	befriend(t, socialHandler(t, pool), 1, 2)
 	bad := service.OutboxEvent{AggregateType: "friendship", AggregateID: "1:2", EventType: "not.in.catalog", Payload: map[string]any{}}
 
 	if err := userpostgres.NewFriends(testORM(pool)).RemoveFriendship(context.Background(), 1, 2, bad); !errors.Is(err, service.ErrInvalidEvent) {
 		t.Fatalf("RemoveFriendship = %v, want ErrInvalidEvent", err)
 	}
-	if got := count(t, pool, `SELECT count(*) FROM friendships WHERE active`); got != 1 {
-		t.Fatal("the friendship must stay active after rollback")
+	if got := count(t, pool, `SELECT count(*) FROM friendships`); got != 1 {
+		t.Fatal("the friendship must stay after rollback")
 	}
 }
 
@@ -213,14 +187,12 @@ func TestRemoveFriendRollbackPostgres(t *testing.T) {
 // Expected output:
 //
 //   - Racing removals from both sides give one 204 and one event.
-//   - A removal racing a send never leaves a pending request beside an active friendship.
-//   - A removal racing a block leaves one recorded end of the friendship; the
-//     row stays only when the block won.
+//   - A removal racing a send never leaves a pending request beside a friendship.
 //   - A removal racing an accept deletes the friendship only when the accept came first.
 func TestRemoveFriendConcurrencyPostgres(t *testing.T) {
 	pool := schemaPool(t)
 	seedProfiles(t, pool, 1, 2, 3, 4, 5, 6, 7, 8)
-	handler := blockHandler(t, pool)
+	handler := socialHandler(t, pool)
 
 	befriend(t, handler, 1, 2)
 	var removals []func() int
@@ -257,36 +229,9 @@ func TestRemoveFriendConcurrencyPostgres(t *testing.T) {
 			t.Fatalf("round %d: remove = %d, send = %d", round, statuses[0], statuses[1])
 		}
 		pending := count(t, pool, `SELECT count(*) FROM friend_requests WHERE requester_id = 4 AND state = 'pending'`)
-		active := count(t, pool, `SELECT count(*) FROM friendships WHERE user_low = 3 AND active`)
+		active := count(t, pool, `SELECT count(*) FROM friendships WHERE user_low = 3`)
 		if pending+active > 1 || active != 0 {
 			t.Fatalf("round %d: pending = %d, active = %d", round, pending, active)
-		}
-	}
-
-	for round := range 15 {
-		mustExec(t, pool, `DELETE FROM blocks WHERE blocker_id IN (5, 6)`)
-		mustExec(t, pool, `DELETE FROM friendships WHERE user_low = 5`)
-		mustExec(t, pool, `DELETE FROM friend_requests WHERE requester_id IN (5, 6)`)
-		befriend(t, handler, 5, 6)
-		mustExec(t, pool, `DELETE FROM outbox WHERE aggregate_id = '5:6'`)
-		statuses := runTogether(
-			func() int { return removeFriend(handler, 5, 6).status },
-			func() int { return putBlock(handler, 6, 5).status },
-		)
-		if statuses[1] != http.StatusOK {
-			t.Fatalf("round %d: block = %d", round, statuses[1])
-		}
-		removed := count(t, pool, `SELECT count(*) FROM outbox WHERE aggregate_id = '5:6' AND event_type = 'friend.removed'`)
-		rows := count(t, pool, `SELECT count(*) FROM friendships WHERE user_low = 5 AND user_high = 6`)
-		active := count(t, pool, `SELECT count(*) FROM friendships WHERE user_low = 5 AND user_high = 6 AND active`)
-		wantRows := 1
-		if statuses[0] == http.StatusNoContent {
-			wantRows = 0
-		} else if statuses[0] != http.StatusNotFound {
-			t.Fatalf("round %d: remove = %d", round, statuses[0])
-		}
-		if removed != 1 || rows != wantRows || active != 0 {
-			t.Fatalf("round %d: remove = %d, removed = %d, rows = %d, active = %d", round, statuses[0], removed, rows, active)
 		}
 	}
 
@@ -308,7 +253,7 @@ func TestRemoveFriendConcurrencyPostgres(t *testing.T) {
 		} else if statuses[1] != http.StatusNoContent {
 			t.Fatalf("round %d: remove = %d", round, statuses[1])
 		}
-		if got := count(t, pool, `SELECT count(*) FROM friendships WHERE user_low = 7 AND user_high = 8 AND active`); got != wantActive {
+		if got := count(t, pool, `SELECT count(*) FROM friendships WHERE user_low = 7 AND user_high = 8`); got != wantActive {
 			t.Fatalf("round %d: active = %d, want %d", round, got, wantActive)
 		}
 	}

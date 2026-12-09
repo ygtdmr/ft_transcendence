@@ -265,7 +265,6 @@ func TestAuthorizedRequestsReachTheOwningService(t *testing.T) {
 		{http.MethodGet, "/api/v1/users/me", "", h.user},
 		{http.MethodGet, "/api/v1/users/search?q=red&limit=20&offset=0", "", h.user},
 		{http.MethodGet, "/api/v1/users/43", "", h.user},
-		{http.MethodPut, "/api/v1/users/45/block", "", h.user},
 		{http.MethodPost, "/api/v1/friends/requests", `{"user_id":43}`, h.user},
 		{http.MethodDelete, "/api/v1/friends/requests/701", "", h.user},
 		{http.MethodDelete, "/api/v1/friends/43", "", h.user},
@@ -411,7 +410,8 @@ func TestCrossOriginWritesAreRefusedFirst(t *testing.T) {
 
 // TestUnroutedPaths checks that only listed routes are forwarded.
 //
-// Expected output: legacy rooms and unknown paths are 404 NOT_FOUND and a wrong
+// Expected output: legacy rooms, the removed block and report routes and
+// unknown paths are 404 NOT_FOUND and a wrong
 // method is 405 METHOD_NOT_ALLOWED, with no upstream request.
 func TestUnroutedPaths(t *testing.T) {
 	h := newHarness(t)
@@ -424,6 +424,8 @@ func TestUnroutedPaths(t *testing.T) {
 		{http.MethodGet, "/api/v1/rooms/1001", http.StatusNotFound, "NOT_FOUND"},
 		{http.MethodGet, "/internal/v1/sessions/current", http.StatusNotFound, "NOT_FOUND"},
 		{http.MethodGet, "/api/v1/unknown", http.StatusNotFound, "NOT_FOUND"},
+		{http.MethodPut, "/api/v1/users/45/block", http.StatusNotFound, "NOT_FOUND"},
+		{http.MethodPost, "/api/v1/users/45/reports", http.StatusNotFound, "NOT_FOUND"},
 		{http.MethodPut, "/api/v1/users/me", http.StatusMethodNotAllowed, "METHOD_NOT_ALLOWED"},
 	} {
 		rec := h.do(t, tt.method, tt.target, "", sessionCookie(validCookie))

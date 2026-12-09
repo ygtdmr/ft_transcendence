@@ -40,16 +40,15 @@ func patchProfile(handler http.Handler, owner int64, body string) (friendRespons
 // TestProfileUpdatePostgres checks a username change and its event.
 //
 // Expected output: 200 with the own profile and the trimmed new name; one
-// user.profile.updated with the user, active friends and pending-request
+// user.profile.updated with the user, friends and pending-request
 // peers as recipients; a name in another letter case is stored in lowercase,
 // so it, the same name or an omitted username changes nothing and records no
 // event.
 func TestProfileUpdatePostgres(t *testing.T) {
 	pool := schemaPool(t)
-	seedProfiles(t, pool, 3, 7, 9, 12)
+	seedProfiles(t, pool, 3, 7, 9)
 	mustExec(t, pool, `INSERT INTO friendships (user_low, user_high, initiated_by) VALUES (3, 7, 3)`)
 	mustExec(t, pool, `INSERT INTO friend_requests (requester_id, addressee_id) VALUES (9, 3)`)
-	mustExec(t, pool, `INSERT INTO blocks (blocker_id, blocked_id) VALUES (3, 12)`)
 	handler := profileUpdateHandler(t, pool)
 
 	response, data := patchProfile(handler, 3, `{"username":"  new_name "}`)

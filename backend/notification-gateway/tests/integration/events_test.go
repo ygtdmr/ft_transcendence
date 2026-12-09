@@ -273,18 +273,18 @@ func TestEveryGatewayInstanceGetsEveryEvent(t *testing.T) {
 	}
 }
 
-// TestOnlyTheFiveContractTypesAreRouted
+// TestOnlyTheFourContractTypesAreRouted
 //
-// Expected output: the five types reach the gateway's queue; user.blocked,
-// user.unblocked and friend.request.sent have no binding, so the exchange
-// reports them unroutable and nothing reaches any socket.
-func TestOnlyTheFiveContractTypesAreRouted(t *testing.T) {
+// Expected output: the four types reach the gateway's queue; friend.restored,
+// user.blocked, user.unblocked and friend.request.sent have no binding, so the
+// exchange reports them unroutable and nothing reaches any socket.
+func TestOnlyTheFourContractTypesAreRouted(t *testing.T) {
 	top := newTopology(t)
 	h := newHarness(t, top.overrides())
 	startEvents(t, h)
 	conn := ready(t, h, "valid-a")
 
-	for _, unbound := range []string{"user.blocked", "user.unblocked", "friend.request.sent", "friend.request.accepted"} {
+	for _, unbound := range []string{"friend.restored", "user.blocked", "user.unblocked", "friend.request.sent", "friend.request.accepted"} {
 		if top.publish(t, unbound, event("evt-"+unbound, unbound, `{"user_low":42,"user_high":43}`)) {
 			t.Fatalf("%s was routed to the gateway's queue", unbound)
 		}

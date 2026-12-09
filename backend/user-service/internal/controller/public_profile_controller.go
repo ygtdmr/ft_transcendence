@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strconv"
 
 	"github.com/gin-gonic/gin"
 	"github.com/melmut-42/ft_transcendence/backend/shared/httpresponse"
@@ -61,4 +62,14 @@ func (h *PublicProfileController) read(c *gin.Context) error {
 	}})
 
 	return nil
+}
+
+// pathUserID reads the positive user_id path parameter.
+func pathUserID(c *gin.Context) (int64, error) {
+	targetID, err := strconv.ParseInt(c.Param("user_id"), 10, 64)
+	if err != nil || targetID <= 0 {
+		return 0, &service.ValidationError{Field: "user_id", Reason: "must be a positive integer"}
+	}
+
+	return targetID, nil
 }

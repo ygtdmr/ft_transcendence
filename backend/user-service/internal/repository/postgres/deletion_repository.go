@@ -113,13 +113,10 @@ func (r *DeletionRepository) MarkStep(ctx context.Context, operationID, step str
 
 // CleanUpUser implements service.DeletionStore.
 //
-// Under the operation row lock and the account lock it reads the active
-// friends and pending requests for the events, then deletes the user's
-// friendships, blocks, friend requests, profile and provisioning record. The
-// user stays refused by the recorded deletion. Reports the user filed or was
-// named in are kept as moderation records with reason and time only: their
-// free-text details are cleared. The ids in them are never reassigned and no
-// longer lead to a profile, an account or a match participant.
+// Under the operation row lock and the account lock it reads the friends and
+// pending requests for the events, then deletes the user's friendships, friend
+// requests, profile and provisioning record. The user stays refused by the
+// recorded deletion.
 func (r *DeletionRepository) CleanUpUser(ctx context.Context, operationID string,
 	events service.DeletionEventBuilder) (service.UserCleanup, error) {
 	var cleanup service.UserCleanup
@@ -152,24 +149,15 @@ func (r *DeletionRepository) CleanUpUser(ctx context.Context, operationID string
 		if err := appendEvents(tx, events(userID, friendIDs, requests)); err != nil {
 			return err
 		}
-		// Friendships go before blocks, so the blocks_release trigger finds no
-		// friendship of this user to reactivate.
 		for _, step := range []func() *gorm.DB{
 			func() *gorm.DB {
 				return tx.Where("user_low = ? OR user_high = ?", userID, userID).Delete(&friendshipRow{})
-			},
-			func() *gorm.DB {
-				return tx.Where("blocker_id = ? OR blocked_id = ?", userID, userID).Delete(&blockRow{})
 			},
 			func() *gorm.DB {
 				return tx.Where("requester_id = ? OR addressee_id = ?", userID, userID).Delete(&friendRequestRow{})
 			},
 			func() *gorm.DB { return tx.Where("user_id = ?", userID).Delete(&profileRow{}) },
 			func() *gorm.DB { return tx.Where("user_id = ?", userID).Delete(&provisioningRow{}) },
-			func() *gorm.DB {
-				return tx.Model(&reportRow{}).Where("(reporter_id = ? OR target_id = ?) AND details <> ''", userID, userID).
-					Update("details", "")
-			},
 		} {
 			if err := step().Error; err != nil {
 				return err
@@ -248,4 +236,15 @@ func (r *DeletionRepository) Due(ctx context.Context, limit int) ([]service.Dele
 	}
 
 	return ops, nil
+}
+
+// appendEvents records events in order in the transaction.
+func appendEvents(tx *gorm.DB, events []service.OutboxEvent) error {
+	for _, event := range events {
+		if _, err := AppendEvent(tx, event); err != nil {
+			return err
+		}
+	}
+
+	return nil
 }

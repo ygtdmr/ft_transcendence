@@ -122,23 +122,18 @@ func clearsBothCookies(response *httptest.ResponseRecorder) bool {
 // TestAccountDeletionPostgres checks a complete deletion.
 //
 // Expected output: 204 with both cookies cleared; participants called in
-// contract order; the profile, friendships, friend requests, blocks and
-// provisioning record are gone while reports remain with their details
-// cleared, and reports between other users keep theirs; friends and request
+// contract order; the profile, friendships, friend requests and
+// provisioning record are gone; friends and request
 // peers receive friend.removed and a cancelled friend.request.resolved; the
 // uploaded avatar file is removed; the operation is completed.
 func TestAccountDeletionPostgres(t *testing.T) {
 	pool := schemaPool(t)
-	seedProfiles(t, pool, 3, 7, 9, 12, 15)
+	seedProfiles(t, pool, 3, 7, 9)
 	mustExec(t, pool, `UPDATE profiles SET avatar_kind = 'upload', avatar_ref = '3-abc.png' WHERE user_id = 3`)
 	mustExec(t, pool, `INSERT INTO friendships (user_low, user_high, initiated_by) VALUES (3, 7, 3)`)
 	mustExec(t, pool, `INSERT INTO friend_requests (requester_id, addressee_id) VALUES (9, 3)`)
-	mustExec(t, pool, `INSERT INTO blocks (blocker_id, blocked_id) VALUES (3, 12)`)
 	mustExec(t, pool, `INSERT INTO provisioning_operations (operation_id, user_id, payload_fingerprint)
 		VALUES ('55555555-5555-5555-5555-555555555555', 3, repeat('a', 64))`)
-	mustExec(t, pool, `INSERT INTO reports (reporter_id, target_id, reason, details) VALUES (15, 3, 'cheating', 'about 3')`)
-	mustExec(t, pool, `INSERT INTO reports (reporter_id, target_id, reason, details) VALUES (3, 12, 'spam', 'by 3')`)
-	mustExec(t, pool, `INSERT INTO reports (reporter_id, target_id, reason, details) VALUES (15, 12, 'other', 'unrelated')`)
 	handler, _, log, files := deletionSetup(t, pool)
 
 	response := deleteAccount(handler, 3, `{"confirm_username":"  PLAYER_3 "}`)
@@ -152,18 +147,11 @@ func TestAccountDeletionPostgres(t *testing.T) {
 		"profiles":                "user_id = 3",
 		"friendships":             "user_low = 3 OR user_high = 3",
 		"friend_requests":         "requester_id = 3 OR addressee_id = 3",
-		"blocks":                  "blocker_id = 3 OR blocked_id = 3",
 		"provisioning_operations": "user_id = 3",
 	} {
 		if n := count(t, pool, "SELECT count(*) FROM "+table+" WHERE "+where); n != 0 {
 			t.Fatalf("%s keeps %d rows of the deleted user", table, n)
 		}
-	}
-	if n := count(t, pool, "SELECT count(*) FROM reports WHERE (target_id = 3 OR reporter_id = 3) AND details = ''"); n != 2 {
-		t.Fatalf("reports of the deleted user with cleared details = %d, want both kept and cleared", n)
-	}
-	if n := count(t, pool, "SELECT count(*) FROM reports WHERE reporter_id = 15 AND target_id = 12 AND details = 'unrelated'"); n != 1 {
-		t.Fatal("a report between other users must keep its details")
 	}
 	if n := count(t, pool, `SELECT count(*) FROM outbox WHERE event_type = 'friend.removed'
 		AND payload->>'user_low' = '3' AND payload->>'user_high' = '7'`); n != 1 {
@@ -181,8 +169,8 @@ func TestAccountDeletionPostgres(t *testing.T) {
 		AND user_cleaned_at IS NOT NULL AND completed_at IS NOT NULL`); n != 1 {
 		t.Fatal("operation is not completed with every step recorded")
 	}
-	if n := count(t, pool, "SELECT count(*) FROM profiles"); n != 4 {
-		t.Fatalf("other profiles = %d, want 4", n)
+	if n := count(t, pool, "SELECT count(*) FROM profiles"); n != 2 {
+		t.Fatalf("other profiles = %d, want 2", n)
 	}
 }
 

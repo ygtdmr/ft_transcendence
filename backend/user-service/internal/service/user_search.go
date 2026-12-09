@@ -13,22 +13,17 @@ const (
 	maxUserSearchQuery     = 20
 )
 
-// Relationships a viewer can have with another user. A block placed by the
-// other user reads as RelationshipNone.
+// Relationships a viewer can have with another user.
 const (
 	RelationshipNone            = "NONE"
 	RelationshipRequestSent     = "REQUEST_SENT"
 	RelationshipRequestReceived = "REQUEST_RECEIVED"
 	RelationshipFriends         = "FRIENDS"
-	RelationshipBlocked         = "BLOCKED"
 )
 
 // RelationshipFacts are the records that decide a viewer's relationship.
 type RelationshipFacts struct {
-	// ViewerBlocks is true when the viewer blocks the other user. A block in
-	// the other direction is deliberately not a fact here.
-	ViewerBlocks bool
-	Friends      bool
+	Friends bool
 	// PendingRequestID is the pair's pending request, or 0 when none exists.
 	PendingRequestID int64
 	// PendingFromViewer is true when the viewer sent that request.
@@ -39,8 +34,6 @@ type RelationshipFacts struct {
 // id, which is set only for REQUEST_SENT and REQUEST_RECEIVED.
 func ProjectRelationship(facts RelationshipFacts) (string, *int64) {
 	switch {
-	case facts.ViewerBlocks:
-		return RelationshipBlocked, nil
 	case facts.Friends:
 		return RelationshipFriends, nil
 	case facts.PendingRequestID == 0:

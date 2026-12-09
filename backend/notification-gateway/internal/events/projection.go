@@ -26,7 +26,6 @@ const (
 	TypeFriendRequestRecv = "friend.request.received"
 	TypeFriendRequestDone = "friend.request.resolved"
 	TypeFriendRemoved     = "friend.removed"
-	TypeFriendRestored    = "friend.restored"
 )
 
 // RoutingKeys are the exact keys the gateway binds. Patterns such as user.*
@@ -37,7 +36,6 @@ var RoutingKeys = []string{
 	TypeFriendRequestRecv,
 	TypeFriendRequestDone,
 	TypeFriendRemoved,
-	TypeFriendRestored,
 }
 
 // ErrMalformed marks an event that can never be delivered. The consumer
@@ -120,8 +118,6 @@ func Project(body []byte) (Delivery, error) {
 		recipients, err = projectRequestResolved(payload)
 	case TypeFriendRemoved:
 		recipients, err = projectFriendRemoved(payload)
-	case TypeFriendRestored:
-		recipients, err = projectFriendRestored(payload)
 	case TypeProfileUpdated:
 		recipients, err = projectProfileUpdated(payload)
 	default:
@@ -226,22 +222,6 @@ func projectFriendRemoved(raw []byte) ([]recipient, error) {
 	}
 
 	return []recipient{{in.Low, removed{UserID: in.High}}, {in.High, removed{UserID: in.Low}}}, nil
-}
-
-// friend.restored: the outbox names both users; each gets the other as friend.
-func projectFriendRestored(raw []byte) ([]recipient, error) {
-	var in struct {
-		Users []userRef `json:"users"`
-	}
-	if err := json.Unmarshal(raw, &in); err != nil || len(in.Users) != 2 || !in.Users[0].valid() ||
-		!in.Users[1].valid() || in.Users[0].UserID == in.Users[1].UserID {
-		return nil, fmt.Errorf("%w: friend pair", ErrMalformed)
-	}
-	type restored struct {
-		Friend userRef `json:"friend"`
-	}
-
-	return []recipient{{in.Users[0].UserID, restored{Friend: in.Users[1]}}, {in.Users[1].UserID, restored{Friend: in.Users[0]}}}, nil
 }
 
 // user.profile.updated: User Service names who learns of the change in

@@ -25,7 +25,7 @@ func NewFriendRequests(db *gorm.DB) *FriendRequestRepository {
 // CreateFriendRequest implements service.FriendRequestStore.
 //
 // Under the pair lock it checks, in order: the recipient exists and is not
-// being deleted, no block exists, no active friendship exists, and no request
+// being deleted, no friendship exists, and no request
 // is pending in either direction. It then inserts the request and records its
 // event in the same transaction.
 func (r *FriendRequestRepository) CreateFriendRequest(ctx context.Context, senderID, recipientID int64,
@@ -75,13 +75,6 @@ func pendingBetween(tx *gorm.DB, first, second int64) (friendRequestRow, bool, e
 
 // refuseSend returns why the pair cannot have a new request, or nil.
 func refuseSend(tx *gorm.DB, senderID, recipientID int64) error {
-	blocked, err := pairBlocked(tx, senderID, recipientID)
-	if err != nil {
-		return err
-	}
-	if blocked {
-		return service.ErrRelationshipBlocked
-	}
 	friends, err := activeFriendship(tx, senderID, recipientID)
 	if err != nil {
 		return err
@@ -126,17 +119,6 @@ func (r *FriendRequestRepository) ResolveFriendRequest(ctx context.Context, requ
 		}
 		if err := lockPair(tx, requesterID, addresseeID); err != nil {
 			return err
-		}
-
-		if state == service.FriendRequestAccepted {
-			// A block cancels pending requests, so this comes before the state check.
-			blocked, err := pairBlocked(tx, requesterID, addresseeID)
-			if err != nil {
-				return err
-			}
-			if blocked {
-				return service.ErrRelationshipBlocked
-			}
 		}
 
 		var current friendRequestRow

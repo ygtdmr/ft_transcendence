@@ -64,7 +64,7 @@ type DeletionStore interface {
 	// MarkStep records that a participant step is confirmed. It is idempotent.
 	MarkStep(ctx context.Context, operationID, step string) error
 	// CleanUpUser deletes the profile, avatar reference, friendships, friend
-	// requests, blocks and provisioning record of the operation's user in one
+	// requests and provisioning record of the operation's user in one
 	// transaction, records the events from events, and marks the step. A
 	// repeated call after the step is marked does nothing.
 	CleanUpUser(ctx context.Context, operationID string, events DeletionEventBuilder) (UserCleanup, error)

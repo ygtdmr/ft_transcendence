@@ -26,7 +26,6 @@ type matchRow struct {
 	Username          string `gorm:"column:username"`
 	AvatarKind        string `gorm:"column:avatar_kind"`
 	AvatarRef         string `gorm:"column:avatar_ref"`
-	ViewerBlocks      bool   `gorm:"column:viewer_blocks"`
 	Friends           bool   `gorm:"column:friends"`
 	PendingRequestID  int64  `gorm:"column:pending_request_id"`
 	PendingFromViewer bool   `gorm:"column:pending_from_viewer"`
@@ -36,7 +35,7 @@ func (row matchRow) match() service.StoredUserMatch {
 	var match service.StoredUserMatch
 	match.Profile = service.StoredProfile{UserID: row.UserID, Username: row.Username,
 		AvatarKind: row.AvatarKind, AvatarRef: row.AvatarRef}
-	match.Facts.ViewerBlocks, match.Facts.Friends = row.ViewerBlocks, row.Friends
+	match.Facts.Friends = row.Friends
 	match.Facts.PendingRequestID, match.Facts.PendingFromViewer = row.PendingRequestID, row.PendingFromViewer
 
 	return match
@@ -47,18 +46,16 @@ func (row matchRow) match() service.StoredUserMatch {
 // most one pending request, so the join cannot repeat a profile.
 func matches(db *gorm.DB, viewerID int64) *gorm.DB {
 	scoped := db.Session(&gorm.Session{NewDB: true})
-	blocks := scoped.Model(&blockRow{}).Select("1").
-		Where("blocks.blocker_id = ? AND blocks.blocked_id = p.user_id", viewerID)
 	friends := scoped.Model(&friendshipRow{}).Select("1").
 		Where("friendships.user_low = LEAST(?::bigint, p.user_id)", viewerID).
-		Where("friendships.user_high = GREATEST(?::bigint, p.user_id) AND friendships.active", viewerID)
+		Where("friendships.user_high = GREATEST(?::bigint, p.user_id) ", viewerID)
 	deleting := scoped.Model(&deletionRow{}).Select("1").Where("deletion_operations.user_id = p.user_id")
 
 	return db.Table("profiles AS p").
 		Select("p.user_id, p.username, p.avatar_kind, COALESCE(p.avatar_ref, '') AS avatar_ref, "+
-			"EXISTS (?) AS viewer_blocks, EXISTS (?) AS friends, "+
+			"EXISTS (?) AS friends, "+
 			"COALESCE(q.id, 0) AS pending_request_id, COALESCE(q.requester_id = ?, false) AS pending_from_viewer",
-			blocks, friends, viewerID).
+			friends, viewerID).
 		Joins("LEFT JOIN friend_requests q ON q.user_low = LEAST(?::bigint, p.user_id) "+
 			"AND q.user_high = GREATEST(?::bigint, p.user_id) AND q.state = ?",
 			viewerID, viewerID, service.FriendRequestPending).

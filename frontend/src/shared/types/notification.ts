@@ -31,14 +31,9 @@ export interface FriendRequestResolvedPayload {
   friend?: Friend;
 }
 
-/** `friend.removed`: the friendship with `user_id` ended or was suspended. */
+/** `friend.removed`: the friendship with `user_id` ended. */
 export interface FriendRemovedPayload {
   user_id: number;
-}
-
-/** `friend.restored`: a suspended friendship is active again. */
-export interface FriendRestoredPayload {
-  friend: Friend;
 }
 
 /** `user.profile.updated`: the user's current username and avatar after a change. */

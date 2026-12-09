@@ -9,7 +9,6 @@ import (
 	"log/slog"
 	"net/http"
 	"testing"
-	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -59,9 +58,7 @@ func publicProfileHandler(t *testing.T, pool *pgxpool.Pool, stats service.StatsR
 	health := controller.NewHealth(service.NewHealth(userpostgres.NewHealth(pool)))
 	return server.New("0", health, logger,
 		controller.NewFriendRequests(requests, fakeSessions{}),
-		controller.NewBlocks(service.NewBlocks(userpostgres.NewBlocks(testORM(pool)), avatars), fakeSessions{}),
 		controller.NewUserSearch(service.NewUserSearch(userpostgres.NewUserSearch(testORM(pool)), avatars), fakeSessions{}),
-		controller.NewReports(service.NewReports(userpostgres.NewReports(testORM(pool)), time.Hour), fakeSessions{}),
 		controller.NewPublicProfile(profiles, fakeSessions{})).Handler
 }
 
@@ -113,16 +110,6 @@ func TestPublicProfilePostgres(t *testing.T) {
 	}
 	if _, data := readPublicProfile(handler, 3, 7); data["relationship"] != "FRIENDS" || data["friend_request_id"] != nil {
 		t.Fatalf("friend view = %v", data)
-	}
-
-	if blocked := putBlock(handler, 9, 3); blocked.status != http.StatusOK && blocked.status != http.StatusNoContent {
-		t.Fatalf("block = %d %s", blocked.status, blocked.raw)
-	}
-	if _, data := readPublicProfile(handler, 9, 3); data["relationship"] != "BLOCKED" {
-		t.Fatalf("blocker view = %v", data)
-	}
-	if _, data := readPublicProfile(handler, 3, 9); data["relationship"] != "NONE" {
-		t.Fatalf("blocked user's view = %v", data)
 	}
 
 	if search := friendCall(handler, http.MethodGet, "/api/v1/users/search?q=player", "", session(3)); search.status != http.StatusOK {

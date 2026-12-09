@@ -64,7 +64,7 @@ func avatarEngine(store *avatarStoreStub, files *avatarFilesStub, cleanup func(s
 	gin.SetMode(gin.TestMode)
 	engine := gin.New()
 	avatars := service.NewAvatars(store, files, service.AvatarURLs{}, cleanup)
-	controller.NewAvatars(avatars, blockSessions{}).RegisterRoutes(engine)
+	controller.NewAvatars(avatars, testSessions{}).RegisterRoutes(engine)
 	controller.NewAvatarFiles(files).RegisterRoutes(engine)
 	return engine
 }

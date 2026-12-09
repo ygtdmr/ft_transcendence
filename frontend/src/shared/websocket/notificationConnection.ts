@@ -62,7 +62,6 @@ export class NotificationConnection {
       case 'friend.request.received':
       case 'friend.request.resolved':
       case 'friend.removed':
-      case 'friend.restored':
       case 'user.profile.updated':
         this.handlers.onSocial?.(message);
     }

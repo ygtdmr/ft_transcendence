@@ -113,7 +113,7 @@ The room scenarios and `configureStartable()` use these players (`MOCK_BOTS` in
 - **Friends of `player_one`:** `red_agent` and `blue_master` (online), `blue_agent`
   (offline). None of them is in a room.
 - **Friend requests:** `clue_crafter` (50) has sent `player_one` a request, waiting for
-  Accept or Decline. Nobody is blocked.
+  Accept or Decline.
 - **Match history:** five finished matches of `player_one` (`fixtures.ts`,
   `SEED_MATCHES`), with wins, losses and an assassin loss.
 - **Avatars:** the 11 presets bundled in `src/assets/avatars`. Uploads accept images up
@@ -160,16 +160,13 @@ the contract documents them; otherwise the console warns and the call succeeds.
 | `refresh`              | `unauthorized`                                           |
 | `updateOwnProfile`     | `validation-error`, `conflict`                           |
 | `deleteOwnAccount`     | `validation-error`                                       |
-| `reportUser`           | `not-found`, `conflict`, `validation-error`              |
 | `getPublicProfile`     | `not-found`, `validation-error`                          |
 | `uploadAvatar`         | `validation-error`                                       |
 | `selectAvatarPreset`   | `validation-error`                                       |
-| `sendFriendRequest`    | `forbidden`, `not-found`, `conflict`, `validation-error` |
+| `sendFriendRequest`    | `not-found`, `conflict`, `validation-error`              |
 | `acceptFriendRequest`  | `not-found`                                              |
 | `declineFriendRequest` | `not-found`                                              |
 | `cancelFriendRequest`  | `not-found`                                              |
-| `blockUser`            | `not-found`, `validation-error`                          |
-| `unblockUser`          | `not-found`                                              |
 | `removeFriend`         | `not-found`                                              |
 | `createRoom`           | `conflict`, `validation-error`                           |
 | `lookupRoom`           | `not-found`, `validation-error`                          |
@@ -274,7 +271,6 @@ mockSockets.room().graceMs.room = 10000; // seat hold after a drop in the lobby 
 | `mockApi.server.acceptFriendRequestBy(46)`                                                | `extra_red` accepts the request you sent; you become friends    |
 | `mockApi.server.declineFriendRequestBy(46)`                                               | `extra_red` declines the request you sent                       |
 | `mockApi.server.cancelFriendRequestBy(46)`                                                | `extra_red` withdraws the request they sent you                 |
-| `mockApi.server.blockedBy(44)`                                                            | `blue_master` blocks you; `blockedBy(44, false)` lifts it       |
 | `mockApi.server.profileUpdateBy(43, { username: 'agent_red' })`                           | `red_agent` renames; `avatar_url` changes the avatar            |
 
 ### Events the Mocks Emit
@@ -288,7 +284,7 @@ Room socket: `room.state`, `room.player.joined`, `room.player.left`,
 `game.ended`, `game.cancelled`, `game.history.appended`.
 
 Notification socket: `notifications.ready`, `friend.request.received`,
-`friend.request.resolved`, `friend.removed`, `friend.restored`, `user.profile.updated`.
+`friend.request.resolved`, `friend.removed`, `user.profile.updated`.
 
 ## Resetting Mock State
 

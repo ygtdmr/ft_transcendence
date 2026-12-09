@@ -27,7 +27,7 @@ export interface OwnProfile {
  * The signed-in user's relationship to another user, decided by the server. A block placed
  * by the other user is never revealed and reads as `NONE`.
  */
-export type Relationship = 'NONE' | 'REQUEST_SENT' | 'REQUEST_RECEIVED' | 'FRIENDS' | 'BLOCKED';
+export type Relationship = 'NONE' | 'REQUEST_SENT' | 'REQUEST_RECEIVED' | 'FRIENDS';
 
 /** `GET /api/v1/users/{user_id}`. */
 export interface PublicProfile {
@@ -79,35 +79,6 @@ export interface SelectAvatarPresetRequest {
 /** `DELETE /api/v1/users/me` body: the current username, typed as confirmation. */
 export interface DeleteOwnAccountRequest {
   confirm_username: string;
-}
-
-/** Report categories for `POST /api/v1/users/{user_id}/reports`. */
-export const REPORT_REASONS = [
-  'HARASSMENT',
-  'CHEATING',
-  'OFFENSIVE_USERNAME',
-  'SPAM',
-  'OTHER',
-] as const;
-
-export type ReportReason = (typeof REPORT_REASONS)[number];
-
-/** Longest `details` text a report accepts, after trimming. */
-export const REPORT_DETAILS_MAX = 500;
-
-/** `POST /api/v1/users/{user_id}/reports` body. */
-export interface ReportUserRequest {
-  reason: ReportReason;
-  details?: string;
-  /** The room it happened in, for context. */
-  room_id?: number;
-}
-
-export interface ReportUserResponse {
-  report_id: number;
-  reported_user_id: number;
-  reason: ReportReason;
-  created_at: string;
 }
 
 /** `GET /api/v1/friends` entry, and the `Accept friend request` response body. */
@@ -166,12 +137,6 @@ export interface FriendRequest {
 export interface FriendRequestListResponse {
   incoming: FriendRequest[];
   outgoing: FriendRequest[];
-}
-
-/** `PUT /api/v1/users/{user_id}/block` response. */
-export interface BlockResponse {
-  user_id: number;
-  blocked_at: string;
 }
 
 /** `GET /api/v1/users/search?q=` result entry. */

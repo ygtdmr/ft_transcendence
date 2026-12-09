@@ -28,7 +28,7 @@ func friendsOf(db *gorm.DB, userID int64) *gorm.DB {
 
 	return db.Table("friendships AS f").
 		Joins("JOIN profiles p ON p.user_id = CASE WHEN f.user_low = ? THEN f.user_high ELSE f.user_low END", userID).
-		Where("(f.user_low = ? OR f.user_high = ?) AND f.active", userID, userID).
+		Where("f.user_low = ? OR f.user_high = ?", userID, userID).
 		Where("NOT EXISTS (?)", deleting)
 }
 
@@ -60,15 +60,14 @@ func (r *FriendRepository) FriendPage(ctx context.Context, userID int64, limit, 
 	return page, nil
 }
 
-// RemoveFriendship implements service.FriendStore. Only an active row is
-// deleted, so a friendship suspended by a block stays stored.
+// RemoveFriendship implements service.FriendStore.
 func (r *FriendRepository) RemoveFriendship(ctx context.Context, userID, friendID int64, event service.OutboxEvent) error {
 	return inTx(ctx, r.db, func(tx *gorm.DB) error {
 		if err := lockPair(tx, userID, friendID); err != nil {
 			return err
 		}
 		low, high := pair(userID, friendID)
-		removed := tx.Where("user_low = ? AND user_high = ? AND active", low, high).Delete(&friendshipRow{})
+		removed := tx.Where("user_low = ? AND user_high = ?", low, high).Delete(&friendshipRow{})
 		if removed.Error != nil {
 			return removed.Error
 		}

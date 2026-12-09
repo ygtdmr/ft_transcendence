@@ -78,8 +78,7 @@ func applyAvatar(tx *gorm.DB, userID int64, kind, ref string,
 }
 
 // profileRecipients returns the user, their active friends and the other side
-// of their pending requests, ascending. A block suspends the friendship and
-// cancels the request, so blocked users are not included.
+// of their pending requests, ascending.
 func profileRecipients(tx *gorm.DB, userID int64) ([]int64, error) {
 	friendIDs, err := activeFriendIDs(tx, userID)
 	if err != nil {
@@ -107,7 +106,7 @@ func profileRecipients(tx *gorm.DB, userID int64) ([]int64, error) {
 func activeFriendIDs(tx *gorm.DB, userID int64) ([]int64, error) {
 	var friendships []friendshipRow
 	if err := tx.Select("user_low", "user_high").
-		Where("(user_low = ? OR user_high = ?) AND active", userID, userID).Find(&friendships).Error; err != nil {
+		Where("user_low = ? OR user_high = ?", userID, userID).Find(&friendships).Error; err != nil {
 		return nil, err
 	}
 	ids := make([]int64, 0, len(friendships))

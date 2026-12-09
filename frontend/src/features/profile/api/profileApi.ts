@@ -9,8 +9,6 @@ import type {
   DeleteOwnAccountRequest,
   OwnProfile,
   PublicProfile,
-  ReportUserRequest,
-  ReportUserResponse,
   UpdateOwnProfileRequest,
   UploadAvatarResponse,
 } from '@shared/types';
@@ -29,10 +27,6 @@ export const updateOwnProfile = (body: UpdateOwnProfileRequest): Promise<OwnProf
  */
 export const deleteOwnAccount = (body: DeleteOwnAccountRequest): Promise<void> =>
   apiRequest(`${CORE_API_PATH}/users/me`, { method: 'DELETE', body });
-
-/** Reports another user for moderation; the reported user is not notified. */
-export const reportUser = (userId: number, body: ReportUserRequest): Promise<ReportUserResponse> =>
-  apiRequest(`${CORE_API_PATH}/users/${userId}/reports`, { method: 'POST', body });
 
 /**
  * Multipart upload, field name `avatar`. `image/jpeg`, `image/png` or `image/webp`,

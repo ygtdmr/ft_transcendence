@@ -53,7 +53,7 @@ func (p presenceStub) Online(_ context.Context, userIDs []int64) (map[int64]bool
 func friendsRequest(store *friendStoreStub, presence service.PresenceReader, method, target, cookie string) *httptest.ResponseRecorder {
 	gin.SetMode(gin.TestMode)
 	engine := gin.New()
-	controller.NewFriends(service.NewFriends(store, service.AvatarURLs{}, presence), blockSessions{}).RegisterRoutes(engine)
+	controller.NewFriends(service.NewFriends(store, service.AvatarURLs{}, presence), testSessions{}).RegisterRoutes(engine)
 	request := httptest.NewRequest(method, target, nil)
 	if cookie != "" {
 		request.AddCookie(&http.Cookie{Name: "ft_session", Value: cookie})

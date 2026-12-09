@@ -43,7 +43,7 @@ version.
 | --- | --- |
 | Auth Service | `/api/v1/auth/register`, `/login`, `/refresh`, `/oauth/google/authorize`, `/oauth/google/callback`, `GET`/`DELETE /api/v1/auth/session` |
 | Stats | `GET /api/v1/users/me/matches` |
-| User Service | `/api/v1/users/me` (`GET`, `PATCH`, `DELETE`), `/api/v1/users/me/avatar` (`POST`, `PUT`), `/api/v1/avatars/presets`, `/api/v1/users/search`, `/api/v1/users/{user_id}`, `/reports`, `/block`, `/api/v1/friends`, `/api/v1/friends/requests/*` |
+| User Service | `/api/v1/users/me` (`GET`, `PATCH`, `DELETE`), `/api/v1/users/me/avatar` (`POST`, `PUT`), `/api/v1/avatars/presets`, `/api/v1/users/search`, `/api/v1/users/{user_id}`, `/api/v1/friends`, `/api/v1/friends/requests/*` |
 | Game Session | `POST /api/v2/rooms`, `GET /api/v2/rooms/lookup/{room_code}`, `GET /api/v2/rooms/{room_id}`, `POST /api/v2/rooms/{room_id}/members`, `DELETE /api/v2/rooms/{room_id}/members/me` |
 
 `GET /api/v2/rooms/{room_id}/presence` is the one route the BFF composes instead of

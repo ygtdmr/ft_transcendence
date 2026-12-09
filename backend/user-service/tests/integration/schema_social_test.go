@@ -204,91 +204,6 @@ func TestFriendRequestWaitsForUncommittedFriendship(t *testing.T) {
 	}
 }
 
-// TestBlocksRejectBadRows checks the block constraints and that blocking is directional.
-func TestBlocksRejectBadRows(t *testing.T) {
-	pool := schemaPool(t)
-	seedProfiles(t, pool, 1, 2)
-
-	wantViolation(t, exec(pool, "INSERT INTO blocks (blocker_id, blocked_id) VALUES (1, 1)"),
-		codeCheck, "blocks_not_self")
-	mustExec(t, pool, "INSERT INTO blocks (blocker_id, blocked_id) VALUES (1, 2)")
-	wantViolation(t, exec(pool, "INSERT INTO blocks (blocker_id, blocked_id) VALUES (1, 2)"),
-		codeUnique, "blocks_pkey")
-	mustExec(t, pool, "INSERT INTO blocks (blocker_id, blocked_id) VALUES (2, 1)")
-	wantViolation(t, exec(pool, "INSERT INTO blocks (blocker_id, blocked_id) VALUES (1, 99)"),
-		codeForeignKey, "blocks_blocked_id_fkey")
-}
-
-// TestBlockSuspendsFriendshipAndKeepsTheRow checks that blocking never deletes a friendship.
-//
-// Flow:
-//
-//  1. Make users 1 and 2 friends and block 2 from user 1.
-//  2. Add a pending request between 3 and 4, then block 3 from user 4.
-//
-// Expected output:
-//
-//   - The friendship row is still there with active = false.
-//   - The pending request becomes cancelled with resolved_at set.
-func TestBlockSuspendsFriendshipAndKeepsTheRow(t *testing.T) {
-	pool := schemaPool(t)
-	seedProfiles(t, pool, 1, 2, 3, 4)
-	mustExec(t, pool, "INSERT INTO friendships (user_low, user_high, initiated_by) VALUES (1, 2, 1)")
-	mustExec(t, pool, "INSERT INTO friend_requests (requester_id, addressee_id) VALUES (3, 4)")
-
-	mustExec(t, pool, "INSERT INTO blocks (blocker_id, blocked_id) VALUES (1, 2)")
-	mustExec(t, pool, "INSERT INTO blocks (blocker_id, blocked_id) VALUES (4, 3)")
-
-	if got := count(t, pool, "SELECT count(*) FROM friendships WHERE user_low = 1 AND user_high = 2 AND NOT active"); got != 1 {
-		t.Fatalf("friendship rows inactive = %d, want the row kept and inactive", got)
-	}
-	if got := count(t, pool, "SELECT count(*) FROM friend_requests WHERE state = 'cancelled' AND resolved_at IS NOT NULL"); got != 1 {
-		t.Fatalf("cancelled requests = %d, want 1", got)
-	}
-	if got := count(t, pool, "SELECT count(*) FROM friend_requests WHERE state = 'pending'"); got != 0 {
-		t.Fatalf("pending requests = %d, want 0", got)
-	}
-}
-
-// TestUnblockRestoresFriendshipOnlyWhenNobodyBlocks checks the restore rule.
-//
-// Flow:
-//
-//  1. Friends 1 and 2 block each other, then 1 lifts the block.
-//  2. 2 lifts the other block.
-//  3. Users 3 and 4 were never friends and block then unblock.
-//
-// Expected output:
-//
-//   - The friendship stays inactive while any block remains and turns active
-//     after the last one goes. Unblocking never creates a friendship, and the
-//     request cancelled by a block stays cancelled.
-func TestUnblockRestoresFriendshipOnlyWhenNobodyBlocks(t *testing.T) {
-	pool := schemaPool(t)
-	seedProfiles(t, pool, 1, 2, 3, 4)
-	mustExec(t, pool, "INSERT INTO friendships (user_low, user_high, initiated_by) VALUES (1, 2, 2)")
-	mustExec(t, pool, "INSERT INTO blocks (blocker_id, blocked_id) VALUES (1, 2), (2, 1)")
-
-	mustExec(t, pool, "DELETE FROM blocks WHERE blocker_id = 1")
-	if got := count(t, pool, "SELECT count(*) FROM friendships WHERE active"); got != 0 {
-		t.Fatal("friendship became active while the other block remains")
-	}
-	mustExec(t, pool, "DELETE FROM blocks WHERE blocker_id = 2")
-	if got := count(t, pool, "SELECT count(*) FROM friendships WHERE active"); got != 1 {
-		t.Fatal("friendship did not become active after the last block was lifted")
-	}
-
-	mustExec(t, pool, "INSERT INTO friend_requests (requester_id, addressee_id) VALUES (3, 4)")
-	mustExec(t, pool, "INSERT INTO blocks (blocker_id, blocked_id) VALUES (3, 4)")
-	mustExec(t, pool, "DELETE FROM blocks WHERE blocker_id = 3")
-	if got := count(t, pool, "SELECT count(*) FROM friendships WHERE user_low = 3"); got != 0 {
-		t.Fatal("unblocking created a friendship")
-	}
-	if got := count(t, pool, "SELECT count(*) FROM friend_requests WHERE state = 'cancelled'"); got != 1 {
-		t.Fatal("cancelled request did not stay cancelled")
-	}
-}
-
 // TestDeletingProfileRemovesItsRelationships checks that account deletion leaves
 // no dangling rows inside the schema.
 func TestDeletingProfileRemovesItsRelationships(t *testing.T) {
@@ -296,11 +211,10 @@ func TestDeletingProfileRemovesItsRelationships(t *testing.T) {
 	seedProfiles(t, pool, 1, 2, 3)
 	mustExec(t, pool, "INSERT INTO friendships (user_low, user_high, initiated_by) VALUES (1, 2, 1)")
 	mustExec(t, pool, "INSERT INTO friend_requests (requester_id, addressee_id) VALUES (3, 1)")
-	mustExec(t, pool, "INSERT INTO blocks (blocker_id, blocked_id) VALUES (2, 1)")
 
 	mustExec(t, pool, "DELETE FROM profiles WHERE user_id = 1")
 
-	for _, table := range []string{"friendships", "friend_requests", "blocks"} {
+	for _, table := range []string{"friendships", "friend_requests"} {
 		if got := count(t, pool, "SELECT count(*) FROM "+table); got != 0 {
 			t.Fatalf("%s still has %d rows after the profile was deleted", table, got)
 		}

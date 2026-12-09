@@ -79,9 +79,6 @@ func sendError(err error, recipientID int64) error {
 	case errors.Is(err, service.ErrUserNotFound):
 		return &httpresponse.Error{Status: http.StatusNotFound, Code: "USER_NOT_FOUND",
 			Message: "No user exists with this ID.", Details: map[string]any{"user_id": recipientID}}
-	case errors.Is(err, service.ErrRelationshipBlocked):
-		return &httpresponse.Error{Status: http.StatusForbidden, Code: "RELATIONSHIP_BLOCKED",
-			Message: "You cannot send a friend request to this user.", Details: map[string]any{"user_id": recipientID}}
 	default:
 		return err
 	}
@@ -176,9 +173,6 @@ func resolveError(err error, requestID int64, side string) error {
 		return &httpresponse.Error{Status: http.StatusNotFound, Code: "REQUEST_NOT_FOUND",
 			Message: fmt.Sprintf("Friend request %d is not pending %s.", requestID, side),
 			Details: map[string]any{"request_id": requestID}}
-	case errors.Is(err, service.ErrRelationshipBlocked):
-		return &httpresponse.Error{Status: http.StatusForbidden, Code: "RELATIONSHIP_BLOCKED",
-			Message: "You cannot accept this friend request.", Details: map[string]any{"request_id": requestID}}
 	default:
 		return err
 	}

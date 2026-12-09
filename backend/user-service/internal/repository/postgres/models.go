@@ -53,7 +53,6 @@ type friendshipRow struct {
 	UserLow     int64 `gorm:"column:user_low"`
 	UserHigh    int64 `gorm:"column:user_high"`
 	InitiatedBy int64 `gorm:"column:initiated_by"`
-	Active      bool  `gorm:"column:active;default:true"`
 }
 
 func (friendshipRow) TableName() string { return "friendships" }
@@ -70,23 +69,6 @@ type friendRequestRow struct {
 }
 
 func (friendRequestRow) TableName() string { return "friend_requests" }
-
-type blockRow struct {
-	BlockerID int64     `gorm:"column:blocker_id"`
-	BlockedID int64     `gorm:"column:blocked_id"`
-	CreatedAt time.Time `gorm:"column:created_at;default:now()"`
-}
-
-func (blockRow) TableName() string { return "blocks" }
-
-type reportRow struct {
-	ID         int64  `gorm:"column:id;primaryKey;autoIncrement"`
-	ReporterID int64  `gorm:"column:reporter_id"`
-	TargetID   int64  `gorm:"column:target_id"`
-	Details    string `gorm:"column:details"`
-}
-
-func (reportRow) TableName() string { return "reports" }
 
 type outboxRow struct {
 	ID            int64      `gorm:"column:id;primaryKey;autoIncrement"`

@@ -191,7 +191,7 @@ func TestFriendRequestAcceptPostgres(t *testing.T) {
 		friend["user_id"] != float64(7) || friend["username"] != "player_7" || friend["is_online"] != false || len(friend) != 4 {
 		t.Fatalf("accept = %d %s", accepted.status, accepted.raw)
 	}
-	if got := count(t, pool, `SELECT count(*) FROM friendships WHERE user_low = 3 AND user_high = 7 AND initiated_by = 7 AND active`); got != 1 {
+	if got := count(t, pool, `SELECT count(*) FROM friendships WHERE user_low = 3 AND user_high = 7 AND initiated_by = 7`); got != 1 {
 		t.Fatalf("friendships = %d, want 1", got)
 	}
 	if got := count(t, pool, `SELECT count(*) FROM friend_requests WHERE state = 'accepted' AND resolved_at IS NOT NULL`); got != 1 {
@@ -282,7 +282,6 @@ func TestFriendRequestSendRefusalsPostgres(t *testing.T) {
 	handler := friendHandler(t, pool)
 
 	first := mustSend(t, handler, 1, 2)
-	mustExec(t, pool, `INSERT INTO blocks (blocker_id, blocked_id) VALUES (4, 1)`)
 	mustExec(t, pool, `INSERT INTO friendships (user_low, user_high, initiated_by) VALUES (1, 5, 1)`)
 	mustExec(t, pool, `INSERT INTO deletion_operations (operation_id, user_id) VALUES ('3f9b2c71-5d4e-4a86-9c1b-7e2a6d0f8b53', 6)`)
 	requests, events := count(t, pool, `SELECT count(*) FROM friend_requests`), count(t, pool, `SELECT count(*) FROM outbox`)
@@ -297,8 +296,6 @@ func TestFriendRequestSendRefusalsPostgres(t *testing.T) {
 		{"self", 1, 1, http.StatusUnprocessableEntity, "VALIDATION_ERROR", map[string]any{"field": "user_id"}},
 		{"unknown", 1, 999, http.StatusNotFound, "USER_NOT_FOUND", map[string]any{"user_id": float64(999)}},
 		{"being deleted", 1, 6, http.StatusNotFound, "USER_NOT_FOUND", map[string]any{"user_id": float64(6)}},
-		{"blocked by recipient", 1, 4, http.StatusForbidden, "RELATIONSHIP_BLOCKED", map[string]any{"user_id": float64(4)}},
-		{"blocking recipient", 4, 1, http.StatusForbidden, "RELATIONSHIP_BLOCKED", map[string]any{"user_id": float64(1)}},
 		{"friends", 5, 1, http.StatusConflict, "ALREADY_FRIENDS", map[string]any{"user_id": float64(1)}},
 		{"already sent", 1, 2, http.StatusConflict, "REQUEST_ALREADY_SENT", map[string]any{"user_id": float64(2), "request_id": float64(first)}},
 		{"already received", 2, 1, http.StatusConflict, "REQUEST_ALREADY_RECEIVED", map[string]any{"user_id": float64(1), "request_id": float64(first)}},
@@ -373,22 +370,14 @@ func TestFriendRequestValidationAndSessionPostgres(t *testing.T) {
 	}
 }
 
-// TestFriendRequestBlockAndDeletionPostgres checks blocked and deleting pairs.
+// TestFriendRequestDeletionPostgres checks a request from a deleting user.
 //
-// Expected output:
-//
-//   - After a block, accept is 403 RELATIONSHIP_BLOCKED and decline is 404.
-//   - When the sender is being deleted the request is withheld, accept is 404,
-//     and the recipient can still decline it.
-func TestFriendRequestBlockAndDeletionPostgres(t *testing.T) {
+// Expected output: when the sender is being deleted the request is withheld,
+// accept is 404, and the recipient can still decline it.
+func TestFriendRequestDeletionPostgres(t *testing.T) {
 	pool := schemaPool(t)
-	seedProfiles(t, pool, 1, 2, 3)
+	seedProfiles(t, pool, 2, 3)
 	handler := friendHandler(t, pool)
-
-	blocked := mustSend(t, handler, 1, 2)
-	mustExec(t, pool, `INSERT INTO blocks (blocker_id, blocked_id) VALUES (1, 2)`)
-	expectCode(t, friendCall(handler, http.MethodPost, resolvePath(blocked, "accept"), "", session(2)), http.StatusForbidden, "RELATIONSHIP_BLOCKED")
-	expectCode(t, friendCall(handler, http.MethodPost, resolvePath(blocked, "decline"), "", session(2)), http.StatusNotFound, "REQUEST_NOT_FOUND")
 
 	deleting := mustSend(t, handler, 3, 2)
 	mustExec(t, pool, `INSERT INTO deletion_operations (operation_id, user_id) VALUES ('3f9b2c71-5d4e-4a86-9c1b-7e2a6d0f8b53', 3)`)
@@ -461,10 +450,9 @@ func runTogether(fns ...func() int) []int {
 //   - Simultaneous sends in both directions create one request and one event.
 //   - Racing accepts, declines and cancels make one transition and one event,
 //     and the friendship exists only if the accept won.
-//   - A block racing an accept does not deadlock and leaves no active friendship.
 func TestFriendRequestConcurrencyPostgres(t *testing.T) {
 	pool := schemaPool(t)
-	seedProfiles(t, pool, 1, 2, 3, 4)
+	seedProfiles(t, pool, 1, 2)
 	handler := friendHandler(t, pool)
 
 	var sends []func() int
@@ -538,29 +526,6 @@ func TestFriendRequestConcurrencyPostgres(t *testing.T) {
 		t.Fatalf("friendships = %d for status %v", got, resolved[0]["status"])
 	}
 
-	for n := range 10 {
-		a, b := int64(3), int64(4)
-		mustExec(t, pool, `DELETE FROM blocks`)
-		mustExec(t, pool, `DELETE FROM friendships WHERE user_low = 3`)
-		request := mustSend(t, handler, a, b)
-		statuses := runTogether(
-			func() int {
-				return friendCall(handler, http.MethodPost, resolvePath(request, "accept"), "", session(b)).status
-			},
-			func() int {
-				if err := exec(pool, `INSERT INTO blocks (blocker_id, blocked_id) VALUES (3, 4)`); err != nil {
-					t.Errorf("block in round %d: %v", n, err)
-				}
-				return http.StatusOK
-			},
-		)
-		if statuses[0] != http.StatusOK && statuses[0] != http.StatusForbidden {
-			t.Fatalf("accept racing block = %d", statuses[0])
-		}
-		if got := count(t, pool, `SELECT count(*) FROM friendships WHERE user_low = 3 AND user_high = 4 AND active`); got != 0 {
-			t.Fatalf("round %d: %d active friendships remain after a block", n, got)
-		}
-	}
 }
 
 // failingPresence reports every user as unknown.

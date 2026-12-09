@@ -216,10 +216,8 @@ ingress and Web BFF with the users' own cookies. With User Service stopped, regi
 SERVICE_UNAVAILABLE` and set no cookie, so no session exists before the profile does. Once it is back, retrying the
 same registration, or logging in, finishes the waiting account with one profile (a search finds exactly one); the
 same e-mail with another password gets `409 EMAIL_TAKEN`, and so does a retry after success. A friend request, its
-acceptance, a removal, a block and an unblock are visible to both users on the next request: a block cancels the
-pending request (it cannot be accepted, not even after the unblock), refuses requests and acceptances both ways with
-`403 RELATIONSHIP_BLOCKED`, suspends the friendship and reads as `NONE` to the blocked user, and the friendship comes
-back only when neither user blocks the other. Presence follows the user's notification and room sockets, in the
+acceptance or decline, and a removal are visible to both users on the next request: a declined request can no longer
+be accepted, and a new request makes the users friends again. Presence follows the user's notification and room sockets, in the
 profile and in the friend list; with the Notification Gateway stopped, a user holding a room socket is still online,
 and one with no socket is a `503 SERVICE_UNAVAILABLE`, never offline. A member the host kicks over the room
 socket has every room socket closed with `4403 KICKED_FROM_ROOM` while their notification socket and the host's

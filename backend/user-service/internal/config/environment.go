@@ -56,12 +56,8 @@ type Config struct {
 	GameInternalURL       string
 	GameServiceCredential string `json:"-"`
 	GameInternalTimeout   time.Duration
-	// ReportWindow is how long a reporter must wait before reporting the same
-	// user again.
-	ReportWindow time.Duration
-	// Per-user limits of account deletion and reports; see loadRateLimits.
+	// Per-user limit of account deletion; see loadRateLimits.
 	AccountDeletionRateLimit RateLimit
-	ReportRateLimit          RateLimit
 	MigrateOnStart           bool
 	// BrokerURL is the amqp:// URL for the outbox relay; required in production.
 	BrokerURL string `json:"-"`
@@ -120,9 +116,6 @@ func Load() (Config, error) {
 		cfg.MigrateOnStart = value
 	}
 	if err := cfg.validate(); err != nil {
-		return Config{}, err
-	}
-	if err := cfg.loadReportWindow(); err != nil {
 		return Config{}, err
 	}
 	if err := cfg.loadRateLimits(); err != nil {
