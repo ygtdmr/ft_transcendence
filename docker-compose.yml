@@ -106,11 +106,17 @@ services:
           rabbitmqctl import_definitions /etc/rabbitmq/definitions.json
           sh /usr/local/bin/create-accounts.sh /etc/rabbitmq/accounts.tsv ) &
         exec docker-entrypoint.sh rabbitmq-server
+    # A port check rather than `rabbitmq-diagnostics ping`: every CLI call starts its
+    # own Erlang VM (about 65 MiB and a second or more of CPU), and on a small,
+    # CPU-throttled host those calls outlast the interval and pile up. The AMQP
+    # listener opens only once the broker has booted, which is all the services
+    # that wait for this check need.
     healthcheck:
-      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
-      interval: 5s
-      timeout: 10s
+      test: ["CMD", "nc", "-z", "127.0.0.1", "5672"]
+      interval: 10s
+      timeout: 5s
       retries: 30
+      start_period: 60s
     networks: [private]
 
   # --- Migrations: each service applies its own, once, before it starts ------------
