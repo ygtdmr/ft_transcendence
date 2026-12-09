@@ -46,6 +46,9 @@ import { cn } from '@shared/utils';
 
 import * as styles from './GameScreen.styles';
 
+/** Seconds after the end of a match before a player who has not decided goes back to the lobby. */
+const AUTO_RETURN_SECONDS = 10;
+
 /** The panel above the board for the player's stage. */
 function StagePanel({
   game,
@@ -104,20 +107,30 @@ function StagePanel({
           action={<PassButton actions={actions} enabled={false} />}
         />
       );
-    case 'OPPONENT_TURN':
+    case 'OPPONENT_TURN': {
+      const waitingLine = t(
+        phase === 'GUESSING' ? 'game.status.opponentGuessing' : 'game.status.opponentClue',
+        { team: teamName },
+      );
+      // While the other team guesses, everyone sees the clue they are playing, as the title.
+      const showClue = phase === 'GUESSING' && clue !== null;
       return (
         <StatusPanel
           waiting
-          title={t(
-            phase === 'GUESSING' ? 'game.status.opponentGuessing' : 'game.status.opponentClue',
-            { team: teamName },
-          )}
-          body={t(
-            role === 'SPYMASTER' ? 'game.status.spymasterOpponentBody' : 'game.status.opponentBody',
-          )}
+          title={showClue ? <ClueText clue={clue} /> : waitingLine}
+          body={
+            showClue
+              ? waitingLine
+              : t(
+                  role === 'SPYMASTER'
+                    ? 'game.status.spymasterOpponentBody'
+                    : 'game.status.opponentBody',
+                )
+          }
           action={role === 'OPERATIVE' ? <PassButton actions={actions} enabled={false} /> : null}
         />
       );
+    }
     case 'UNSEATED':
       return (
         <StatusPanel
@@ -279,9 +292,27 @@ export function GameScreen({
     deciding ? (room.post_game?.deadline_at ?? null) : null,
     clockOffsetMs,
   );
+  // Counted from the server's end of the match, so a reload or a reconnect keeps the same moment.
+  const autoReturnAt =
+    deciding && game.finished_at
+      ? new Date(Date.parse(game.finished_at) + AUTO_RETURN_SECONDS * 1_000).toISOString()
+      : null;
+  const autoReturnSeconds = useSecondsUntil(autoReturnAt, clockOffsetMs);
+  const autoReturned = useRef<number | null>(null);
+  const { returnToLobby } = back;
+  useEffect(() => {
+    // Once per match: a refused return is not tried again, and Exit or the open Leave
+    // confirmation wins over it.
+    if (autoReturnSeconds !== 0 || leaving || overlaysHidden || back.status !== 'IDLE') return;
+    if (autoReturned.current === game.game_id) return;
+    autoReturned.current = game.game_id;
+    void returnToLobby();
+  }, [autoReturnSeconds, leaving, overlaysHidden, back.status, game.game_id, returnToLobby]);
+
   const decision: ResultDecision | null = deciding
     ? {
         secondsLeft,
+        autoReturnSeconds,
         returning: back.status === 'RETURNING',
         returnFailed: back.status === 'FAILED',
         leaving,

@@ -223,8 +223,9 @@ mockSockets.room().passTurn();
 ### Results
 
 1. `mockSockets.scenario('game-over')` (win) or `scenario('assassin-loss')` (loss).
-2. Verify the result dialog, the score and the post-game deadline.
+2. Verify the result dialog, the score and the return countdown.
 3. Choose Back to Lobby: you return to the room lobby. Choose Exit: you leave the room.
+   Choose neither: 10 seconds after the end of the match you return to the room lobby.
 4. Others leaving the result: `mockSockets.room().returnToLobby(43)`.
 5. Shorter decision window: set `mockSockets.room().postGameMs = 15000` before the game
    ends, then end it with `mockSockets.room().endGame('RED')`.

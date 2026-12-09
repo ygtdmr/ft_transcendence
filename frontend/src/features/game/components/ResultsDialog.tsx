@@ -19,6 +19,8 @@ export interface MatchResult {
 export interface ResultDecision {
   /** Whole seconds left before the server removes undecided players; `null` if unknown. */
   secondsLeft: number | null;
+  /** Whole seconds before the player goes back to the lobby by themself; `null` if not. */
+  autoReturnSeconds: number | null;
   returning: boolean;
   returnFailed: boolean;
   leaving: boolean;
@@ -48,17 +50,23 @@ export function WinnerHeadline({ winner }: { winner: Team }) {
 }
 
 /**
- * How long is left to decide, and a failed Back to Lobby. Read on demand rather than
- * announced every second.
+ * When the player goes back to the lobby by themself (or, without that, how long is left to
+ * decide), and a failed Back to Lobby. Read on demand rather than announced every second.
  */
 export function DecisionNote({ decision }: { decision: ResultDecision }) {
   const { t } = useTranslation();
   return (
     <>
-      {decision.secondsLeft !== null && (
+      {decision.autoReturnSeconds !== null && !decision.returning ? (
         <p className={styles.deadline}>
-          {t('game.results.deadline', { seconds: decision.secondsLeft })}
+          {t('game.results.autoReturn', { seconds: decision.autoReturnSeconds })}
         </p>
+      ) : (
+        decision.secondsLeft !== null && (
+          <p className={styles.deadline}>
+            {t('game.results.deadline', { seconds: decision.secondsLeft })}
+          </p>
+        )
       )}
       {decision.returnFailed && (
         <p role="alert" className={styles.error}>
@@ -74,10 +82,10 @@ export function DecisionNote({ decision }: { decision: ResultDecision }) {
  * the winning team and why the match ended, and shows each team's revealed cards. Every
  * value is the server's: nothing here decides a winner.
  *
- * Each player decides on their own, before the server's deadline: Back to Lobby keeps them
- * in the room for the next match, Exit leaves it. Whoever has not decided by the deadline
- * is taken out of the room. View Final Board closes the card and leaves the board on
- * screen.
+ * Each player decides on their own: Back to Lobby keeps them in the room for the next match,
+ * Exit leaves it. A player who does neither goes back to the lobby by themself a few seconds
+ * after the match ends, so nobody is left to the server's deadline. View Final Board closes
+ * the card and leaves the board on screen until then.
  */
 export function ResultsDialog({
   result,

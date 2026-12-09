@@ -267,7 +267,8 @@ function ProfileStats({ profile }: { profile: ProfileView }) {
     ['level', profile.level],
   ] as const;
 
-  // Level is the server's own value (`1 + floor(wins / 5)`), shown as it arrives.
+  // Level is the server's own value (`1 + floor(wins / 5)`), shown as it arrives. Leave
+  // penalties follow the matches played, on the own profile only.
   return (
     <div className={styles.statsBlock}>
       <dl className={styles.stats}>
@@ -280,6 +281,9 @@ function ProfileStats({ profile }: { profile: ProfileView }) {
       </dl>
       <p className={styles.statsCaption}>
         {t('profile.stats.played', { count: profile.matches_played })}
+        {profile.penalty_points !== undefined && (
+          <> · {t('profile.stats.penalty', { count: profile.penalty_points })}</>
+        )}
       </p>
     </div>
   );

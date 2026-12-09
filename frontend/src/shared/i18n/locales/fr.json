@@ -654,7 +654,7 @@
 			"sent": "Indice envoyé",
 			"sentLabel": "Indice :",
 			"sentNumber": "Nombre :",
-			"value": "Indice : {{word}} · {{number}}",
+			"value": "Indice : {{word}} ({{number}})",
 			"guesses": "Essais restants : {{count}}"
 		},
 		"status": {
@@ -708,7 +708,8 @@
 			"exit": "Quitter le salon",
 			"returning": "Retour…",
 			"returnFailed": "Impossible de revenir au salon. Réessayez.",
-			"deadline": "Encore {{seconds}} s pour choisir. Les joueurs indécis quittent le salon."
+			"deadline": "Encore {{seconds}} s pour choisir. Les joueurs indécis quittent le salon.",
+			"autoReturn": "Retour au salon dans {{seconds}} s."
 		},
 		"errors": {
 			"invalidClue": "L'indice doit être un seul mot de 30 lettres au plus.",
@@ -789,7 +790,9 @@
 			"losses": "Défaites",
 			"level": "Niveau",
 			"played_one": "{{count}} partie jouée",
-			"played_other": "{{count}} parties jouées"
+			"played_other": "{{count}} parties jouées",
+			"penalty_one": "{{count}} point de pénalité",
+			"penalty_other": "{{count}} points de pénalité"
 		},
 		"friend": {
 			"add": "Ajouter",
