@@ -588,7 +588,6 @@
 			"removed": "Tu n'es plus membre de ce salon.",
 			"legacy": "Vous êtes encore dans un salon d'une ancienne version du jeu, qui ne peut pas être ouvert ici. Il se fermera de lui-même à la fin.",
 			"kicked": "Le propriétaire du salon vous a retiré du salon.",
-			"postGameTimeout": "Vous n'avez pas choisi à temps : vous avez quitté le salon après la partie.",
 			"insufficientPlayers": "Le salon a fermé : une équipe est restée sans un joueur nécessaire. La partie ne compte pas.",
 			"seatUnavailable": "La partie a repris avant que vous preniez une place, vous avez donc quitté le salon."
 		},
@@ -648,7 +647,7 @@
 			"placeholder": "Un seul mot",
 			"submit": "Donner l'indice",
 			"sending": "Envoi…",
-			"rule": "Un seul mot de 30 lettres au plus, sans espace.",
+			"rule": "Un seul mot de 30 lettres au plus, sans espace, chiffre ni ponctuation.",
 			"decrease": "Moins de cartes",
 			"increase": "Plus de cartes",
 			"sent": "Indice envoyé",

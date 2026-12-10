@@ -175,11 +175,12 @@ ready, then disappears. A join during the countdown stops it with a notice.
 
 1. `mockSockets.scenario('spymaster-turn')`.
 2. Verify: every card shows its team color (RED, BLUE, neutral, assassin).
-3. Give a clue: one word and a number from 1 to 9. Try two words or an empty word to
-   see validation. Type a board word in any case (for example `Ocean`): Give Clue stays
-   disabled with "This clue cannot be used because it is one of the words on the board."
-   From the console, `mockSockets.room().submitClue('<a board word>', 2)` is refused and
-   nothing changes.
+3. Give a clue: one word of letters only and a number from 1 to 9. Try two words,
+   `ice...cream`, `r2d2` or an empty word to see validation. Type an unrevealed board
+   word in any case (for example `Ocean`): Give Clue stays disabled with "This clue
+   cannot be used because it is one of the words on the board." From the console,
+   `mockSockets.room().submitClue('<an unrevealed board word>', 2)` is refused and
+   nothing changes. A revealed card's word is accepted.
 4. Expected after submit: the clue shows in the turn header; you wait while RED
    guesses. Simulate the guesses:
 
@@ -228,7 +229,8 @@ mockSockets.room().passTurn();
    Choose neither: 10 seconds after the end of the match you return to the room lobby.
 4. Others leaving the result: `mockSockets.room().returnToLobby(43)`.
 5. Shorter decision window: set `mockSockets.room().postGameMs = 15000` before the game
-   ends, then end it with `mockSockets.room().endGame('RED')`.
+   ends, then end it with `mockSockets.room().endGame('RED')`. At the deadline the mock
+   returns every undecided member to the lobby, as the server does; nobody is removed.
 
 ### Staffing pause
 
