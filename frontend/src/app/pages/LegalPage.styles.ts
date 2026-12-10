@@ -30,10 +30,10 @@ export const topLink: string =
   'transition-colors hover:text-primary-sky aria-[current=page]:text-primary-sky desktop:inline';
 
 export const logIn: string =
-  `${buttonInteraction} inline-flex h-[44px] w-[110px] shrink-0 items-center justify-center ` +
+  `${buttonInteraction} inline-flex h-[44px] min-w-[110px] shrink-0 items-center justify-center ` +
   'rounded-lg bg-primary text-[22px] leading-[22px] font-bold whitespace-nowrap text-surface ' +
   'shadow-button-primary not-disabled:hover:bg-primary-bright ' +
-  'not-disabled:hover:shadow-button-primary-hover md:h-[48px] md:w-[150px]';
+  'px-[14px] not-disabled:hover:shadow-button-primary-hover md:h-[48px] md:min-w-[150px]';
 
 // ---- Document card ----
 
@@ -78,7 +78,14 @@ export const footer: string =
 
 /** The top bar carries the document links on desktop, so the footer takes them below it. */
 export const footerLinks: string =
-  'flex flex-wrap justify-center text-lg leading-tight font-regular text-text-ink desktop:hidden';
+  'flex flex-wrap justify-center gap-x-5 gap-y-2 text-lg leading-tight font-regular ' +
+  'text-text-ink md:gap-x-0 desktop:hidden';
+
+/**
+ * The bullets between the links show only where the links fit on one line: a narrow screen
+ * wraps them, and a bullet would then hang at the end of a line.
+ */
+export const footerSeparator: string = 'hidden whitespace-pre md:inline';
 
 export const footerLink: string =
   'rounded-sm text-text-ink hover:underline aria-[current=page]:text-primary-sky';

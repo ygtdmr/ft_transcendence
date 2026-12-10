@@ -97,8 +97,9 @@ export const game = {
     'desktop:font-black desktop:text-text-ink',
   badge:
     'inline-flex h-[32px] items-center justify-center rounded-lg bg-primary-muted ' +
-    'px-[10px] text-sm leading-none font-black whitespace-nowrap text-surface uppercase ' +
+    'px-[10px] text-center text-sm leading-[1.05] font-black text-surface uppercase ' +
     'min-[400px]:min-w-[112px] min-[400px]:px-[12px] min-[400px]:text-md ' +
+    'min-[400px]:whitespace-nowrap ' +
     'md:min-w-[143px] md:text-lg ' +
     'desktop:h-[26px] desktop:min-w-[114px] desktop:rounded-[13px] desktop:text-[14px]',
   chevron:

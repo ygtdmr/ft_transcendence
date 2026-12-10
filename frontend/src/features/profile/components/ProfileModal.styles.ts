@@ -2,9 +2,9 @@
  * Class recipes for the Profile pop-up.
  *
  * Phones are the base: the design's 358px mobile card at full size, except the avatar and
- * the name, which are drawn at 80% so a username of up to 20 characters fits beside the
- * avatar. From `md:` the card is the desktop design at 80%, 608px wide, the scale the other
- * pop-ups use, so it stays a compact card over the page on tablets as well. The shared
+ * the name, which are drawn smaller so a username fits beside the avatar on one line. From
+ * `md:` the card is the desktop design at 80%, 608px wide, the scale the other pop-ups use,
+ * so it stays a compact card over the page on tablets as well. The shared
  * `Dialog` shell draws the backdrop and the close button in the top-right corner.
  */
 
@@ -14,12 +14,12 @@ export const card: string =
 
 // ---- Header ----
 
-export const header: string = 'flex items-center gap-[20px] md:gap-[19px]';
+export const header: string = 'flex items-center gap-[14px] md:gap-[19px]';
 
 export const avatarFrame: string = 'relative shrink-0';
 
 export const avatar: string =
-  'flex size-[88px] items-center justify-center overflow-hidden rounded-pill border-3 ' +
+  'flex size-[72px] items-center justify-center overflow-hidden rounded-pill border-3 ' +
   'border-primary-sky bg-accent-yellow-deep md:size-[90px]';
 
 export const avatarImage: string = 'h-full w-full object-cover';
@@ -35,7 +35,8 @@ export const identity: string =
 
 /** A long username wraps rather than being cut off: the name is what the pop-up is about. */
 export const name: string =
-  'text-4xl leading-none font-bold [overflow-wrap:anywhere] text-text-ink normal-case';
+  'text-3xl leading-none font-bold [overflow-wrap:anywhere] text-text-ink normal-case ' +
+  'md:text-4xl';
 
 export const handle: string =
   'truncate text-2xl leading-none font-regular text-text-gray md:text-lg';
@@ -120,7 +121,7 @@ export const statValue: string =
 export const skeletonHeader: string =
   'flex items-center gap-[20px] pr-[36px] md:gap-[19px] md:pr-[44px]';
 
-export const skeletonAvatar: string = 'size-[88px] shrink-0 md:size-[90px]';
+export const skeletonAvatar: string = 'size-[72px] shrink-0 md:size-[90px]';
 
 export const skeletonStat: string = 'h-[86px] rounded-[20px] md:h-[69px] md:rounded-[16px]';
 

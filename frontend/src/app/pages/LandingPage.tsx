@@ -242,33 +242,35 @@ export function LandingPage({ authMode: linkedAuthMode }: { authMode?: AuthMode 
         </main>
 
         <footer className={styles.footer}>
-          <nav aria-label={t('landing.legalNavigation')} className={styles.footerLinks}>
-            <Link to={ROUTES.privacy} className={styles.footerLink}>
-              {t('landing.privacy')}
-            </Link>
-            <span aria-hidden="true" className="whitespace-pre">
-              {'   •   '}
-            </span>
-            <Link to={ROUTES.terms} className={styles.footerLink}>
-              {t('landing.terms')}
-            </Link>
-            <span aria-hidden="true" className="whitespace-pre">
-              {'   •   '}
-            </span>
-            <a href={`#${HOW_TO_PLAY_ID}`} className={styles.footerLink}>
-              {t('landing.help')}
-            </a>
-            <span aria-hidden="true" className="whitespace-pre">
-              {'   •   '}
-            </span>
-            <a
-              href={statusPagePath(i18n.resolvedLanguage ?? i18n.language)}
-              className={styles.footerLink}
-            >
-              {t('landing.status')}
-            </a>
-          </nav>
-          <LanguageSelector size="sm" className={styles.language} />
+          <div className={styles.footerRow}>
+            <nav aria-label={t('landing.legalNavigation')} className={styles.footerLinks}>
+              <Link to={ROUTES.privacy} className={styles.footerLink}>
+                {t('landing.privacy')}
+              </Link>
+              <span aria-hidden="true" className={styles.footerSeparator}>
+                {'   •   '}
+              </span>
+              <Link to={ROUTES.terms} className={styles.footerLink}>
+                {t('landing.terms')}
+              </Link>
+              <span aria-hidden="true" className={styles.footerSeparator}>
+                {'   •   '}
+              </span>
+              <a href={`#${HOW_TO_PLAY_ID}`} className={styles.footerLink}>
+                {t('landing.help')}
+              </a>
+              <span aria-hidden="true" className={styles.footerSeparator}>
+                {'   •   '}
+              </span>
+              <a
+                href={statusPagePath(i18n.resolvedLanguage ?? i18n.language)}
+                className={styles.footerLink}
+              >
+                {t('landing.status')}
+              </a>
+            </nav>
+            <LanguageSelector size="sm" />
+          </div>
           <p className={styles.copyright}>{t('landing.copyright')}</p>
         </footer>
       </div>

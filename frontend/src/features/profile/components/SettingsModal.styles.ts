@@ -98,8 +98,8 @@ export const inputStatus = {
 };
 
 export const saveButton: string =
-  'h-[52px] w-[92px] rounded-[20px] text-2xl leading-none font-bold md:h-[45px] ' +
-  'md:w-[120px] md:rounded-[16px] md:text-[18px]';
+  'h-[52px] min-w-[92px] shrink-0 rounded-[20px] px-[14px] text-2xl leading-none font-bold ' +
+  'md:h-[45px] md:min-w-[120px] md:rounded-[16px] md:text-[18px]';
 
 /** The read-only email: muted, and no hover or focus change beyond the focus ring. */
 export const inputReadOnly: string = 'border-border bg-surface-muted text-text-slate';

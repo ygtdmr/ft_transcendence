@@ -29,9 +29,10 @@ export const headerTone: Record<Team, string> = {
   BLUE: 'bg-primary',
 };
 
+/** The side padding leaves the card its width when the host's Kick button sits beside it. */
 export const list: string =
   'flex flex-col gap-[6px] p-2 md:gap-[12px] md:p-[14px] desktop:gap-[14px] ' +
-  'desktop:px-[27px] desktop:pt-[21px] desktop:pb-[25px]';
+  'desktop:px-[16px] desktop:pt-[21px] desktop:pb-[25px]';
 
 // ---- Player card ----
 
@@ -85,20 +86,29 @@ export const hostBadge: string =
   'md:h-[28px] md:px-[14px] md:text-md desktop:h-[28px] desktop:w-[58px] ' +
   'desktop:rounded-[14px] desktop:px-0';
 
+/** On phones the badge takes only the width it has, so it never runs under the Ready badge. */
 export const roleBadge: string =
-  'inline-flex h-[24px] max-w-full min-w-[112px] items-center gap-[6px] rounded-[12px] ' +
+  'inline-flex h-[24px] max-w-full min-w-0 items-center gap-[6px] rounded-[12px] ' +
   'bg-surface-muted pr-[12px] pl-[8px] text-md leading-none font-bold text-text-ink ' +
   'md:h-[30px] md:min-w-[140px] md:rounded-[15px] md:pl-[10px] md:text-lg ' +
   'desktop:h-[28px] desktop:min-w-[124px] desktop:rounded-[14px] desktop:text-[16px]';
 
-export const roleIcon: string = 'text-[12px] md:text-[15px] desktop:text-[14px]';
+export const roleIcon: string = 'shrink-0 text-[12px] md:text-[15px] desktop:text-[14px]';
+
+export const roleLabel: string = 'min-w-0 truncate';
 
 export const readyBadge: string =
   'inline-flex h-[32px] shrink-0 items-center gap-[6px] rounded-[16px] pr-[12px] ' +
-  'pl-[7px] text-lg leading-none font-bold md:h-[44px] md:gap-[7px] md:rounded-[22px] ' +
+  'pl-[7px] text-lg leading-none font-bold max-[419px]:px-[7px] md:h-[44px] md:gap-[7px] md:rounded-[22px] ' +
   'md:pr-[16px] md:pl-[9px] md:text-xl desktop:h-[34px] desktop:min-w-[98px] ' +
   'desktop:gap-[6px] desktop:rounded-[18px] desktop:pr-[13px] desktop:pl-[8px] ' +
   'desktop:text-[16px]';
+
+/**
+ * On narrow phones the badge keeps only its mark (a check or a timer, never color alone) so
+ * the name keeps its width; the card's accessible name and the badge's title still say it.
+ */
+export const readyLabel: string = 'max-[419px]:hidden';
 
 export const readyTone = {
   ready: 'bg-success-deep text-surface',
@@ -129,13 +139,16 @@ export const emptyLabel: string =
 
 // ---- Kick (the host only) ----
 
-/** Holds a card or chip and, for the host, the Kick button beside it. */
-export const kickable: string = 'relative min-w-0';
+/**
+ * Holds a card or chip and, for the host, the Kick button beside it. Kick sits next to the
+ * card rather than on its corner, so it never covers a name, a badge or the card's edge.
+ */
+export const kickable: string = 'flex min-w-0 max-w-full items-center gap-[8px]';
 
-/** A small round coral control on the card's corner, apart from the card's own press. */
+/** A small round coral control, apart from the card's own press. */
 export const kickSize: string = 'size-[30px] text-[13px]';
 
-export const kick: string = 'absolute -top-[6px] -right-[6px] z-10 bg-surface shadow-button-muted';
+export const kick: string = 'shrink-0 bg-surface shadow-button-muted';
 
 // ---- Unseated members ----
 
