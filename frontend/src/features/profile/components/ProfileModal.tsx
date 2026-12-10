@@ -1,20 +1,17 @@
-import { useEffect, useId, useRef, useState } from 'react';
-import type { ReactNode, RefObject } from 'react';
+import { useId } from 'react';
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import type { Relationship, Room } from '@shared/types';
+import type { Relationship } from '@shared/types';
 import { AvatarImage, Button, Dialog, Icon, Skeleton } from '@shared/ui';
 import { cn } from '@shared/utils';
 
 import { useProfile } from '../hooks/useProfile';
 import type { ProfileView } from '../hooks/useProfile';
-import { useReportUser } from '../hooks/useReportUser';
 import * as styles from './ProfileModal.styles';
-import { ReportView } from './ReportView';
 
 /** A social action on the profile's player, while it is on its way. */
-export type FriendshipChange =
-  'REQUEST' | 'CANCEL' | 'ACCEPT' | 'DECLINE' | 'REMOVE' | 'BLOCK' | 'UNBLOCK';
+export type FriendshipChange = 'REQUEST' | 'CANCEL' | 'ACCEPT' | 'DECLINE' | 'REMOVE';
 
 /**
  * The relationship between the signed-in user and the profile's player, as the app layer
@@ -32,8 +29,6 @@ export interface FriendshipControl {
   decline: () => void;
   cancel: () => void;
   remove: () => void;
-  block: () => void;
-  unblock: () => void;
   retry: () => void;
 }
 
@@ -43,8 +38,6 @@ export interface ProfileModalProps {
   onClose: () => void;
   /** Another player's profile only. */
   friendship?: FriendshipControl | undefined;
-  /** The room the signed-in user is in now, from its live snapshot; `null` outside one. */
-  room: Room | null;
   /** The Room Owner's Kick for a member of their room; absent for everyone else. */
   onKick?: (() => void) | undefined;
   /** The own profile's GAME HISTORY. */
@@ -62,12 +55,8 @@ export interface ProfileModalProps {
  * What the actions offer is derived from the live friend list, and the server decides every
  * action again when it is sent.
  *
- * Another player's profile also offers BLOCK USER (or UNBLOCK USER) and REPORT at its foot.
- * A block ends private contact both ways: the friendship and requests go away until it is
- * lifted. The report form takes the
- * profile's place inside the same pop-up, and Close steps back from it to the profile. It
- * is never offered on the user's own profile. For the Room Owner, a member of their room's
- * profile also offers REMOVE FROM ROOM there, which asks the room to confirm the kick.
+ * For the Room Owner, a member of their room's profile also offers REMOVE FROM ROOM at its
+ * foot, which asks the room to confirm the kick.
  *
  * It is mounted once per user (`key`), so while one player's profile loads nothing of the
  * previous one can show.
@@ -77,48 +66,21 @@ export function ProfileModal({
   isSelf,
   onClose,
   friendship,
-  room,
   onKick,
   history,
 }: ProfileModalProps) {
   const { t } = useTranslation();
   const titleId = useId();
   const { profile, status, retry } = useProfile(userId, isSelf);
-  const [view, setView] = useState<'PROFILE' | 'REPORT'>('PROFILE');
-  // Only a room this player is in too gives the report its room context.
-  const reportRoomId = room && room.players.some((p) => p.user_id === userId) ? room.room_id : null;
-  const report = useReportUser(userId, reportRoomId);
-  const reportSending = report.state.status === 'SENDING';
-  const titleRef = useRef<HTMLHeadingElement>(null);
-  const reportRef = useRef<HTMLButtonElement>(null);
-
-  // A view swap replaces the focused control: the report's heading takes focus, and
-  // coming back to the profile returns it to REPORT.
-  const previousView = useRef(view);
-  useEffect(() => {
-    if (previousView.current === view) return;
-    previousView.current = view;
-    (view === 'REPORT' ? titleRef : reportRef).current?.focus();
-  }, [view]);
 
   return (
     <Dialog
       labelledBy={titleId}
-      closeLabel={t(view === 'REPORT' ? 'profile.report.back' : 'profile.close')}
-      onClose={view === 'REPORT' ? () => setView('PROFILE') : onClose}
-      closable={!reportSending}
+      closeLabel={t('profile.close')}
+      onClose={onClose}
       className={styles.card}
     >
-      {view === 'REPORT' && profile ? (
-        <ReportView
-          username={profile.username}
-          state={report.state}
-          onSubmit={(reason, details) => void report.submit(reason, details)}
-          onBack={() => setView('PROFILE')}
-          titleId={titleId}
-          titleRef={titleRef}
-        />
-      ) : status === 'READY' && profile ? (
+      {status === 'READY' && profile ? (
         <>
           <ProfileHeader profile={profile} titleId={titleId} />
           {!isSelf && friendship && <ProfileActions profile={profile} friendship={friendship} />}
@@ -129,23 +91,13 @@ export function ProfileModal({
               theme="link"
               variant="muted"
               icon="kick"
-              sizeClassName={styles.report}
+              sizeClassName={styles.footAction}
               onClick={onKick}
               aria-haspopup="dialog"
-              className={styles.reportPlacement}
+              className={styles.footActionPlacement}
             >
               {t('room.kick.fromProfile')}
             </Button>
-          )}
-          {!isSelf && friendship && <BlockButton friendship={friendship} />}
-          {!isSelf && (
-            <ReportButton
-              buttonRef={reportRef}
-              reported={
-                report.state.status === 'SENT' || report.state.status === 'ALREADY_REPORTED'
-              }
-              onReport={() => setView('REPORT')}
-            />
           )}
         </>
       ) : status === 'LOADING' ? (
@@ -190,72 +142,6 @@ function ProfileHeader({ profile, titleId }: { profile: ProfileView; titleId: st
         </p>
       </div>
     </div>
-  );
-}
-
-/**
- * BLOCK USER, or UNBLOCK USER for a player the user blocks, at the foot of the profile
- * beside Report. Shown once the relationship is known, and held while a change is on its
- * way.
- */
-function BlockButton({ friendship }: { friendship: FriendshipControl }) {
-  const { t } = useTranslation();
-  if (friendship.status !== 'READY' || !friendship.relationship) return null;
-  const blocked = friendship.relationship === 'BLOCKED';
-  const busy = friendship.change !== null;
-  const working = friendship.change === 'BLOCK' || friendship.change === 'UNBLOCK';
-  return (
-    <Button
-      theme="link"
-      variant="muted"
-      icon="block"
-      sizeClassName={styles.report}
-      onClick={() => {
-        if (busy) return;
-        if (blocked) friendship.unblock();
-        else friendship.block();
-      }}
-      aria-disabled={busy || undefined}
-      aria-busy={working || undefined}
-      className={styles.reportPlacement}
-    >
-      {t(
-        working
-          ? blocked
-            ? 'profile.block.unblocking'
-            : 'profile.block.blocking'
-          : blocked
-            ? 'profile.block.unblock'
-            : 'profile.block.block',
-      )}
-    </Button>
-  );
-}
-
-/** REPORT at the foot of another player's profile; Reported once the server has it. */
-function ReportButton({
-  buttonRef,
-  reported,
-  onReport,
-}: {
-  buttonRef: RefObject<HTMLButtonElement | null>;
-  reported: boolean;
-  onReport: () => void;
-}) {
-  const { t } = useTranslation();
-  return (
-    <Button
-      ref={buttonRef}
-      theme="link"
-      variant="muted"
-      icon={reported ? 'check' : 'flag'}
-      sizeClassName={styles.report}
-      onClick={() => !reported && onReport()}
-      aria-disabled={reported || undefined}
-      className={styles.reportPlacement}
-    >
-      {t(reported ? 'profile.report.reported' : 'profile.report.action')}
-    </Button>
   );
 }
 
@@ -305,14 +191,12 @@ function ProfileActions({
       ? { tone: 'error', text: t('profile.friend.loadFailed'), onRetry: friendship.retry }
       : friendship.failure
         ? { tone: 'error', text: t(friendship.failure) }
-        : relationship === 'BLOCKED'
-          ? { tone: 'neutral', text: t('profile.block.hint', { username: profile.username }) }
-          : relationship === 'REQUEST_RECEIVED'
-            ? {
-                tone: 'neutral',
-                text: t('profile.friend.received', { username: profile.username }),
-              }
-            : null;
+        : relationship === 'REQUEST_RECEIVED'
+          ? {
+              tone: 'neutral',
+              text: t('profile.friend.received', { username: profile.username }),
+            }
+          : null;
 
   return (
     <div className={styles.actions}>
@@ -331,7 +215,7 @@ function ProfileActions({
 /**
  * The friend action for the relationship: Add Friend; Request Sent, held, with Cancel
  * Request while a request waits for the other player; Accept and Decline for a request they sent; Remove Friend for
- * a friend. A blocked player gets none — Unblock sits at the foot.
+ * a friend.
  */
 function FriendButtons({
   friendship,

@@ -71,15 +71,13 @@ func wantVerdict(t *testing.T, handler http.Handler, first, second int64, want s
 //
 // Expected output:
 //
-//   - Active friends are true, in both directions.
-//   - No friendship, a block in either direction, a deleting user and an
-//     unknown user all give the identical false body.
-//   - The next verdict follows a block and an unblock at once.
-//   - Both blocks must be lifted before the verdict returns to true.
+//   - Friends are true, in both directions.
+//   - No friendship, a deleting user and an unknown user all give the
+//     identical false body.
 func TestFriendshipVerdictPostgres(t *testing.T) {
 	pool := schemaPool(t)
 	seedProfiles(t, pool, 1, 2, 3, 4, 5)
-	social := blockHandler(t, pool)
+	social := socialHandler(t, pool)
 	handler := verdictHandler(userpostgres.NewFriendshipVerdicts(testORM(pool)))
 
 	befriend(t, social, 1, 2)
@@ -88,39 +86,10 @@ func TestFriendshipVerdictPostgres(t *testing.T) {
 	wantVerdict(t, handler, 1, 3, verdictFalse)
 	wantVerdict(t, handler, 1, 404, verdictFalse)
 
-	mustBlock(t, social, 1, 2)
-	wantVerdict(t, handler, 1, 2, verdictFalse)
-	mustUnblock(t, social, 1, 2)
-	wantVerdict(t, handler, 1, 2, verdictTrue)
-
-	mustBlock(t, social, 2, 1)
-	wantVerdict(t, handler, 1, 2, verdictFalse)
-	mustBlock(t, social, 1, 2)
-	mustUnblock(t, social, 2, 1)
-	wantVerdict(t, handler, 1, 2, verdictFalse)
-	mustUnblock(t, social, 1, 2)
-	wantVerdict(t, handler, 1, 2, verdictTrue)
-
 	befriend(t, social, 4, 5)
 	wantVerdict(t, handler, 4, 5, verdictTrue)
 	mustExec(t, pool, `INSERT INTO deletion_operations (operation_id, user_id) VALUES ('3f9b2c71-5d4e-4a86-9c1b-7e2a6d0f8b53', 5)`)
 	wantVerdict(t, handler, 4, 5, verdictFalse)
-}
-
-// TestFriendshipVerdictChecksBlocksDirectly checks that the stored flag is not
-// trusted alone.
-//
-// Expected output: an active row beside a block row is still false.
-func TestFriendshipVerdictChecksBlocksDirectly(t *testing.T) {
-	pool := schemaPool(t)
-	seedProfiles(t, pool, 1, 2)
-	social := blockHandler(t, pool)
-	handler := verdictHandler(userpostgres.NewFriendshipVerdicts(testORM(pool)))
-
-	befriend(t, social, 1, 2)
-	mustBlock(t, social, 2, 1)
-	mustExec(t, pool, `UPDATE friendships SET active = true`)
-	wantVerdict(t, handler, 1, 2, verdictFalse)
 }
 
 // TestFriendshipVerdictAccessPostgres checks who can read the verdict.
@@ -158,7 +127,7 @@ func TestFriendshipVerdictAccessPostgres(t *testing.T) {
 	public := httptest.NewRecorder()
 	request := httptest.NewRequest(http.MethodGet, path, nil)
 	request.Header.Set("Authorization", "Bearer "+verdictCredential)
-	blockHandler(t, pool).ServeHTTP(public, request)
+	socialHandler(t, pool).ServeHTTP(public, request)
 	if public.Code != http.StatusNotFound {
 		t.Fatalf("public listener = %d %s, want 404", public.Code, public.Body)
 	}

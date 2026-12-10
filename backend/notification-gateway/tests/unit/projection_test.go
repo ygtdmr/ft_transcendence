@@ -149,7 +149,7 @@ func TestDeclinedAndCancelledRequestsCarryNoFriend(t *testing.T) {
 // Expected output: each of the two users is told the other one's id; the frame
 // carries nothing that says who ended the friendship or why.
 func TestFriendRemovedNamesTheOtherUserAndNeverTheCause(t *testing.T) {
-	delivery := project(t, "friend.removed", `{"user_low":42,"user_high":45,"blocked_by":45}`)
+	delivery := project(t, "friend.removed", `{"user_low":42,"user_high":45,"removed_by":45}`)
 	if len(delivery.Frames) != 2 {
 		t.Fatalf("%d frames, want 2", len(delivery.Frames))
 	}
@@ -166,50 +166,12 @@ func TestFriendRemovedNamesTheOtherUserAndNeverTheCause(t *testing.T) {
 	}
 }
 
-// TestFriendRestoredShowsEachUserTheOtherAsFriend
-//
-// Expected output: each user gets friend = the other, without presence.
-func TestFriendRestoredShowsEachUserTheOtherAsFriend(t *testing.T) {
-	delivery := project(t, "friend.restored", `{"users":[{"user_id":42,"username":"a","avatar_url":"/a/42.svg"},{"user_id":45,"username":"b","avatar_url":"/a/45.svg"}]}`)
-	for user, friend := range map[int64]float64{42: 45, 45: 42} {
-		payload := payloadOf(t, frameFor(t, delivery, user))
-		got, _ := payload["friend"].(map[string]any)
-		if len(payload) != 1 || got["user_id"] != friend || len(got) != 3 {
-			t.Fatalf("payload for %d = %v", user, payload)
-		}
-	}
-}
-
-// TestProfileUpdateGoesToTheNamedRecipientsOnly
-//
-// Expected output: one frame per distinct recipient, duplicates collapsed; the
-// socket payload is user_id, username, avatar_url and never the recipient list;
-// an empty list delivers nothing.
-func TestProfileUpdateGoesToTheNamedRecipientsOnly(t *testing.T) {
-	delivery := project(t, "user.profile.updated", `{"user_id":42,"username":"player_one_updated","avatar_url":"/a/42.svg","recipient_user_ids":[42,7,9,7]}`)
-	if len(delivery.Frames) != 3 {
-		t.Fatalf("%d frames, want 3 (42, 7, 9)", len(delivery.Frames))
-	}
-	for _, frame := range delivery.Frames {
-		payload := payloadOf(t, decode(t, frame.Message))
-		if len(payload) != 3 || payload["username"] != "player_one_updated" {
-			t.Fatalf("payload = %v", payload)
-		}
-		if strings.Contains(string(frame.Message), "recipient") {
-			t.Fatalf("the recipient list reached a socket: %s", frame.Message)
-		}
-	}
-	if empty := project(t, "user.profile.updated", `{"user_id":42,"username":"x","avatar_url":"/a","recipient_user_ids":[]}`); len(empty.Frames) != 0 {
-		t.Fatalf("empty recipient list produced %d frames", len(empty.Frames))
-	}
-}
-
 // TestOnlyContractEventsAreBound
 //
-// Expected output: the gateway binds exactly the five types User Service
-// writes and none that could name a block.
+// Expected output: the gateway binds exactly the four types User Service
+// writes.
 func TestOnlyContractEventsAreBound(t *testing.T) {
-	want := map[string]bool{"user.profile.updated": true, "friend.request.received": true, "friend.request.resolved": true, "friend.removed": true, "friend.restored": true}
+	want := map[string]bool{"user.profile.updated": true, "friend.request.received": true, "friend.request.resolved": true, "friend.removed": true}
 	if len(events.RoutingKeys) != len(want) {
 		t.Fatalf("RoutingKeys = %v", events.RoutingKeys)
 	}
@@ -242,8 +204,7 @@ func TestMalformedEventsAreRefused(t *testing.T) {
 		"accepted with the wrong users":  envelope("e", "friend.request.resolved", at, `{"request_id":1,"from_user_id":1,"to_user_id":2,"status":"ACCEPTED","from_user":{"user_id":2},"to_user":{"user_id":1}}`),
 		"removed with an unordered pair": envelope("e", "friend.removed", at, `{"user_low":5,"user_high":2}`),
 		"removed with a single user":     envelope("e", "friend.removed", at, `{"user_low":2,"user_high":2}`),
-		"restored with one user":         envelope("e", "friend.restored", at, `{"users":[{"user_id":1}]}`),
-		"restored with the same user":    envelope("e", "friend.restored", at, `{"users":[{"user_id":1},{"user_id":1}]}`),
+		"friend.restored is unknown":     envelope("e", "friend.restored", at, `{"users":[{"user_id":1},{"user_id":2}]}`),
 		"profile without a username":     envelope("e", "user.profile.updated", at, `{"user_id":1,"username":"","avatar_url":"/a","recipient_user_ids":[1]}`),
 		"profile with a bad recipient":   envelope("e", "user.profile.updated", at, `{"user_id":1,"username":"x","avatar_url":"/a","recipient_user_ids":[1,-4]}`),
 	}

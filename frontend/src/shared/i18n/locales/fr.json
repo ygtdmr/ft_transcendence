@@ -838,46 +838,6 @@
 				"PLAYER_FORFEIT": "Abandon"
 			},
 			"scoreLabel": "Score final : votre équipe {{own}}, l'autre équipe {{other}}"
-		},
-		"report": {
-			"action": "Signaler le joueur",
-			"reported": "Signalé",
-			"back": "Retour au profil",
-			"title": "Signaler {{username}}",
-			"subtitle": "Dites-nous ce qui s'est passé. Le joueur ne saura pas qui l'a signalé.",
-			"reasonLabel": "Motif",
-			"reasonHint": "Choisissez un motif pour continuer.",
-			"reason": {
-				"HARASSMENT": "Harcèlement ou insultes",
-				"CHEATING": "Triche",
-				"OFFENSIVE_USERNAME": "Nom d'utilisateur offensant",
-				"SPAM": "Spam",
-				"OTHER": "Autre chose"
-			},
-			"detailsLabel": "Détails (facultatif)",
-			"detailsPlaceholder": "Que s'est-il passé, et quand ?",
-			"detailsCount": "{{count}} / {{max}}",
-			"cancel": "Annuler",
-			"submit": "Envoyer le signalement",
-			"sending": "Envoi…",
-			"done": "Terminé",
-			"outcome": {
-				"SENT": "Merci. Votre signalement concernant {{username}} a été envoyé pour examen.",
-				"ALREADY_REPORTED": "Vous avez déjà signalé {{username}} récemment. Votre signalement précédent est en cours d'examen."
-			},
-			"error": {
-				"NOT_FOUND": "Le compte de {{username}} n'existe plus.",
-				"RATE_LIMITED": "Trop de signalements. Patientez un instant, puis réessayez.",
-				"INVALID": "Le signalement n'a pas été accepté. Vérifiez le motif et les détails.",
-				"FAILED": "Le signalement n'a pas pu être envoyé. Réessayez."
-			}
-		},
-		"block": {
-			"block": "Bloquer l'utilisateur",
-			"blocking": "Blocage…",
-			"unblock": "Débloquer l'utilisateur",
-			"unblocking": "Déblocage…",
-			"hint": "Vous avez bloqué {{username}}. Vous ne pouvez pas devenir amis tant que vous ne le débloquez pas."
 		}
 	},
 	"settings": {
@@ -1008,8 +968,7 @@
 			"adding": "Envoi…",
 			"addLabel": "Envoyer une demande d'ami à {{username}}",
 			"more": "Afficher plus",
-			"loadingMore": "Chargement…",
-			"blocked": "Bloqué"
+			"loadingMore": "Chargement…"
 		},
 		"requests": {
 			"incomingTitle_one": "{{count}} demande d'ami",
@@ -1030,16 +989,12 @@
 			"cancelLabel": "Annuler votre demande d'ami à {{username}}"
 		},
 		"errors": {
-			"blocked": "Vous ne pouvez pas envoyer de demande d'ami à cet utilisateur.",
-			"cannotAccept": "Vous ne pouvez pas accepter cette demande.",
 			"notFound": "Ce joueur n'existe plus.",
 			"requestGone": "Cette demande n'est plus en attente.",
 			"REQUEST": "La demande d'ami n'a pas pu être envoyée. Réessayez.",
 			"ACCEPT": "La demande n'a pas pu être acceptée. Réessayez.",
 			"DECLINE": "La demande n'a pas pu être refusée. Réessayez.",
 			"REMOVE": "Cet ami n'a pas pu être retiré. Réessayez.",
-			"BLOCK": "Cet utilisateur n'a pas pu être bloqué. Réessayez.",
-			"UNBLOCK": "Cet utilisateur n'a pas pu être débloqué. Réessayez.",
 			"CANCEL": "La demande n'a pas pu être annulée. Réessayez."
 		}
 	}

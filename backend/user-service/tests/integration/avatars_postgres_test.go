@@ -46,7 +46,6 @@ func avatarHandler(t *testing.T, pool *pgxpool.Pool, dir string) http.Handler {
 		controller.NewAvatars(avatars, fakeSessions{}),
 		controller.NewAvatarFiles(files),
 		controller.NewFriendRequests(service.NewFriendRequests(userpostgres.NewFriendRequests(testORM(pool)), urls, service.NoPresence{}), fakeSessions{}),
-		controller.NewBlocks(service.NewBlocks(userpostgres.NewBlocks(testORM(pool)), urls), fakeSessions{}),
 		controller.NewFriends(service.NewFriends(userpostgres.NewFriends(testORM(pool)), urls, service.NoPresence{}), fakeSessions{}),
 	).Handler
 }
@@ -193,8 +192,8 @@ func TestAvatarLifecyclePostgres(t *testing.T) {
 //
 // Expected output:
 //
-//   - Recipients are the user, active friends and pending request peers, sorted.
-//   - A blocked friend and a stranger are not recipients.
+//   - Recipients are the user, friends and pending request peers, sorted.
+//   - A stranger is not a recipient.
 //   - The friend list shows the new avatar.
 func TestAvatarVisibleAndRecipientsPostgres(t *testing.T) {
 	pool := schemaPool(t)
@@ -203,8 +202,6 @@ func TestAvatarVisibleAndRecipientsPostgres(t *testing.T) {
 	befriend(t, handler, 1, 2)
 	mustSend(t, handler, 3, 1)
 	mustSend(t, handler, 1, 4)
-	befriend(t, handler, 1, 5)
-	mustBlock(t, handler, 5, 1)
 
 	url := mustUpload(t, handler, 1, 30)
 	events := profileEvents(t, pool)

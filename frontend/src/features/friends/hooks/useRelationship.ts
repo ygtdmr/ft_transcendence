@@ -45,8 +45,6 @@ export function useRelationship(userId: number) {
         ]);
         if (!mounted.current) return;
         useFriendsStore.getState().setFriends(list.friends, list.friendCount);
-        // What the server says about the user's own block replaces what this session knew.
-        useFriendsStore.getState().setBlocked(userId, answer.relationship === 'BLOCKED');
         setReported(answer);
         setStatus('READY');
       } catch {
@@ -87,8 +85,6 @@ export function useRelationship(userId: number) {
       if (requestId !== null) void actions.cancel(userId, requestId);
     }, [actions, requestId, userId]),
     remove: useCallback(() => void actions.remove(userId), [actions, userId]),
-    block: useCallback(() => void actions.block(userId), [actions, userId]),
-    unblock: useCallback(() => void actions.unblock(userId), [actions, userId]),
     retry: useCallback(() => void load(), [load]),
   };
 }

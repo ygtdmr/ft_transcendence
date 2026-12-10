@@ -838,46 +838,6 @@
 				"PLAYER_FORFEIT": "Forfeit"
 			},
 			"scoreLabel": "Final score: your team {{own}}, the other team {{other}}"
-		},
-		"report": {
-			"action": "Report player",
-			"reported": "Reported",
-			"back": "Back to profile",
-			"title": "Report {{username}}",
-			"subtitle": "Tell us what happened. The player won't know who reported them.",
-			"reasonLabel": "Reason",
-			"reasonHint": "Choose a reason to continue.",
-			"reason": {
-				"HARASSMENT": "Harassment or abuse",
-				"CHEATING": "Cheating",
-				"OFFENSIVE_USERNAME": "Offensive username",
-				"SPAM": "Spam",
-				"OTHER": "Something else"
-			},
-			"detailsLabel": "Details (optional)",
-			"detailsPlaceholder": "What happened, and when?",
-			"detailsCount": "{{count}} / {{max}}",
-			"cancel": "Cancel",
-			"submit": "Submit report",
-			"sending": "Sending…",
-			"done": "Done",
-			"outcome": {
-				"SENT": "Thanks. Your report about {{username}} was sent for review.",
-				"ALREADY_REPORTED": "You already reported {{username}} recently. Your earlier report is being reviewed."
-			},
-			"error": {
-				"NOT_FOUND": "{{username}}'s account no longer exists.",
-				"RATE_LIMITED": "Too many reports. Wait a moment, then try again.",
-				"INVALID": "The report couldn't be accepted. Check the reason and details.",
-				"FAILED": "The report couldn't be sent. Try again."
-			}
-		},
-		"block": {
-			"block": "Block User",
-			"blocking": "Blocking…",
-			"unblock": "Unblock User",
-			"unblocking": "Unblocking…",
-			"hint": "You blocked {{username}}. You can't befriend each other until you unblock them."
 		}
 	},
 	"settings": {
@@ -1008,8 +968,7 @@
 			"adding": "Sending…",
 			"addLabel": "Send {{username}} a friend request",
 			"more": "Show more",
-			"loadingMore": "Loading…",
-			"blocked": "Blocked"
+			"loadingMore": "Loading…"
 		},
 		"requests": {
 			"incomingTitle_one": "{{count}} friend request",
@@ -1030,16 +989,12 @@
 			"cancelLabel": "Cancel your friend request to {{username}}"
 		},
 		"errors": {
-			"blocked": "You cannot send a friend request to this user.",
-			"cannotAccept": "You can't accept this request.",
 			"notFound": "This player no longer exists.",
 			"requestGone": "This request is no longer pending.",
 			"REQUEST": "Couldn't send the friend request. Try again.",
 			"ACCEPT": "Couldn't accept the request. Try again.",
 			"DECLINE": "Couldn't decline the request. Try again.",
 			"REMOVE": "Couldn't remove this friend. Try again.",
-			"BLOCK": "Couldn't block this user. Try again.",
-			"UNBLOCK": "Couldn't unblock this user. Try again.",
 			"CANCEL": "Couldn't cancel the request. Try again."
 		}
 	}

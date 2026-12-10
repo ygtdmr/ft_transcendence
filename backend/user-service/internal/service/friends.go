@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"strconv"
 )
 
 // Friend list paging limits from the public contract.
@@ -24,7 +25,7 @@ type StoredFriendPage struct {
 // FriendStore reads and removes active friendships.
 type FriendStore interface {
 	// FriendPage returns one page ordered case-insensitively by username, then
-	// user_id. Suspended friendships and users being deleted are not included.
+	// user_id. Users being deleted are not included.
 	FriendPage(ctx context.Context, userID int64, limit, offset int) (StoredFriendPage, error)
 	// RemoveFriendship deletes the pair's active friendship and records event
 	// in the same transaction. It returns ErrNotFriends when none exists.
@@ -93,7 +94,7 @@ func (s *Friends) List(ctx context.Context, userID int64, limit, offset int) (Fr
 // Errors:
 //
 //   - *ValidationError: friendID is not positive.
-//   - ErrNotFriends: no active friendship exists, including one suspended by a block.
+//   - ErrNotFriends: no friendship exists.
 //   - ErrUnavailable or other database errors.
 func (s *Friends) Remove(ctx context.Context, userID, friendID int64) error {
 	if friendID <= 0 {
@@ -108,4 +109,15 @@ func friendRemovedEvent(first, second int64) OutboxEvent {
 	return friendshipEvent(first, second, EventFriendRemoved, map[string]any{
 		"user_low": min(first, second), "user_high": max(first, second),
 	})
+}
+
+// friendshipEvent identifies the unordered pair, so every change to one
+// friendship publishes in order.
+func friendshipEvent(first, second int64, eventType string, payload map[string]any) OutboxEvent {
+	return OutboxEvent{
+		AggregateType: "friendship",
+		AggregateID:   strconv.FormatInt(min(first, second), 10) + ":" + strconv.FormatInt(max(first, second), 10),
+		EventType:     eventType,
+		Payload:       payload,
+	}
 }

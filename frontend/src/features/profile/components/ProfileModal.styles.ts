@@ -82,12 +82,12 @@ export const hintAction: string =
   'ml-1 rounded-sm font-bold text-primary-sky underline-offset-2 hover:text-primary ' +
   'hover:underline';
 
-/** Report Player: a quiet link at the foot of another player's profile. */
-export const report: string =
+/** Remove from Room: a quiet link at the foot of a room member's profile. */
+export const footAction: string =
   'gap-[8px] text-md leading-[22px] font-bold md:text-sm md:leading-[18px]';
 
 /** Muted at rest, it turns red on hover, as the serious step it is. */
-export const reportPlacement: string = 'mx-auto not-aria-disabled:hover:text-accent-red';
+export const footActionPlacement: string = 'mx-auto not-aria-disabled:hover:text-accent-red';
 
 // ---- Stats ----
 

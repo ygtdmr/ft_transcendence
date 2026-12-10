@@ -70,39 +70,6 @@ func assertLimited(t *testing.T, recorder *httptest.ResponseRecorder, message st
 	}
 }
 
-// TestReportRateLimit checks the per-user report limit.
-//
-// Expected output:
-//
-//   - The third report of one user within the window is 429 RATE_LIMITED and
-//     never reaches the store, even with a malformed body.
-//   - Another user keeps their own allowance; a missing session is still 401.
-func TestReportRateLimit(t *testing.T) {
-	gin.SetMode(gin.TestMode)
-	store := &reportStoreStub{}
-	engine := gin.New()
-	controller.NewReports(service.NewReports(store, time.Nanosecond), twoUserSessions{}).
-		WithRateLimit(hourLimiter(t, 2)).RegisterRoutes(engine)
-	const message = "Too many reports; try again later."
-
-	for i, target := range []string{"44", "45"} {
-		if recorder := serve(engine, http.MethodPost, "/api/v1/users/"+target+"/reports", `{"reason":"SPAM"}`, "alice"); recorder.Code != http.StatusCreated {
-			t.Fatalf("report %d = %d %s", i, recorder.Code, recorder.Body.String())
-		}
-	}
-	assertLimited(t, serve(engine, http.MethodPost, "/api/v1/users/46/reports", `{"reason":"SPAM"}`, "alice"), message)
-	assertLimited(t, serve(engine, http.MethodPost, "/api/v1/users/46/reports", `{`, "alice"), message)
-	if store.calls != 2 {
-		t.Fatalf("store saw %d reports, want 2", store.calls)
-	}
-	if recorder := serve(engine, http.MethodPost, "/api/v1/users/46/reports", `{"reason":"SPAM"}`, "bob"); recorder.Code != http.StatusCreated {
-		t.Fatalf("another user = %d", recorder.Code)
-	}
-	if recorder := serve(engine, http.MethodPost, "/api/v1/users/46/reports", `{"reason":"SPAM"}`, ""); recorder.Code != http.StatusUnauthorized {
-		t.Fatalf("no session = %d", recorder.Code)
-	}
-}
-
 // TestAccountDeletionRateLimit checks the per-user deletion limit.
 //
 // Expected output:

@@ -1,7 +1,6 @@
 /**
  * The social actions on other users — send a friend request or cancel it, accept or
- * decline one,
- * remove a friend, block and unblock — with their in-flight state and failures per user.
+ * decline one, remove a friend — with their in-flight state and failures per user.
  *
  * Each answer updates the shared friends store, so every list and profile that reads it
  * agrees at once; the social events the other user's side causes arrive on the notification
@@ -17,19 +16,16 @@ import { ApiError } from '@shared/api';
 
 import {
   acceptFriendRequest,
-  blockUser,
   cancelFriendRequest,
   declineFriendRequest,
   listAllFriends,
   removeFriend,
   sendFriendRequest,
-  unblockUser,
 } from '../api';
 import { useFriendsStore } from '../store/friendsStore';
 import { refreshFriendRequests } from './useFriendRequests';
 
-export type SocialAction =
-  'REQUEST' | 'CANCEL' | 'ACCEPT' | 'DECLINE' | 'REMOVE' | 'BLOCK' | 'UNBLOCK';
+export type SocialAction = 'REQUEST' | 'CANCEL' | 'ACCEPT' | 'DECLINE' | 'REMOVE';
 
 const codeOf = (cause: unknown): string | null => (cause instanceof ApiError ? cause.code : null);
 
@@ -44,8 +40,6 @@ const resync = () => Promise.allSettled([refreshFriends(), refreshFriendRequests
 /** The translation key for a refusal that is news to the user, or `null` for a stale list. */
 function failureFor(action: SocialAction, code: string | null): string | null {
   switch (code) {
-    case 'RELATIONSHIP_BLOCKED':
-      return action === 'ACCEPT' ? 'friends.errors.cannotAccept' : 'friends.errors.blocked';
     case 'USER_NOT_FOUND':
       return 'friends.errors.notFound';
     case 'ALREADY_FRIENDS':
@@ -148,30 +142,6 @@ export function useSocialActions() {
             // Removed now, or already gone: either way it is not a friendship any more.
             store().removeFriend(userId);
           }
-        }),
-      [run],
-    ),
-    block: useCallback(
-      (userId: number) =>
-        run(userId, 'BLOCK', async () => {
-          await blockUser(userId);
-          const { incoming, outgoing } = store();
-          // The server cancelled every request between the two and suspended the friendship.
-          [...incoming, ...outgoing]
-            .filter((r) => r.from_user.user_id === userId || r.to_user.user_id === userId)
-            .forEach((r) => store().removeRequest(r.request_id));
-          store().removeFriend(userId);
-          store().setBlocked(userId, true);
-        }),
-      [run],
-    ),
-    unblock: useCallback(
-      (userId: number) =>
-        run(userId, 'UNBLOCK', async () => {
-          await unblockUser(userId);
-          store().setBlocked(userId, false);
-          // A friendship the block suspended may be active again.
-          await refreshFriends().catch(() => undefined);
         }),
       [run],
     ),

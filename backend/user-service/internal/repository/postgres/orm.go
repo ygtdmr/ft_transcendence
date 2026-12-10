@@ -56,7 +56,7 @@ func accountLockKey(userID int64) string {
 
 // lockPair serializes all relationship changes of one unordered user pair for
 // the transaction. It always comes before any friend_requests row lock, the
-// same order the block and friend request triggers use, so they cannot deadlock.
+// same order the friend request trigger uses, so they cannot deadlock.
 func lockPair(tx *gorm.DB, first, second int64) error {
 	return tx.Exec("SELECT users.lock_user_pair(?, ?)", first, second).Error
 }
@@ -87,16 +87,10 @@ func pair(first, second int64) (low, high int64) {
 	return min(first, second), max(first, second)
 }
 
-// pairBlocked reports a block in either direction.
-func pairBlocked(tx *gorm.DB, first, second int64) (bool, error) {
-	return exists(tx, &blockRow{}, "(blocker_id = ? AND blocked_id = ?) OR (blocker_id = ? AND blocked_id = ?)",
-		first, second, second, first)
-}
-
-// activeFriendship reports an active friendship between the pair.
+// activeFriendship reports a friendship between the pair.
 func activeFriendship(tx *gorm.DB, first, second int64) (bool, error) {
 	low, high := pair(first, second)
-	return exists(tx, &friendshipRow{}, "user_low = ? AND user_high = ? AND active", low, high)
+	return exists(tx, &friendshipRow{}, "user_low = ? AND user_high = ?", low, high)
 }
 
 // commitError is a failed commit: the change may or may not have been applied.

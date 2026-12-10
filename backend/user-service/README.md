@@ -1,6 +1,6 @@
 # user-service
 
-Owns canonical profiles, avatars, the social graph, reports, presence queries and
+Owns canonical profiles, avatars, the social graph, presence queries and
 account deletion. It does not store passwords, tokens, game state or statistics.
 The API contract is the Bruno collection on the `bruno` branch.
 
@@ -34,8 +34,6 @@ environment only and does not load `.env` itself.
 | `MIGRATE_ON_START`          | `true`        | Apply embedded migrations at startup.                                       |
 | `AVATAR_BASE_URL`           | none            | Public `https://` origin for avatar URLs. Empty gives root-relative URLs. |
 | `AVATAR_STORAGE_DIR`        | none            | Absolute directory for uploaded avatars. Required in production; when empty, avatar changes are not served. |
-| `REPORT_WINDOW`             | `24h`           | How long a reporter waits before reporting the same user again, as a Go duration. |
-| `REPORT_RATE_LIMIT`         | `5/1m`          | Reports one user may file, as `<count>/<duration>`; more are `429 RATE_LIMITED`. |
 | `ACCOUNT_DELETION_RATE_LIMIT` | `3/1m`        | Account deletion requests one user may send, as `<count>/<duration>`; more are `429 RATE_LIMITED`. |
 | `AUTH_SERVICE_CREDENTIAL_FILE` | none, optional | File holding Auth Service's service credential (32+ characters).      |
 | `AUTH_SERVICE_PREVIOUS_CREDENTIAL_FILE` | none, optional | Previous Auth credential, accepted during a rotation.       |
@@ -93,10 +91,9 @@ avatar is `/static/avatars/default/{user_id}.svg`; presets use
 `/avatars/presets/{preset_id}.png` and uploads `/static/avatars/uploaded/{key}`.
 
 The active-friend verdict is `{ "data": { "active_friendship": bool } }`, read
-from current records on every call. It is `true` only when the friendship is
-active, neither user blocks the other and neither is being deleted. `false` also
-covers an unknown user and never says which condition failed, so it cannot reveal
-a block or its direction. A delayed event never replaces this answer. A database
+from current records on every call. It is `true` only when the two users are
+friends and neither is being deleted. `false` also covers an unknown user and
+never says which condition failed. A delayed event never replaces this answer. A database
 outage is `503 SERVICE_UNAVAILABLE`; callers must never treat a failure as `false`.
 
 `internal/client/authclient` calls Auth's `GET /internal/v1/accounts/{user_id}`
@@ -137,18 +134,16 @@ are plain numbers with no foreign key. Foreign keys exist only inside `users`.
 | Table                                                | Holds                                                                                                |
 | ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
 | `profiles`                                         | One row per Auth user. Username is unique ignoring case and surrounding spaces.                      |
-| `friendships`                                      | One row per unordered pair, `user_low < user_high`. `active = false` means suspended by a block. |
+| `friendships`                                      | One row per unordered pair, `user_low < user_high`.                                                  |
 | `friend_requests`                                  | Requests with history. One `pending` request per unordered pair.                                   |
-| `blocks`                                           | Directional: blocker to blocked. Blocking suspends the friendship and cancels pending requests.      |
-| `reports`                                          | Moderation reports. `users.file_report()` enforces one report per reporter and target per window.  |
 | `provisioning_operations`, `deletion_operations` | Idempotent, resumable workflow records keyed by `operation_id`.                                    |
 | `outbox`                                           | Transactional outbox with a stable `event_id` per event. Unpublished rows have `published_at IS NULL`. |
 
 ## Public routes and sessions
 
 Friends are served under `/api/v1/friends`, friend requests under
-`/api/v1/friends/requests`, username search at `/api/v1/users/search`, and blocks
-under `/api/v1/users/{user_id}/block`, and public profiles at `GET /api/v1/users/{user_id}`. Avatars are served under
+`/api/v1/friends/requests`, username search at `/api/v1/users/search`, and public
+profiles at `GET /api/v1/users/{user_id}`. Avatars are served under
 `/api/v1/avatars/presets` and `/api/v1/users/me/avatar`. The `ft_session` cookie is the only browser credential: each request forwards it to Auth's private
 session validation. A refused session is `401 UNAUTHORIZED`; an Auth outage is
 `503 SERVICE_UNAVAILABLE`. Set `AUTH_INTERNAL_URL` and
@@ -174,7 +169,7 @@ optional; any other field is `400`. The trimmed name follows the registration
 rule (`^[A-Za-z0-9_]{3,20}$`, unique without regard to letter case): a
 malformed or null value is `422 INVALID_USERNAME` and a name another user
 holds is `409 USERNAME_TAKEN`. The change takes the account lock and records
-`user.profile.updated` for the user, their active friends and the other side
+`user.profile.updated` for the user, their friends and the other side
 of each pending request in the same transaction. An identical name records
 nothing. The response has the Get own profile shape.
 
@@ -188,10 +183,10 @@ under the account lock, then runs the steps in order: Auth Begin, Game Session
 cleanup, Stats cleanup, User's own cleanup and Auth Complete. Each confirmed
 step is stored, so a retry or a restart resumes after it.
 
-User's own cleanup deletes the profile, friendships, friend requests, blocks
-and provisioning record in one transaction, records `friend.removed` for each
-active friend and a cancelled `friend.request.resolved` for each pending
-request, and removes an uploaded avatar file after commit. Reports are kept.
+User's own cleanup deletes the profile, friendships, friend requests and
+provisioning record in one transaction, records `friend.removed` for each
+friend and a cancelled `friend.request.resolved` for each pending request, and
+removes an uploaded avatar file after commit.
 
 The request answers `204` with both session cookies cleared once every step
 has finished. When a step fails after the operation is recorded, it answers
@@ -217,25 +212,12 @@ unknown presence leaves the request pending and the call can be retried.
 Without Gateway settings, which only non-production environments allow, every
 user is reported offline and startup logs a warning.
 
-Every friend request and block change takes the pair lock first, then the
+Every friend request change takes the pair lock first, then the
 request row, and records its integration events in the same transaction.
-
-A block cancels the pair's pending request and suspends their friendship.
-Unblocking lifts only the caller's own block. The friendship becomes active again
-once neither user blocks the other; a cancelled request stays cancelled.
 
 Username search matches a case-insensitive substring and treats the query as plain
 text. It omits the caller and users being deleted. Each result shows the caller's
-relationship to that user; a block placed by the other user reads as `NONE`. The
-search has no substring index, so it scans `profiles`.
-
-## Reports
-
-`POST /api/v1/users/{user_id}/reports` stores a report for moderation. The reporter
-comes from the session, the reported user is not notified, and no route reads
-reports back. One reporter can report one user once per `REPORT_WINDOW`; a repeat
-is `409 ALREADY_REPORTED` with `retry_after_seconds`. Across all users, one reporter may also file
-only as many reports as `REPORT_RATE_LIMIT` allows; more are `429 RATE_LIMITED` before the body is read.
+relationship to that user. The search has no substring index, so it scans `profiles`.
 
 ## Avatars
 
@@ -262,25 +244,21 @@ A change that other services must learn about records its event with
 `postgres.AppendEvent` inside the change's own transaction, so the change and
 the event commit or roll back together. Event types come from the catalog in
 `internal/service/outbox.go` (`user.profile.updated`, `friend.request.received`,
-`friend.request.resolved`, `friend.removed`, `friend.restored`); other types
+`friend.request.resolved`, `friend.removed`); other types
 are refused.
 
-Block changes record these payloads:
+Friend changes record these payloads:
 
 | Event                     | Payload                                                 | Consumers                   |
 | ------------------------- | ------------------------------------------------------- | --------------------------- |
 | `friend.request.resolved` | `request_id`, `from_user_id`, `to_user_id`, `status`    | Notification Gateway        |
 | `friend.removed`          | `user_low`, `user_high`                                 | Notification Gateway        |
-| `friend.restored`         | `users`: both users, ordered by `user_id`               | Notification Gateway        |
 
-No block event names the blocker: the blocked user sees an ordinary
-`friend.removed` or a cancelled request.
-
-Removing a friend records `friend.removed` with the same payload, in the same
-transaction that deletes the friendship.
+Removing a friend records `friend.removed` in the same transaction that deletes
+the friendship.
 
 An avatar change records `user.profile.updated` with `user_id`, `username`,
-`avatar_url` and `recipient_user_ids`: the user, their active friends and the other
+`avatar_url` and `recipient_user_ids`: the user, their friends and the other
 side of their pending requests.
 
 `service.OutboxRelay` publishes recorded events at least once:
@@ -304,8 +282,8 @@ after a full batch), so a notification reaches the sockets within about half a
 second of its commit. Notification Gateway consumes the exchange.
 
 Accepting a request: in one transaction, set the request to `accepted`, then
-insert the friendship. The database refuses a new pending request while an
-active friendship exists, and it takes a per-pair lock so this holds under races.
+insert the friendship. The database refuses a new pending request while a
+friendship exists, and it takes a per-pair lock so this holds under races.
 
 ## Tests
 

@@ -47,7 +47,7 @@ ends it. After a match, the members see the result and are back in the room's lo
 - Reconnection, paused matches and a staffing deadline when a seated player leaves.
 - Accounts with email and password or Google sign-in, sessions in HttpOnly cookies, and silent session renewal.
 - Profiles with avatar presets or uploaded images, levels, wins and losses, and match history.
-- Friends, friend requests, blocks, player reports and live online status.
+- Friends, friend requests and live online status.
 - Self-service account deletion that removes the user's data from every service.
 - An interface in English, French and Turkish, with board word packs in the same three languages.
 - A custom design system: design tokens, typography, icons and reusable components.
@@ -117,7 +117,7 @@ race detector against real PostgreSQL and RabbitMQ, and writes an evidence repor
 | --- | --- |
 | `make security-test` | Negative and least-privilege checks: admission, origins, cookies, private routes |
 | `make integration-test` | Gateway and Auth admission and session revocation, with a real WebSocket client |
-| `make flows-test` | Registration while User Service is down, friends and blocks, presence |
+| `make flows-test` | Registration while User Service is down, friends, presence |
 | `make concurrency-test` | Sixteen users act at the same moment and the invariants hold |
 | `make outage-drill` | PostgreSQL, RabbitMQ and each service go away and come back without a restart |
 | `make rotation-drill` | A service credential rotates with no downtime |
@@ -202,7 +202,7 @@ flowchart LR
 | Ingress | Terminates TLS, serves the built frontend and routes `/api` and `/ws` on one origin |
 | Web BFF | The single entry point for browser REST calls: checks the session, then forwards to the owning service |
 | Auth Service | Accounts, password hashing, sessions, refresh-token rotation, Google sign-in, account-deletion steps |
-| User Service | Profiles, avatars, friends, blocks, reports, presence queries and the account-deletion coordinator |
+| User Service | Profiles, avatars, friends, presence queries and the account-deletion coordinator |
 | Stats Service | Finalized match results, wins and losses, levels derived from wins, match history and penalty points |
 | Game Session | Rooms, membership, the game engine and board generator, the room protocol, deadlines and match results |
 | Game Gateway | Holds the room sockets and delivers each member's room and game events |
@@ -273,7 +273,6 @@ Also: `oauth_states` (single-use OAuth `state` values), `session_revocations` an
 erDiagram
     profiles ||--o{ friend_requests : "sends or receives"
     profiles ||--o{ friendships : "belongs to"
-    profiles ||--o{ blocks : "blocks or is blocked"
     profiles {
         bigint user_id PK "the Auth account id"
         text username UK
@@ -290,11 +289,6 @@ erDiagram
     friendships {
         bigint user_low PK
         bigint user_high PK
-        bool active "false while a block suspends it"
-    }
-    blocks {
-        bigint blocker_id PK
-        bigint blocked_id PK
     }
     outbox {
         bigint id PK
@@ -307,7 +301,7 @@ erDiagram
     }
 ```
 
-Also: `reports`, `provisioning_operations` and `deletion_operations` (durable account-deletion progress).
+Also: `provisioning_operations` and `deletion_operations` (durable account-deletion progress).
 
 ### Stats Service (`stats`)
 
@@ -422,9 +416,8 @@ The diagrams show the key fields; [`docs/SCHEMA.md`](docs/SCHEMA.md) lists every
 | Post-game | Results screen with every card revealed; each member returns to the reusable room's lobby, by choice or automatically 10 seconds after the end | Berçem, Yiğit |
 | Profiles | Own and public profiles, username changes, avatar presets and uploads, levels, wins and losses, and the own leave penalty points | Yiğit, Beşir |
 | Match history | Each player's finished matches, with team, role, opponents, result and score | Yiğit |
-| Friends and blocks | Friend requests, accept, decline, cancel, remove, block and unblock, all live on both sides | Yiğit |
+| Friends | Friend requests, accept, decline, cancel and remove, all live on both sides | Yiğit |
 | Presence | Online status from both gateways, and "unknown" instead of "offline" while a gateway's registry is lost | Yiğit, Furkan |
-| Player reports | Report a player with a reason | Yiğit |
 | Account deletion | Typed confirmation; Auth, User, Game Session and Stats each delete their own data; resumes after a crash | Yiğit, Berçem |
 | Event delivery | Transactional outboxes, RabbitMQ with confirms and dead-letter queues, delivery to every open tab, deduplication | Ayşe, Furkan, Berçem, Yiğit |
 | Languages | English, French and Turkish interface, switchable at any time; board words in the same three languages | Yiğit, Berçem |
@@ -512,7 +505,7 @@ is not validated.
    - *Why:* an ORM maps each service's tables to Go types and keeps its transactions readable.
    - *How:* all four services that own a database access PostgreSQL through GORM: Game Session (rooms, members,
      games, cards, history, the command ledger and the outbox), Auth (accounts, sessions, refresh tokens, OAuth
-     state, provisioning and deletion), User (profiles, friends, requests, blocks, reports, deletion and the
+     state, provisioning and deletion), User (profiles, friends, requests, deletion and the
      outbox) and Stats (matches, counters, penalties and cleanup). Their repositories use GORM models, queries and
      transactions on the service's `pgx` pool. PostgreSQL advisory locks and calls to SQL functions go through
      GORM as SQL, since they have no ORM form. Each schema is owned by its SQL migrations.
@@ -555,7 +548,7 @@ is not validated.
   frontend follow.
 - **Auth Service.** Refresh-token rotation, session reads, revocation, Google sign-in with PKCE, provisioning of new
   accounts through User Service, and Auth's steps of account deletion.
-- **User Service.** Profiles, username changes, avatar presets and uploads, friends, blocks, reports, presence
+- **User Service.** Profiles, username changes, avatar presets and uploads, friends, presence
   aggregation from both gateways, the transactional outbox and the account-deletion coordinator.
 - **Stats Service and Web BFF.** Match ingestion, levels and history, penalty points; the BFF that checks sessions and
   forwards REST calls.

@@ -16,9 +16,7 @@ const (
 )
 
 var (
-	// ErrRelationshipBlocked reports that either user blocks the other.
-	ErrRelationshipBlocked = errors.New("relationship blocked")
-	// ErrAlreadyFriends reports an active friendship.
+	// ErrAlreadyFriends reports an existing friendship.
 	ErrAlreadyFriends = errors.New("already friends")
 	// ErrRequestNotFound reports no pending request with this id for the caller.
 	ErrRequestNotFound = errors.New("friend request not found")
@@ -48,13 +46,13 @@ type FriendEventBuilder func(StoredFriendRequest) OutboxEvent
 
 // FriendRequestStore applies each friend request change in one transaction.
 type FriendRequestStore interface {
-	// CreateFriendRequest returns ErrUserNotFound, ErrRelationshipBlocked,
-	// ErrAlreadyFriends or *PendingRequestError when the request is refused.
+	// CreateFriendRequest returns ErrUserNotFound, ErrAlreadyFriends or
+	// *PendingRequestError when the request is refused.
 	CreateFriendRequest(ctx context.Context, senderID, recipientID int64, event FriendEventBuilder) (StoredFriendRequest, error)
 	// ResolveFriendRequest moves a pending request to state, and creates the
 	// friendship when state is FriendRequestAccepted. Only the recipient may
 	// accept or decline; only the sender may cancel. It returns
-	// ErrRequestNotFound or ErrRelationshipBlocked when refused.
+	// ErrRequestNotFound when refused.
 	ResolveFriendRequest(ctx context.Context, requestID, callerID int64, state string, event FriendEventBuilder) (StoredFriendRequest, error)
 	// PendingFriendRequests returns the user's pending requests, newest first.
 	PendingFriendRequests(ctx context.Context, userID int64) ([]StoredFriendRequest, error)
@@ -100,7 +98,7 @@ func NewFriendRequests(store FriendRequestStore, avatars AvatarURLs, presence Pr
 // Errors:
 //
 //   - *ValidationError: recipientID is not positive or equals senderID.
-//   - ErrUserNotFound, ErrRelationshipBlocked, ErrAlreadyFriends,
+//   - ErrUserNotFound, ErrAlreadyFriends,
 //     *PendingRequestError: the request is refused; nothing changed.
 //   - ErrUnavailable or other database errors.
 func (s *FriendRequests) Send(ctx context.Context, senderID, recipientID int64) (FriendRequest, error) {
@@ -143,7 +141,7 @@ func (s *FriendRequests) List(ctx context.Context, userID int64) (incoming, outg
 //
 // Errors:
 //
-//   - ErrRequestNotFound, ErrRelationshipBlocked: nothing changed.
+//   - ErrRequestNotFound: nothing changed.
 //   - ErrUnavailable or other errors. A presence failure before the commit
 //     leaves the request pending.
 func (s *FriendRequests) Accept(ctx context.Context, requestID, callerID int64) (Friend, error) {

@@ -66,7 +66,7 @@ func TestUserSearchMatchingPostgres(t *testing.T) {
 	pool := schemaPool(t)
 	seedProfiles(t, pool, 1, 2, 3, 4, 5, 6, 7)
 	rename(t, pool, map[int64]string{1: "red_viewer", 2: "red_agent", 3: "extra_red", 4: "RED_Zed", 5: "blue_master", 6: "zz_red", 7: "red_leaving"})
-	handler := blockHandler(t, pool)
+	handler := socialHandler(t, pool)
 	mustExec(t, pool, `INSERT INTO deletion_operations (operation_id, user_id) VALUES ('3f9b2c71-5d4e-4a86-9c1b-7e2a6d0f8b53', 7)`)
 
 	all := searchUsers(t, handler, 1, "ReD")
@@ -103,7 +103,7 @@ func TestUserSearchTreatsQueryAsTextPostgres(t *testing.T) {
 	pool := schemaPool(t)
 	seedProfiles(t, pool, 1, 2, 3)
 	rename(t, pool, map[int64]string{1: "viewer", 2: "red_agent", 3: "redXagent"})
-	handler := blockHandler(t, pool)
+	handler := socialHandler(t, pool)
 
 	if got := searchUsers(t, handler, 1, "d_a"); searchIDs(got) != "2" {
 		t.Fatalf("underscore = %+v", got)
@@ -119,25 +119,18 @@ func TestUserSearchTreatsQueryAsTextPostgres(t *testing.T) {
 //
 // Expected output:
 //
-//   - The viewer sees NONE, REQUEST_SENT, REQUEST_RECEIVED, FRIENDS and BLOCKED
-//     as the records say, and friend_request_id only for the two request states.
+//   - The viewer sees NONE, REQUEST_SENT, REQUEST_RECEIVED and FRIENDS as the
+//     records say, and friend_request_id only for the two request states.
 //   - The other side of each request sees the opposite state with the same id.
-//   - A user who blocked the viewer reads as NONE with the same fields as a
-//     stranger, and a suspended friendship is never FRIENDS.
+//   - Every result has the same fields and no email.
 func TestUserSearchRelationshipsPostgres(t *testing.T) {
 	pool := schemaPool(t)
-	seedProfiles(t, pool, 1, 2, 3, 4, 5, 6, 7, 8, 9)
-	handler := blockHandler(t, pool)
+	seedProfiles(t, pool, 1, 2, 3, 4, 5)
+	handler := socialHandler(t, pool)
 
 	sent := mustSend(t, handler, 1, 3)
 	received := mustSend(t, handler, 4, 1)
 	befriend(t, handler, 1, 5)
-	mustBlock(t, handler, 1, 6)
-	mustBlock(t, handler, 7, 1)
-	befriend(t, handler, 1, 8)
-	mustBlock(t, handler, 8, 1)
-	befriend(t, handler, 1, 9)
-	mustBlock(t, handler, 1, 9)
 
 	want := map[int64]struct {
 		relationship string
@@ -147,10 +140,6 @@ func TestUserSearchRelationshipsPostgres(t *testing.T) {
 		3: {"REQUEST_SENT", sent},
 		4: {"REQUEST_RECEIVED", received},
 		5: {"FRIENDS", 0},
-		6: {"BLOCKED", 0},
-		7: {"NONE", 0},
-		8: {"NONE", 0},
-		9: {"BLOCKED", 0},
 	}
 	results := searchUsers(t, handler, 1, "player_")
 	if len(results.Results) != len(want) {
@@ -182,12 +171,6 @@ func TestUserSearchRelationshipsPostgres(t *testing.T) {
 	if relationship, id := seenBy(4, 1); relationship != "REQUEST_SENT" || id == nil || *id != received {
 		t.Fatalf("sender sees %s %v", relationship, id)
 	}
-	if relationship, _ := seenBy(6, 1); relationship != "NONE" {
-		t.Fatalf("blocked viewer sees %s", relationship)
-	}
-	if relationship, _ := seenBy(7, 1); relationship != "BLOCKED" {
-		t.Fatalf("blocker sees %s", relationship)
-	}
 
 	response := friendCall(handler, http.MethodGet, "/api/v1/users/search?q=player_", "", session(1))
 	var raw struct {
@@ -196,20 +179,10 @@ func TestUserSearchRelationshipsPostgres(t *testing.T) {
 	if err := json.Unmarshal(response.Data, &raw); err != nil {
 		t.Fatal(err)
 	}
-	var stranger, blockedBy map[string]any
 	for _, result := range raw.Results {
 		if payloadKeys(result) != "avatar_url,friend_request_id,relationship,user_id,username" {
 			t.Fatalf("result fields = %v", result)
 		}
-		switch result["user_id"] {
-		case float64(2):
-			stranger = result
-		case float64(7):
-			blockedBy = result
-		}
-	}
-	if stranger["relationship"] != blockedBy["relationship"] || stranger["friend_request_id"] != blockedBy["friend_request_id"] {
-		t.Fatalf("a block shows: %v / %v", stranger, blockedBy)
 	}
 	if strings.Contains(strings.ToLower(response.raw), "email") {
 		t.Fatalf("response mentions email: %s", response.raw)
@@ -218,24 +191,16 @@ func TestUserSearchRelationshipsPostgres(t *testing.T) {
 
 // TestUserSearchFollowsChangesPostgres checks that results read current records.
 //
-// Expected output: unblocking and removing a friend change the next result.
+// Expected output: accepting and removing a friend change the next result.
 func TestUserSearchFollowsChangesPostgres(t *testing.T) {
 	pool := schemaPool(t)
 	seedProfiles(t, pool, 1, 2)
-	handler := blockHandler(t, pool)
+	handler := socialHandler(t, pool)
 	relationship := func() string { return searchUsers(t, handler, 1, "player_2").Results[0].Relationship }
 
 	befriend(t, handler, 1, 2)
 	if got := relationship(); got != "FRIENDS" {
 		t.Fatalf("after accept = %s", got)
-	}
-	mustBlock(t, handler, 2, 1)
-	if got := relationship(); got != "NONE" {
-		t.Fatalf("after the other user blocks = %s", got)
-	}
-	mustUnblock(t, handler, 2, 1)
-	if got := relationship(); got != "FRIENDS" {
-		t.Fatalf("after unblock = %s", got)
 	}
 	if response := removeFriend(handler, 1, 2); response.status != http.StatusNoContent {
 		t.Fatalf("remove = %d %s", response.status, response.raw)

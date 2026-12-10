@@ -4,8 +4,8 @@ import "context"
 
 // FriendshipVerdictReader answers from current User Service records.
 type FriendshipVerdictReader interface {
-	// ActiveFriendship reports whether the two users have an active friendship,
-	// neither blocks the other and neither is being deleted.
+	// ActiveFriendship reports whether the two users are friends and neither is
+	// being deleted.
 	ActiveFriendship(ctx context.Context, firstID, secondID int64) (bool, error)
 }
 
@@ -20,7 +20,7 @@ func NewFriendshipVerdicts(reader FriendshipVerdictReader) *FriendshipVerdicts {
 }
 
 // Verdict reports whether actorID and targetID are active friends. False never
-// says why, so a caller cannot learn that a block exists or who placed it.
+// says why.
 //
 // Errors:
 //

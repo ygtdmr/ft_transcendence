@@ -53,11 +53,11 @@ instance (`internal/events`).
 
 - **One queue per instance.** Every instance needs every event, because any instance may hold a
   recipient's sockets. Each connection declares its own queue (unnamed, exclusive, auto-delete) and
-  binds it with the five exact routing keys `user.profile.updated`, `friend.request.received`,
-  `friend.request.resolved`, `friend.removed`, `friend.restored`. No patterns: a block event, or any type
-  nobody planned for, is never routed here. The queue dies with the connection, and nothing is replayed.
+  binds it with the four exact routing keys `user.profile.updated`, `friend.request.received`,
+  `friend.request.resolved`, `friend.removed`. No patterns: any type nobody planned for is never routed
+  here. The queue dies with the connection, and nothing is replayed.
 - **Projection.** The outbox payloads are aggregates; the gateway builds each recipient's copy:
-  `friend.removed` and `friend.restored` name the other user, an accepted `friend.request.resolved` gets
+  `friend.removed` names the other user, an accepted `friend.request.resolved` gets
   `friend` = the other user, `user.profile.updated` goes to `recipient_user_ids`, and that list never
   reaches a socket. `friend` entries carry `user_id`, `username` and `avatar_url` only: presence is read
   over REST. Nothing in any frame says who ended a friendship or why.

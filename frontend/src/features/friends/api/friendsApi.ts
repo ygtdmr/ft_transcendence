@@ -1,5 +1,5 @@
 /**
- * Friends and blocking REST bindings — Bruno `rest-api/05 - Friends/` and `06 - Blocking/`.
+ * Friends REST bindings — Bruno `rest-api/05 - Friends/`.
  *
  * Friendship needs a request and its acceptance; the server owns every relationship state
  * and decides each action again when it is sent.
@@ -8,7 +8,6 @@
 import { apiRequest } from '@shared/api';
 import { CORE_API_PATH } from '@shared/constants';
 import type {
-  BlockResponse,
   Friend,
   FriendListQuery,
   FriendListResponse,
@@ -59,12 +58,6 @@ export const declineFriendRequest = (requestId: number): Promise<void> =>
 /** The sender withdraws their own request before it is answered. */
 export const cancelFriendRequest = (requestId: number): Promise<void> =>
   apiRequest(`${CORE_API_PATH}/friends/requests/${requestId}`, { method: 'DELETE' });
-
-export const blockUser = (userId: number): Promise<BlockResponse> =>
-  apiRequest(`${CORE_API_PATH}/users/${userId}/block`, { method: 'PUT' });
-
-export const unblockUser = (userId: number): Promise<void> =>
-  apiRequest(`${CORE_API_PATH}/users/${userId}/block`, { method: 'DELETE' });
 
 /** The signed-in user's relationship to `userId`, as the public profile reports it. */
 export const getRelationship = async (

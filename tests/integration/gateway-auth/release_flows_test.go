@@ -7,10 +7,9 @@ package gatewayauth_test
 //  2. Once it is back, retrying the same registration, or logging in, finishes the account
 //     with exactly one profile; another password cannot claim it, and a retry after success
 //     creates nothing.
-//  3. A friend request, a removal and a block take effect at once on both sides, with the
-//     effects the contract lists (Bruno: 05 - Friends, 06 - Blocking): a block cancels the
-//     pending request, suspends the friendship and refuses requests both ways, the blocked
-//     user is not told, and the friendship comes back only when neither user blocks the other.
+//  3. A friend request, its acceptance or decline, and a removal take effect at once on both
+//     sides, with the effects the contract lists (Bruno: 05 - Friends): a declined request
+//     can no longer be accepted, and a new request makes the users friends again.
 //  4. Presence follows the user's sockets on both gateways, and while one gateway's registry
 //     cannot be read it is unknown (503), never offline.
 //  5. Room presence (GET /api/v2/rooms/{room_id}/presence, composed by the Web BFF) lists the
@@ -101,7 +100,7 @@ func TestReleaseFlows(t *testing.T) {
 		}
 	})
 
-	mustRun(t, "3. a friend request, a removal and a block take effect at once on both sides", func(t *testing.T) {
+	mustRun(t, "3. a friend request, a decline and a removal take effect at once on both sides", func(t *testing.T) {
 		// A request and its acceptance.
 		r1 := sendRequest(t, q, p)
 		expectRelationship(t, p, q, "REQUEST_RECEIVED")
@@ -119,39 +118,19 @@ func TestReleaseFlows(t *testing.T) {
 		expectRelationship(t, q, p, "NONE")
 		expectStatus(t, "remove the same friend again", 404, "NOT_FRIENDS", writeAs(p, "DELETE", removePath))
 
-		// A block cancels the pending request, refuses requests both ways and is not revealed.
+		// A decline ends the request for both; it can no longer be accepted.
 		r2 := sendRequest(t, q, p)
-		block(t, p, q)
+		expectStatus(t, "decline", 204, "", writeAs(p, "POST", fmt.Sprintf("/api/v1/friends/requests/%d/decline", r2)))
 		if in, out := requestIDs(t, p), requestIDs(t, q); len(in) != 0 || len(out) != 0 {
-			t.Errorf("after the block %s still has requests %v and %s %v, want the pending request %d cancelled", p.name, in, q.name, out, r2)
+			t.Errorf("after the decline %s still has requests %v and %s %v, want request %d resolved", p.name, in, q.name, out, r2)
 		}
-		acceptR2 := fmt.Sprintf("/api/v1/friends/requests/%d/accept", r2)
-		expectStatus(t, "accept while the block holds", 403, "RELATIONSHIP_BLOCKED", writeAs(p, "POST", acceptR2))
-		expectStatus(t, "request from the blocked user", 403, "RELATIONSHIP_BLOCKED", requestFrom(q, p))
-		expectStatus(t, "request from the blocker", 403, "RELATIONSHIP_BLOCKED", requestFrom(p, q))
-		expectRelationship(t, p, q, "BLOCKED")
-		expectRelationship(t, q, p, "NONE") // the blocked user is never told
-
-		// Unblocking recreates nothing: no friendship, and the cancelled request stays cancelled.
-		unblock(t, p, q)
-		expectStatus(t, "accept the request the block cancelled", 404, "REQUEST_NOT_FOUND", writeAs(p, "POST", acceptR2))
-		expectFriends(t, p, q, false)
+		expectStatus(t, "accept the declined request", 404, "REQUEST_NOT_FOUND", writeAs(p, "POST", fmt.Sprintf("/api/v1/friends/requests/%d/accept", r2)))
 		expectRelationship(t, p, q, "NONE")
 		expectRelationship(t, q, p, "NONE")
 
-		// Between friends a block suspends the friendship; it comes back only when neither blocks.
+		// A new request makes them friends again.
 		r3 := sendRequest(t, q, p)
 		expectStatus(t, "accept", 200, "", writeAs(p, "POST", fmt.Sprintf("/api/v1/friends/requests/%d/accept", r3)))
-		expectFriends(t, p, q, true)
-		block(t, p, q)
-		expectFriends(t, p, q, false)
-		expectRelationship(t, p, q, "BLOCKED")
-		expectRelationship(t, q, p, "NONE")
-		block(t, q, p)
-		unblock(t, p, q)
-		expectFriends(t, p, q, false) // q still blocks p
-		expectRelationship(t, q, p, "BLOCKED")
-		unblock(t, q, p)
 		expectFriends(t, p, q, true)
 		expectRelationship(t, p, q, "FRIENDS")
 		expectRelationship(t, q, p, "FRIENDS")
@@ -512,16 +491,6 @@ func requestIDs(t *testing.T, who session) []int64 {
 	}
 
 	return ids
-}
-
-func block(t *testing.T, blocker, target session) {
-	t.Helper()
-	expectStatus(t, blocker.name+" blocks "+target.name, 200, "", writeAs(blocker, "PUT", fmt.Sprintf("/api/v1/users/%d/block", target.userID)))
-}
-
-func unblock(t *testing.T, blocker, target session) {
-	t.Helper()
-	expectStatus(t, blocker.name+" unblocks "+target.name, 204, "", writeAs(blocker, "DELETE", fmt.Sprintf("/api/v1/users/%d/block", target.userID)))
 }
 
 type profileView struct {

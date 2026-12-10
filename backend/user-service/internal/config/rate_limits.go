@@ -14,11 +14,10 @@ type RateLimit struct {
 	Window time.Duration
 }
 
-// loadRateLimits reads the per-user limits of account deletion and reports.
+// loadRateLimits reads the per-user limit of account deletion.
 //
-// Each limit is written as "<count>/<duration>", such as "3/1m"; an empty
-// value uses the default: ACCOUNT_DELETION_RATE_LIMIT 3/1m and
-// REPORT_RATE_LIMIT 5/1m.
+// The limit is written as "<count>/<duration>", such as "3/1m"; an empty
+// value uses the default: ACCOUNT_DELETION_RATE_LIMIT 3/1m.
 //
 // Errors:
 //
@@ -26,9 +25,6 @@ type RateLimit struct {
 func (cfg *Config) loadRateLimits() error {
 	var err error
 	if cfg.AccountDeletionRateLimit, err = rateLimit("ACCOUNT_DELETION_RATE_LIMIT", RateLimit{3, time.Minute}); err != nil {
-		return err
-	}
-	if cfg.ReportRateLimit, err = rateLimit("REPORT_RATE_LIMIT", RateLimit{5, time.Minute}); err != nil {
 		return err
 	}
 

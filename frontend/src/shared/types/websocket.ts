@@ -10,7 +10,6 @@ import type {
   FriendRemovedPayload,
   FriendRequestReceivedPayload,
   FriendRequestResolvedPayload,
-  FriendRestoredPayload,
   NotificationsReadyPayload,
   UserProfileUpdatedPayload,
 } from './notification';
@@ -426,10 +425,6 @@ export type FriendRequestResolvedEvent = NotificationEventEnvelope<
   FriendRequestResolvedPayload
 >;
 export type FriendRemovedEvent = NotificationEventEnvelope<'friend.removed', FriendRemovedPayload>;
-export type FriendRestoredEvent = NotificationEventEnvelope<
-  'friend.restored',
-  FriendRestoredPayload
->;
 export type UserProfileUpdatedEvent = NotificationEventEnvelope<
   'user.profile.updated',
   UserProfileUpdatedPayload
@@ -440,7 +435,6 @@ export type SocialEvent =
   | FriendRequestReceivedEvent
   | FriendRequestResolvedEvent
   | FriendRemovedEvent
-  | FriendRestoredEvent
   | UserProfileUpdatedEvent;
 
 /** The notification socket's reply to any client frame; the socket stays open. */

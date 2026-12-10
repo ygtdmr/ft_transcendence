@@ -838,46 +838,6 @@
 				"PLAYER_FORFEIT": "Hükmen"
 			},
 			"scoreLabel": "Son skor: takımın {{own}}, rakip takım {{other}}"
-		},
-		"report": {
-			"action": "Oyuncuyu bildir",
-			"reported": "Bildirildi",
-			"back": "Profile dön",
-			"title": "{{username}} adlı oyuncuyu bildir",
-			"subtitle": "Ne olduğunu anlat. Oyuncu kimin bildirdiğini öğrenmez.",
-			"reasonLabel": "Neden",
-			"reasonHint": "Devam etmek için bir neden seç.",
-			"reason": {
-				"HARASSMENT": "Taciz veya hakaret",
-				"CHEATING": "Hile",
-				"OFFENSIVE_USERNAME": "Uygunsuz kullanıcı adı",
-				"SPAM": "Spam",
-				"OTHER": "Başka bir şey"
-			},
-			"detailsLabel": "Ayrıntılar (isteğe bağlı)",
-			"detailsPlaceholder": "Ne oldu, ne zaman oldu?",
-			"detailsCount": "{{count}} / {{max}}",
-			"cancel": "Vazgeç",
-			"submit": "Bildirimi gönder",
-			"sending": "Gönderiliyor…",
-			"done": "Tamam",
-			"outcome": {
-				"SENT": "Teşekkürler. {{username}} hakkındaki bildirimin incelemeye gönderildi.",
-				"ALREADY_REPORTED": "{{username}} adlı oyuncuyu kısa süre önce bildirdin. Önceki bildirimin inceleniyor."
-			},
-			"error": {
-				"NOT_FOUND": "{{username}} adlı oyuncunun hesabı artık yok.",
-				"RATE_LIMITED": "Çok fazla bildirim. Biraz bekleyip tekrar dene.",
-				"INVALID": "Bildirim kabul edilmedi. Nedeni ve ayrıntıları kontrol et.",
-				"FAILED": "Bildirim gönderilemedi. Tekrar dene."
-			}
-		},
-		"block": {
-			"block": "Kullanıcıyı Engelle",
-			"blocking": "Engelleniyor…",
-			"unblock": "Engeli Kaldır",
-			"unblocking": "Engel kaldırılıyor…",
-			"hint": "{{username}} adlı oyuncuyu engelledin. Engeli kaldırana kadar arkadaş olamazsınız."
 		}
 	},
 	"settings": {
@@ -1008,8 +968,7 @@
 			"adding": "Gönderiliyor…",
 			"addLabel": "{{username}} adlı oyuncuya arkadaşlık isteği gönder",
 			"more": "Daha fazla göster",
-			"loadingMore": "Yükleniyor…",
-			"blocked": "Engellendi"
+			"loadingMore": "Yükleniyor…"
 		},
 		"requests": {
 			"incomingTitle_one": "{{count}} arkadaşlık isteği",
@@ -1030,16 +989,12 @@
 			"cancelLabel": "{{username}} adlı oyuncuya gönderdiğin isteği iptal et"
 		},
 		"errors": {
-			"blocked": "Bu kullanıcıya arkadaşlık isteği gönderemezsin.",
-			"cannotAccept": "Bu isteği kabul edemezsin.",
 			"notFound": "Bu oyuncu artık yok.",
 			"requestGone": "Bu istek artık beklemede değil.",
 			"REQUEST": "Arkadaşlık isteği gönderilemedi. Tekrar dene.",
 			"ACCEPT": "İstek kabul edilemedi. Tekrar dene.",
 			"DECLINE": "İstek reddedilemedi. Tekrar dene.",
 			"REMOVE": "Bu arkadaş çıkarılamadı. Tekrar dene.",
-			"BLOCK": "Bu kullanıcı engellenemedi. Tekrar dene.",
-			"UNBLOCK": "Bu kullanıcının engeli kaldırılamadı. Tekrar dene.",
 			"CANCEL": "İstek iptal edilemedi. Tekrar dene."
 		}
 	}

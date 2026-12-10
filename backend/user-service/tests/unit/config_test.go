@@ -23,7 +23,7 @@ const validDatabaseURL = "postgres://user:secret@localhost:5432/user?sslmode=dis
 func setEnvironment(t *testing.T, values map[string]string) {
 	t.Helper()
 	for _, name := range []string{"APP_ENV", "LOG_FORMAT", "LOG_LEVEL", "PORT", "INTERNAL_PORT", "INTERNAL_HOST", "DATABASE_URL", "MIGRATE_ON_START",
-		"AUTH_SERVICE_CREDENTIAL_FILE", "AUTH_SERVICE_PREVIOUS_CREDENTIAL_FILE", "AVATAR_BASE_URL", "AVATAR_STORAGE_DIR", "REPORT_WINDOW",
+		"AUTH_SERVICE_CREDENTIAL_FILE", "AUTH_SERVICE_PREVIOUS_CREDENTIAL_FILE", "AVATAR_BASE_URL", "AVATAR_STORAGE_DIR",
 		"GAME_SESSION_CREDENTIAL_FILE", "GAME_SESSION_PREVIOUS_CREDENTIAL_FILE",
 		"AUTH_INTERNAL_URL", "AUTH_SERVICE_OUTBOUND_CREDENTIAL_FILE", "AUTH_INTERNAL_TIMEOUT",
 		"WEB_BFF_CREDENTIAL_FILE", "WEB_BFF_PREVIOUS_CREDENTIAL_FILE",
@@ -31,7 +31,7 @@ func setEnvironment(t *testing.T, values map[string]string) {
 		"NOTIFICATION_GATEWAY_INTERNAL_URLS", "NOTIFICATION_GATEWAY_OUTBOUND_CREDENTIAL_FILE", "GATEWAY_INTERNAL_TIMEOUT",
 		"STATS_INTERNAL_URL", "STATS_SERVICE_OUTBOUND_CREDENTIAL_FILE", "STATS_INTERNAL_TIMEOUT",
 		"GAME_INTERNAL_URL", "GAME_SERVICE_OUTBOUND_CREDENTIAL_FILE", "GAME_INTERNAL_TIMEOUT",
-		"ACCOUNT_DELETION_RATE_LIMIT", "REPORT_RATE_LIMIT", "RABBITMQ_URL", "PUBLIC_ORIGIN"} {
+		"ACCOUNT_DELETION_RATE_LIMIT", "RABBITMQ_URL", "PUBLIC_ORIGIN"} {
 		t.Setenv(name, values[name])
 	}
 }
@@ -233,52 +233,25 @@ func writeSecret(t *testing.T, value string) string {
 	return path
 }
 
-// TestLoadReportWindow checks the report window setting.
+// TestLoadRateLimits checks the per-user deletion limit.
 //
-// Expected output: 24 hours when absent, a valid duration is kept, and a
-// malformed, zero or negative value is refused.
-func TestLoadReportWindow(t *testing.T) {
-	setEnvironment(t, map[string]string{"DATABASE_URL": validDatabaseURL})
-	cfg, err := config.Load()
-	if err != nil || cfg.ReportWindow != 24*time.Hour {
-		t.Fatalf("default = %v, %v", cfg.ReportWindow, err)
-	}
-
-	setEnvironment(t, map[string]string{"DATABASE_URL": validDatabaseURL, "REPORT_WINDOW": "90m"})
-	cfg, err = config.Load()
-	if err != nil || cfg.ReportWindow != 90*time.Minute {
-		t.Fatalf("configured = %v, %v", cfg.ReportWindow, err)
-	}
-
-	for _, bad := range []string{"soon", "0s", "-1h", "24"} {
-		setEnvironment(t, map[string]string{"DATABASE_URL": validDatabaseURL, "REPORT_WINDOW": bad})
-		if _, err := config.Load(); err == nil || !strings.Contains(err.Error(), "REPORT_WINDOW") {
-			t.Fatalf("%q: err = %v", bad, err)
-		}
-	}
-}
-
-// TestLoadRateLimits checks the per-user deletion and report limits.
-//
-// Expected output: the defaults are 3/1m and 5/1m, "<count>/<duration>"
-// overrides are read, and a malformed, zero or negative value is refused
-// with the variable's name.
+// Expected output: the default is 3/1m, a "<count>/<duration>" override is
+// read, and a malformed, zero or negative value is refused with the variable's
+// name.
 func TestLoadRateLimits(t *testing.T) {
 	setEnvironment(t, map[string]string{"DATABASE_URL": validDatabaseURL})
 	cfg, err := config.Load()
-	if err != nil || cfg.AccountDeletionRateLimit != (config.RateLimit{Count: 3, Window: time.Minute}) ||
-		cfg.ReportRateLimit != (config.RateLimit{Count: 5, Window: time.Minute}) {
-		t.Fatalf("defaults = %+v %+v, %v", cfg.AccountDeletionRateLimit, cfg.ReportRateLimit, err)
+	if err != nil || cfg.AccountDeletionRateLimit != (config.RateLimit{Count: 3, Window: time.Minute}) {
+		t.Fatalf("default = %+v, %v", cfg.AccountDeletionRateLimit, err)
 	}
 
-	setEnvironment(t, map[string]string{"DATABASE_URL": validDatabaseURL, "ACCOUNT_DELETION_RATE_LIMIT": "1/30s", "REPORT_RATE_LIMIT": " 20 / 1h "})
+	setEnvironment(t, map[string]string{"DATABASE_URL": validDatabaseURL, "ACCOUNT_DELETION_RATE_LIMIT": " 1 / 30s "})
 	cfg, err = config.Load()
-	if err != nil || cfg.AccountDeletionRateLimit != (config.RateLimit{Count: 1, Window: 30 * time.Second}) ||
-		cfg.ReportRateLimit != (config.RateLimit{Count: 20, Window: time.Hour}) {
-		t.Fatalf("configured = %+v %+v, %v", cfg.AccountDeletionRateLimit, cfg.ReportRateLimit, err)
+	if err != nil || cfg.AccountDeletionRateLimit != (config.RateLimit{Count: 1, Window: 30 * time.Second}) {
+		t.Fatalf("configured = %+v, %v", cfg.AccountDeletionRateLimit, err)
 	}
 
-	for _, variable := range []string{"ACCOUNT_DELETION_RATE_LIMIT", "REPORT_RATE_LIMIT"} {
+	for _, variable := range []string{"ACCOUNT_DELETION_RATE_LIMIT"} {
 		for _, bad := range []string{"3", "0/1m", "-1/1m", "x/1m", "3/0s", "3/soon"} {
 			setEnvironment(t, map[string]string{"DATABASE_URL": validDatabaseURL, variable: bad})
 			if _, err := config.Load(); err == nil || !strings.Contains(err.Error(), variable) {

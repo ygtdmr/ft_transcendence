@@ -7,8 +7,8 @@
  * the loading placeholders, when the realtime connection comes back after a drop: whatever
  * changed while it was down is read fresh rather than trusted from before.
  *
- * A friend added by a social event (`friend.request.resolved` with `ACCEPTED`, or
- * `friend.restored`) may arrive without `is_online`. Its presence is then unknown, so the
+ * A friend added by a social event (`friend.request.resolved` with `ACCEPTED`) may arrive
+ * without `is_online`. Its presence is then unknown, so the
  * list is read again, quietly, instead of showing the new friend as offline.
  */
 
