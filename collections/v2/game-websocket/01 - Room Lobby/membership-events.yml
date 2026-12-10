@@ -13,7 +13,7 @@ docs: |-
 
   ## Purpose and trigger
 
-  Observes membership changes produced by join, Exit, host kick, disconnect expiry, and post-game timeout. `room.player.joined` occurs only in `WAITING`; `room.player.left` may occur in any non-closed state.
+  Observes membership changes produced by join, Exit, host kick, and disconnect expiry. `room.player.joined` occurs only in `WAITING`; `room.player.left` may occur in any non-closed state.
 
   ## Connection parameters
 
@@ -38,7 +38,7 @@ docs: |-
   | `payload.player.role` | enum | yes | yes | `SPYMASTER`, `OPERATIVE` | `null` for every new join (unseated) |
   | `payload.player.ready` | boolean | yes | no | `true`, `false` | Readiness at change time |
   | `payload.player.state` | enum | yes | no | `IN_LOBBY`, `IN_GAME`, `POST_GAME` | Member lifecycle state at removal/join |
-  | `payload.reason` | enum | leave only | no | `EXITED`, `SESSION_ENDED`, `DISCONNECTED`, `POST_GAME_TIMEOUT`, `KICKED_BY_HOST`, `ACCOUNT_DELETED`, `SEAT_UNAVAILABLE` | Why membership ended; logout is distinct from transport grace expiry; `SEAT_UNAVAILABLE` removes a member still unseated when a paused match resumes |
+  | `payload.reason` | enum | leave only | no | `EXITED`, `SESSION_ENDED`, `DISCONNECTED`, `KICKED_BY_HOST`, `ACCOUNT_DELETED`, `SEAT_UNAVAILABLE` | Why membership ended; logout is distinct from transport grace expiry; `SEAT_UNAVAILABLE` removes a member still unseated when a paused match resumes |
   | `payload.kicked_by_user_id` | integer | kick only | no | current host ID | Actor for `KICKED_BY_HOST` |
   | `payload.host_user_id` | integer or null | yes | yes | remaining member ID or `null` | Host after change; null only when room closes empty |
   | `payload.player_count` | integer | yes | no | `>= 0` | Membership after change |

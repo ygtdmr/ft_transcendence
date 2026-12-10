@@ -48,7 +48,7 @@ docs: |-
   | Field | Type | Required | Nullable | Allowed values | Description |
   | --- | --- | ---: | ---: | --- | --- |
   | `data.reply` | object | yes | no | `ack` or `error` message | Written to the sending socket unchanged |
-  | `data.closures[]` | array<object> | yes | no | possibly empty | Sockets the Gateway closes after writing the reply; present only with an `error` reply whose cause ends the connection (`ROOM_NOT_FOUND`, `NOT_ROOM_MEMBER`, `POST_GAME_DEADLINE_EXPIRED`). Closures caused by a successful action (leave, kick) arrive as `socket.close` outbox events instead, never both ways |
+  | `data.closures[]` | array<object> | yes | no | possibly empty | Sockets the Gateway closes after writing the reply; present only with an `error` reply whose cause ends the connection (`ROOM_NOT_FOUND`, `NOT_ROOM_MEMBER`). Closures caused by a successful action (leave, kick) arrive as `socket.close` outbox events instead, never both ways |
   | `data.closures[].user_id` | integer | yes | no | positive | Every socket of this user for this room |
   | `data.closures[].code` | integer | yes | no | `4403`, `4404` | WebSocket close code |
   | `data.closures[].reason` | string | yes | no | departure reason or `KICKED_FROM_ROOM` | Close reason text |

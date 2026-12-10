@@ -138,10 +138,10 @@ docs: |-
   | `ft_session` cookie | handshake | yes | string | HttpOnly, Secure, active session | no | Sole handshake credential; automatic on same-origin upgrade | set by Register/Login |
   | `type` | envelope | yes | string enum | `game.clue.submit` | no | Operation | `game.clue.submit` |
   | `request_id` | envelope | yes | string | `1..64` visible ASCII, unique | no | Idempotency key | `req_0020` |
-  | `payload.word` | payload | yes | string | trim; one non-whitespace word; `1..30` Unicode characters | no | Clue stored in Unicode lowercase | `ocean` |
+  | `payload.word` | payload | yes | string | trim; one word of Unicode letters only; `1..30` characters | no | Clue stored in Unicode lowercase | `ocean` |
   | `payload.number` | payload | yes | integer | `1..9` | no | Base guess count `N` | `2` |
 
-  The clue word is trimmed and stored in Unicode lowercase. A clue must not match the word of any unrevealed board card, using case-insensitive comparison after trimming. Words of revealed cards are allowed when all other clue rules are satisfied. No additional word-list, inflection, or proper-noun restrictions apply. " SPACE " normalizes to "space"; "deep ocean" is invalid.
+  The clue word is trimmed and stored in Unicode lowercase. A clue must not match the word of any unrevealed board card, using case-insensitive comparison after trimming. Words of revealed cards are allowed when all other clue rules are satisfied. The word must consist of Unicode letters only: no whitespace, digits or punctuation. No additional word-list, inflection, or proper-noun restrictions apply. " SPACE " normalizes to "space"; "deep ocean" and "ice...cream" are invalid.
 
   ## Success behavior and response
 
@@ -286,7 +286,7 @@ docs: |-
   - `ROLE_FORBIDDEN`: an Operative submits; message `Only the active team's Spymaster may submit a clue.`
   - `NOT_YOUR_TURN`: inactive-team Spymaster submits.
   - `INVALID_ROOM_STATE`: room is not `IN_GAME`.
-  - `INVALID_CLUE`: word missing, empty, over 30 characters, contains whitespace, or matches an unrevealed board card's word using case-insensitive comparison (`details.reason`: `INVALID_FORMAT` or `WORD_ON_BOARD`).
+  - `INVALID_CLUE`: word missing, empty, over 30 characters, contains anything but letters (whitespace, digits, punctuation), or matches an unrevealed board card's word using case-insensitive comparison (`details.reason`: `INVALID_FORMAT` or `WORD_ON_BOARD`).
   - `INVALID_CLUE_NUMBER`: number is non-integer or outside `1..9`.
   - `GAME_ALREADY_FINISHED`: phase is `GAME_OVER`.
 
@@ -356,7 +356,7 @@ docs: |-
       "request_id": "req_0026",
       "error": {
         "code": "INVALID_CLUE",
-        "message": "payload.word must contain exactly one non-whitespace word.",
+        "message": "payload.word must be one word of letters only.",
         "details": {
           "field": "payload.word",
           "reason": "INVALID_FORMAT"

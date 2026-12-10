@@ -38,7 +38,7 @@ docs: |-
   | --- | --- | --- | --- |
   | `room.state` | `room` | connect, recovery, room mutation | per recipient when game exists |
   | `room.player.joined` | `player`, `host_user_id`, `player_count`, `room_status` | REST join | common |
-  | `room.player.left` | membership fields plus `reason`; optional `kicked_by_user_id` | Exit, logout, disconnect expiry, host kick, post-game timeout, unseated member when a paused match resumes (`SEAT_UNAVAILABLE`) | common |
+  | `room.player.left` | membership fields plus `reason`; optional `kicked_by_user_id` | Exit, logout, disconnect expiry, host kick, unseated member when a paused match resumes (`SEAT_UNAVAILABLE`) | common |
   | `room.player.returned_to_lobby` | user, previous game, room/member state | accepted `room.lobby.return` | common |
   | `room.post_game.started` | game ID, deadline, pending users | immediately after `game.ended` | common |
   | `room.post_game.completed` | room status, remaining members | pending set becomes empty | common |

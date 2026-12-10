@@ -93,11 +93,11 @@ docs:
 
     ## Errors and connection policy
 
-    Action errors normally retain the connection and never mutate room/game state. Room-socket errors are `INVALID_EVENT`, `INVALID_PAYLOAD`, `NOT_ROOM_MEMBER`, `TARGET_NOT_ROOM_MEMBER`, `INVALID_ROOM_STATE`, `NOT_HOST`, `CANNOT_KICK_SELF`, `POST_GAME_PENDING`, `POST_GAME_DEADLINE_EXPIRED`, `TEAM_REQUIRED`, `ROLE_REQUIRED`, `ROLE_CONFLICT`, `NOT_YOUR_TURN`, `ROLE_FORBIDDEN`, `INVALID_CLUE`, `INVALID_CLUE_NUMBER`, `INVALID_CARD`, `CARD_ALREADY_REVEALED`, `NO_GUESSES_REMAINING`, and `GAME_ALREADY_FINISHED`; `POST_GAME_DEADLINE_EXPIRED` completes timeout removal and closes that member's socket with `4403`. All are defined in `06 - Errors/error-catalog.yml`. `UNAUTHORIZED` and account deletion close with `4401`; host kick and post-game timeout close the affected member with `4403`; a staffing shutdown sends `room.closed` and then closes every room socket with `4404`.
+    Action errors normally retain the connection and never mutate room/game state. Room-socket errors are `INVALID_EVENT`, `INVALID_PAYLOAD`, `NOT_ROOM_MEMBER`, `TARGET_NOT_ROOM_MEMBER`, `INVALID_ROOM_STATE`, `NOT_HOST`, `CANNOT_KICK_SELF`, `POST_GAME_PENDING`, `TEAM_REQUIRED`, `ROLE_REQUIRED`, `ROLE_CONFLICT`, `NOT_YOUR_TURN`, `ROLE_FORBIDDEN`, `INVALID_CLUE`, `INVALID_CLUE_NUMBER`, `INVALID_CARD`, `CARD_ALREADY_REVEALED`, `NO_GUESSES_REMAINING`, and `GAME_ALREADY_FINISHED`. All are defined in `06 - Errors/error-catalog.yml`. `UNAUTHORIZED` and account deletion close with `4401`; host kick closes the affected member with `4403`; a staffing shutdown sends `room.closed` and then closes every room socket with `4404`.
 
     ## Example index
 
-    `01 - Room Lobby` contains independent Back to Lobby, host kick, and post-game timeout events. `03 - Ready & Countdown` contains minimum valid room, countdown, and cancellation. `07 - Full State Scenarios` contains full Spymaster and Operative boards plus the mixed `IN_LOBBY`/`POST_GAME` projection. `04 - Game` contains clue, reveal outcomes, pass, terminal results, and invalid-action cases.
+    `01 - Room Lobby` contains independent Back to Lobby, host kick, and post-game deadline events. `03 - Ready & Countdown` contains minimum valid room, countdown, and cancellation. `07 - Full State Scenarios` contains full Spymaster and Operative boards plus the mixed `IN_LOBBY`/`POST_GAME` projection. `04 - Game` contains clue, reveal outcomes, pass, terminal results, and invalid-action cases.
   type: text/markdown
 bundled: false
 extensions: {}

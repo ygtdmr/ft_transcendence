@@ -29,7 +29,7 @@ docs: |-
 
   The default decision window is 60 seconds and is server-configurable. Disconnect does not pause or extend it. Reconnect before the deadline returns the recipient's result projection and remaining absolute deadline.
 
-  At the deadline every member still in `POST_GAME` is removed with `room.player.left.payload.reason = POST_GAME_TIMEOUT`. If no members remain the room becomes `CLOSED`; otherwise it remains `WAITING`. After the first Back to Lobby, shared status never falls back to `POST_GAME`, even if every returned member exits before this cleanup. Whenever the pending set becomes empty—by return, Exit, kick, or timeout—the cause-specific event(s) come first, then the server emits `room.post_game.completed`, then one final recipient-specific `room.state` to remaining members. If the room closes empty, no socket remains to receive that final snapshot.
+  At the deadline every member still in `POST_GAME` is returned to the lobby by the server, exactly as if they had sent `room.return_to_lobby`: each one becomes `IN_LOBBY` with `ready:false`, keeps team and role, and is announced with `room.player.returned_to_lobby`. Nobody is removed and no socket closes; the room is `WAITING` afterwards. After the first Back to Lobby, shared status never falls back to `POST_GAME`, even if every returned member exits before the deadline. Whenever the pending set becomes empty—by return, Exit, kick, or deadline—the cause-specific event(s) come first, then the server emits `room.post_game.completed`, then one final recipient-specific `room.state` to remaining members. If the room closes empty, no socket remains to receive that final snapshot.
 
   ```json
   {
