@@ -18,7 +18,6 @@ import * as styles from './ReadyRoom.styles';
 
 const EXIT_NOTICE: Partial<Record<RoomExit, string>> = {
   KICKED: 'room.recovery.kicked',
-  POST_GAME_TIMEOUT: 'room.recovery.postGameTimeout',
   SEAT_UNAVAILABLE: 'room.recovery.seatUnavailable',
   INSUFFICIENT_PLAYERS: 'room.recovery.insufficientPlayers',
 };

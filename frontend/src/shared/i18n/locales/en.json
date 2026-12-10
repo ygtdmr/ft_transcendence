@@ -588,7 +588,6 @@
 			"removed": "You are no longer a member of that room.",
 			"legacy": "You're still in a room from an older version of the game, which can't be opened here. It closes on its own once it ends.",
 			"kicked": "The room owner removed you from the room.",
-			"postGameTimeout": "You didn't choose in time, so you left the room after the match.",
 			"insufficientPlayers": "The room closed: a team stayed without a player it needed. The match didn't count.",
 			"seatUnavailable": "The match resumed before you took a seat, so you left the room."
 		},
@@ -648,7 +647,7 @@
 			"placeholder": "Type a one-word clue",
 			"submit": "Give Clue",
 			"sending": "Sending…",
-			"rule": "Use one word of up to 30 letters, with no spaces.",
+			"rule": "Use one word of up to 30 letters only: no spaces, digits or punctuation.",
 			"decrease": "Fewer cards",
 			"increase": "More cards",
 			"sent": "Clue Sent",

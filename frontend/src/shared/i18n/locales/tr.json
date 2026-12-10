@@ -588,7 +588,6 @@
 			"removed": "Artık o odanın üyesi değilsin.",
 			"legacy": "Oyunun eski bir sürümüne ait bir odadasın ve bu oda burada açılamıyor. Oda bitince kendiliğinden kapanır.",
 			"kicked": "Oda sahibi seni odadan çıkardı.",
-			"postGameTimeout": "Zamanında seçim yapmadığın için maçtan sonra odadan ayrıldın.",
 			"insufficientPlayers": "Oda kapandı: bir takım gereken oyuncusu olmadan kaldı. Maç sayılmadı.",
 			"seatUnavailable": "Sen yer almadan maç devam etti, bu yüzden odadan çıktın."
 		},
@@ -648,7 +647,7 @@
 			"placeholder": "Tek kelimelik ipucu yaz",
 			"submit": "İpucu Ver",
 			"sending": "Gönderiliyor…",
-			"rule": "Boşluksuz, en fazla 30 harflik tek bir kelime kullan.",
+			"rule": "Sadece harflerden oluşan, en fazla 30 harflik tek bir kelime kullan.",
 			"decrease": "Daha az kart",
 			"increase": "Daha fazla kart",
 			"sent": "İpucu Gönderildi",

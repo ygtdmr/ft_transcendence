@@ -74,7 +74,13 @@ function StagePanel({
   switch (stage) {
     case 'CLUE':
       // The form lives for one clue phase, so a new turn always starts from an empty form.
-      return <ClueForm actions={actions} boardWords={game.board.map((card) => card.word)} />;
+      // Only unrevealed words are refused; a revealed card's word may be a clue.
+      return (
+        <ClueForm
+          actions={actions}
+          boardWords={game.board.filter((card) => !card.revealed).map((card) => card.word)}
+        />
+      );
     case 'CLUE_SENT':
       return clue ? <ClueSentPanel clue={clue} guessesRemaining={guesses} /> : null;
     case 'GUESSING': {

@@ -122,7 +122,6 @@ export type WsErrorCode =
   | 'CANNOT_KICK_SELF'
   | 'INVALID_ROOM_STATE'
   | 'POST_GAME_PENDING'
-  | 'POST_GAME_DEADLINE_EXPIRED'
   | 'TEAM_REQUIRED'
   | 'ROLE_REQUIRED'
   | 'ROLE_CONFLICT'
@@ -167,7 +166,6 @@ export type MemberLeftReason =
   | 'EXITED'
   | 'SESSION_ENDED'
   | 'DISCONNECTED'
-  | 'POST_GAME_TIMEOUT'
   | 'KICKED_BY_HOST'
   | 'ACCOUNT_DELETED'
   /** An unseated member when the paused match they joined resumed without them. */
@@ -330,7 +328,7 @@ export interface StaffingDeparture {
   username: string;
   team: Team;
   role: PlayingRole;
-  reason: Exclude<MemberLeftReason, 'POST_GAME_TIMEOUT' | 'SEAT_UNAVAILABLE'>;
+  reason: Exclude<MemberLeftReason, 'SEAT_UNAVAILABLE'>;
 }
 
 /** A team lost its only Spymaster or its last Operative: the shutdown countdown starts. */

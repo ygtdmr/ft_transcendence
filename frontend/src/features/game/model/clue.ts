@@ -1,6 +1,7 @@
 /**
- * The clue rule from the contract: after trimming, one word of 1..30 characters with no
- * whitespace that is not a word on the board, and a number from 1 through 9. The form uses
+ * The clue rule from the contract: after trimming, one word of 1..30 letters only (no
+ * whitespace, digits or punctuation) that is not an unrevealed word on the board, and a
+ * number from 1 through 9. The form uses
  * it only to enable Give Clue; the server validates the clue itself.
  */
 
@@ -10,7 +11,7 @@ const CLUE_MAX_LENGTH = 30;
 
 export function isOneWordClue(trimmed: string): boolean {
   const length = [...trimmed].length;
-  return length >= 1 && length <= CLUE_MAX_LENGTH && !/\s/u.test(trimmed);
+  return length >= 1 && length <= CLUE_MAX_LENGTH && /^\p{L}+$/u.test(trimmed);
 }
 
 /** Whether the trimmed clue is a board word, compared case-insensitively as the server does. */

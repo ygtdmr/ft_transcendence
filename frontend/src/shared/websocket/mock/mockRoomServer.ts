@@ -828,9 +828,7 @@ export class MockRoomServer implements MockServerBinding {
     });
     if (
       userId === this.self.user_id &&
-      (reason === 'KICKED_BY_HOST' ||
-        reason === 'POST_GAME_TIMEOUT' ||
-        reason === 'SEAT_UNAVAILABLE')
+      (reason === 'KICKED_BY_HOST' || reason === 'SEAT_UNAVAILABLE')
     ) {
       this.flush();
       [...this.endpoints].forEach((endpoint) => endpoint.simulateClose('NOT_ROOM_MEMBER'));
@@ -979,14 +977,13 @@ export class MockRoomServer implements MockServerBinding {
       );
     if (game.current_turn.phase !== 'WAITING_FOR_CLUE') this.invalidState();
     const clue = word.trim().toLowerCase();
-    if (!/^\S{1,30}$/u.test(clue))
-      throw new MockActionError(
-        'INVALID_CLUE',
-        'payload.word must contain exactly one non-whitespace word.',
-        { field: 'payload.word', reason: 'INVALID_FORMAT' },
-      );
-    // No board word, revealed or not, may be a clue.
-    if (game.board.some((card) => card.word.toLowerCase() === clue))
+    if (!/^\p{L}{1,30}$/u.test(clue))
+      throw new MockActionError('INVALID_CLUE', 'payload.word must be one word of letters only.', {
+        field: 'payload.word',
+        reason: 'INVALID_FORMAT',
+      });
+    // An unrevealed board word may not be a clue; a revealed one may.
+    if (game.board.some((card) => !card.revealed && card.word.toLowerCase() === clue))
       throw new MockActionError(
         'INVALID_CLUE',
         'This clue cannot be used because it is one of the words on the board.',
@@ -1181,10 +1178,11 @@ export class MockRoomServer implements MockServerBinding {
     this.postGameTimer = setTimeout(() => this.expirePostGame(), this.postGameMs);
   }
 
+  /** At the deadline, everyone still on the result returns to the lobby, as if they chose it. */
   private expirePostGame(): void {
     this.postGameTimer = null;
     for (const p of this.room.players.filter((m) => m.state === 'POST_GAME')) {
-      this.removeMember(p.user_id, 'POST_GAME_TIMEOUT');
+      this.doReturn(p.user_id);
     }
     this.flush();
   }
