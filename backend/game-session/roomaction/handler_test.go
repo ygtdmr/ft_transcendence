@@ -506,7 +506,7 @@ func TestExpireStaffingDeadlineInEmptyRoom(t *testing.T) {
 	}
 }
 
-func TestExpirePostGameDeadlineRemovesUndecidedMembers(t *testing.T) {
+func TestExpirePostGameDeadlineReturnsUndecidedMembersToLobby(t *testing.T) {
 	h := newHarness(t)
 	roomID := readyRoom(t, h, nil)
 	startAt := now.Add(5 * time.Second)
@@ -514,9 +514,6 @@ func TestExpirePostGameDeadlineRemovesUndecidedMembers(t *testing.T) {
 		t.Fatalf("start: %v", err)
 	}
 	finishGame(t, h, roomID, startAt)
-	if _, err := h.svc.ReturnToLobby(h.store, roomID, 1, startAt); err != nil {
-		t.Fatalf("return to lobby: %v", err)
-	}
 
 	if _, err := h.run(func(tx service.RoomStore) (roomaction.Outcome, error) {
 		return h.actions.RunDeadline(tx, roomaction.DeadlineExpirePostGame, roomID, 0, startAt.Add(61*time.Second))
@@ -524,18 +521,11 @@ func TestExpirePostGameDeadlineRemovesUndecidedMembers(t *testing.T) {
 		t.Fatalf("expire post game: %v", err)
 	}
 	events := eventsAfter(t, h, roomID, 0)
-	if countEvents(events, "room.player.left") != 3 || !recipientsOf(events, "room.player.left")[1] {
-		t.Fatalf("host must hear three timeouts: %+v", events)
+	if countEvents(events, "room.player.returned_to_lobby") != 16 || countEvents(events, "room.post_game.completed") != 4 {
+		t.Fatalf("four returns and one completion, each announced to all four: %+v", events)
 	}
-	if payloadOf(t, events, "room.player.left")["reason"] != string(room.DeparturePostGameTimeout) {
-		t.Fatalf("left reason: %+v", payloadOf(t, events, "room.player.left"))
-	}
-	completed := payloadOf(t, events, "room.post_game.completed")
-	if completed == nil || len(completed["remaining_member_ids"].([]any)) != 1 {
-		t.Fatalf("post_game.completed: %+v", completed)
-	}
-	if countEvents(events, "room.state") != 1 || countEvents(events, "socket.close") != 3 {
-		t.Fatalf("one room.state for the host, three closures: %+v", events)
+	if countEvents(events, "room.player.left") != 0 || countEvents(events, "socket.close") != 0 {
+		t.Fatalf("nobody may be removed at the deadline: %+v", events)
 	}
 }
 
@@ -642,8 +632,8 @@ func TestLateClueSwitchesTurnAndRejectsSender(t *testing.T) {
 	}
 }
 
-// A return after the deadline: the undecided members are removed and announced, the late member is rejected.
-func TestLateReturnCleansUpAndRejectsSender(t *testing.T) {
+// A return after the deadline succeeds like any other: the deadline no longer rejects anyone.
+func TestLateReturnStillReturnsTheSender(t *testing.T) {
 	h := newHarness(t)
 	roomID := readyRoom(t, h, nil)
 	startAt := now.Add(5 * time.Second)
@@ -651,21 +641,14 @@ func TestLateReturnCleansUpAndRejectsSender(t *testing.T) {
 		t.Fatalf("start: %v", err)
 	}
 	finishGame(t, h, roomID, startAt)
-	if _, err := h.svc.ReturnToLobby(h.store, roomID, 1, startAt); err != nil {
-		t.Fatalf("return to lobby: %v", err)
-	}
 
 	outcome, err := h.run(func(tx service.RoomStore) (roomaction.Outcome, error) {
 		return h.actions.ReturnToLobby(tx, roomID, 2, startAt.Add(61*time.Second))
 	})
-	if err != nil {
-		t.Fatalf("late return must not be a hard error: %v", err)
+	if err != nil || outcome.ActorError != nil || outcome.ActorReply == nil {
+		t.Fatalf("a late return must succeed like any other: err=%v outcome=%+v", err, outcome)
 	}
-	if !errors.Is(outcome.ActorError, room.ErrPostGameDeadlineExpired) || outcome.ActorReply != nil {
-		t.Fatalf("late member must be rejected without an ack: %+v", outcome)
-	}
-	events := eventsAfter(t, h, roomID, 0)
-	if countEvents(events, "room.player.left") != 3 || countEvents(events, "room.post_game.completed") != 1 || countEvents(events, "socket.close") != 3 {
-		t.Fatalf("host must hear the cleanup and three sockets close: %+v", events)
+	if countEvents(eventsAfter(t, h, roomID, 0), "room.player.returned_to_lobby") != 4 {
+		t.Fatalf("one return announced to all four: %+v", eventsAfter(t, h, roomID, 0))
 	}
 }

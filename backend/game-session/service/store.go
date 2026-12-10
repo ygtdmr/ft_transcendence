@@ -42,7 +42,7 @@ type RoomStore interface {
 	SaveGameStart(r *room.Room, members []room.RoomMember, g *game.Game) error
 	SaveGame(g *game.Game) error
 	SaveGameEnd(r *room.Room, members []room.RoomMember, g *game.Game, lastGame *room.LastGameView) error
-	SaveExpiredPostGame(r *room.Room, removedUserIDs []int64) error
+	SaveExpiredPostGame(r *room.Room, returnedMembers []room.RoomMember) error
 
 	//outbox events
 	NextEventSequence(roomID int64) (int64, error)

@@ -1,7 +1,6 @@
 package roomaction
 
 import (
-	"errors"
 	"time"
 
 	"game-session/game"
@@ -149,14 +148,6 @@ func (handler *Handler) ReturnToLobby(tx service.RoomStore, roomID int64, userID
 		return Outcome{}, err
 	}
 	returned, err := handler.rooms.ReturnToLobby(tx, roomID, userID, now)
-	if errors.Is(err, room.ErrPostGameDeadlineExpired) {
-		outcome, expireErr := handler.expirePostGame(tx, roomID, now)
-		if expireErr != nil {
-			return Outcome{}, expireErr
-		}
-		outcome.ActorError = err
-		return outcome, nil
-	}
 	if err != nil {
 		return Outcome{}, err
 	}

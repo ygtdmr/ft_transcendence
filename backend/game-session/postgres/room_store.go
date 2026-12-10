@@ -122,10 +122,10 @@ func (s *Store) SaveRoom(r *room.Room) error {
 }
 
 // UPDATE rooms SET status = 'WAITING', post_game_ends_at = NULL WHERE room_id = 1;
-// DELETE FROM room_members WHERE room_id = 1 AND user_id IN (43, 44);
-func (s *Store) SaveExpiredPostGame(r *room.Room, removedUserIDs []int64) error {
+// UPDATE room_members SET state = 'IN_LOBBY', ready = false WHERE room_id = 1 AND user_id IN (43, 44);
+func (s *Store) SaveExpiredPostGame(r *room.Room, returnedMembers []room.RoomMember) error {
 	if err := s.db.Save(r).Error; err != nil {
 		return err
 	}
-	return s.db.Where("room_id = ? AND user_id IN ?", r.RoomID, removedUserIDs).Delete(&room.RoomMember{}).Error
+	return saveMembers(s.db, returnedMembers)
 }

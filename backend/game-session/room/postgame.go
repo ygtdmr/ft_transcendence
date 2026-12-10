@@ -73,7 +73,7 @@ type ReturnResult struct {
 	PostGameCompleted bool
 }
 
-func (r *Room) validateReturn(members []RoomMember, userID int64, now time.Time) (*RoomMember, error) {
+func (r *Room) validateReturn(members []RoomMember, userID int64) (*RoomMember, error) {
 	if r.Status == StatusClosed {
 		return nil, ErrRoomNotFound
 	}
@@ -84,14 +84,11 @@ func (r *Room) validateReturn(members []RoomMember, userID int64, now time.Time)
 	if member.State != StatePostGame {
 		return nil, ErrInvalidRoomState
 	}
-	if r.PostGameEndsAt != nil && !now.Before(*r.PostGameEndsAt) {
-		return nil, ErrPostGameDeadlineExpired
-	}
 	return member, nil
 }
 
-func (r *Room) ReturnToLobby(input RoomInput, userID int64, now time.Time) (ReturnResult, error) {
-	member, err := r.validateReturn(input.Members, userID, now)
+func (r *Room) ReturnToLobby(input RoomInput, userID int64) (ReturnResult, error) {
+	member, err := r.validateReturn(input.Members, userID)
 	if err != nil {
 		return ReturnResult{}, err
 	}
@@ -112,7 +109,7 @@ func (r *Room) ReturnToLobby(input RoomInput, userID int64, now time.Time) (Retu
 }
 
 type PostGameTimeoutResult struct {
-	RemovedUserIDs []int64
+	ReturnedMembers []RoomMember
 }
 
 func (r *Room) ExpirePostGame(input RoomInput, now time.Time) (PostGameTimeoutResult, error) {
@@ -120,23 +117,18 @@ func (r *Room) ExpirePostGame(input RoomInput, now time.Time) (PostGameTimeoutRe
 		return PostGameTimeoutResult{}, nil
 	}
 
-	var removed []int64
-	remaining := make([]RoomMember, 0, len(input.Members))
+	var returned []RoomMember
 	for _, current := range input.Members {
-		if current.State == StatePostGame {
-			removed = append(removed, current.UserID)
-		} else {
-			remaining = append(remaining, current)
+		if current.State != StatePostGame {
+			continue
 		}
+		updated := current
+		updated.State = StateInLobby
+		updated.Ready = false
+		returned = append(returned, updated)
 	}
 
 	r.PostGameEndsAt = nil
 	r.Status = StatusWaiting
-	r.HostUserID = r.hostAfterDeparture(remaining)
-	if len(remaining) == 0 {
-		closeAt := now.Add(emptyRoomTimeout)
-		r.EmptySince = &now
-		r.CloseAt = &closeAt
-	}
-	return PostGameTimeoutResult{RemovedUserIDs: removed}, nil
+	return PostGameTimeoutResult{ReturnedMembers: returned}, nil
 }

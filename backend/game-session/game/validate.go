@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 )
 
@@ -143,6 +144,11 @@ func validateClue(board *Board, clue *Clue) (Clue, error) {
 	}
 	if len(strings.Fields(word)) != 1 {
 		return Clue{}, fmt.Errorf("%w: %w: clue word cannot contain spaces", ErrInvalidClue, ErrClueInvalidFormat)
+	}
+	for _, character := range word {
+		if !unicode.IsLetter(character) {
+			return Clue{}, fmt.Errorf("%w: %w: clue word must contain only letters", ErrInvalidClue, ErrClueInvalidFormat)
+		}
 	}
 	if utf8.RuneCountInString(word) > 30 {
 		return Clue{}, fmt.Errorf("%w: %w: clue word cannot exceed 30 characters", ErrInvalidClue, ErrClueInvalidFormat)
