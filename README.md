@@ -11,7 +11,7 @@ This repository is the development, Git-native API contract for the `ft_transcen
 - `environments/local.yml` — safe localhost defaults and blank secret session values.
 - `workspace.yml` — product rules, state machines, fixtures, privacy, and protocol boundaries.
 
-Auth Service (`auth-service`) and User Service (`user-service`) are independently deployable services. Auth owns account identity, credentials, Google OAuth and sessions; User owns canonical usernames, profiles, avatars, social relationships, reports and current presence aggregation. They share an Auth-assigned `user_id` and coordinate profile provisioning and account deletion through internal REST and durable operations. See `workspace.yml`, Auth and User Service Boundary, for ownership, routing and private integration contracts.
+Auth Service (`auth-service`) and User Service (`user-service`) are independently deployable services. Auth owns account identity, credentials, Google OAuth and sessions; User owns canonical usernames, profiles, avatars, social relationships and current presence aggregation. They share an Auth-assigned `user_id` and coordinate profile provisioning and account deletion through internal REST and durable operations. See `workspace.yml`, Auth and User Service Boundary, for ownership, routing and private integration contracts.
 
 Game Gateway serves room sockets and Notification Gateway serves the per-user notification socket; both validate sessions with Auth. PostgreSQL owns each service's domain state and transactional outboxes. Gateways keep live socket registries in memory, and User's internal REST queries supply current presence. Committed events travel through RabbitMQ. The project has no chat and no friend room invitations.
 

@@ -30,9 +30,9 @@ docs: |-
 
   | Field | Type | Required | Nullable | Allowed values | Description |
   | --- | --- | ---: | ---: | --- | --- |
-  | `data.active_friendship` | boolean | yes | no | `true`, `false` | `true` only while an active friendship exists, both accounts are active and neither user blocks the other |
+  | `data.active_friendship` | boolean | yes | no | `true`, `false` | `true` only while a friendship exists and both accounts are active |
 
-  `false` covers no friendship, a block in either direction, a deleting or deleted account and an unknown user. The response never states which of these applies, so it never reveals which side placed a block. Each call reflects current User records; a delayed event never replaces it.
+  `false` covers no friendship, a deleting or deleted account and an unknown user. The response never states which of these applies, so it never reveals which side placed a block. Each call reflects current User records; a delayed event never replaces it.
 
   ## Errors
 

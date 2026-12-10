@@ -25,7 +25,7 @@ docs:
 
     ## Response envelopes
 
-    **Service ownership:** `/api/v1/auth/*` routes to Auth Service (`auth-service`). Profile/search, avatar, friends/requests, blocking, reports and account deletion route to User Service (`user-service`). Stats owns match-history records and profile statistics; Game Session owns room membership. Every protected route validates the session through Auth, while domain authorization belongs to the owning service. Public URLs, cookie rules and response schemas are shared browser contracts, not a shared backend deployment or database. See `workspace.yml`, Auth and User Service Boundary.
+    **Service ownership:** `/api/v1/auth/*` routes to Auth Service (`auth-service`). Profile/search, avatar, friends/requests and account deletion route to User Service (`user-service`). Stats owns match-history records and profile statistics; Game Session owns room membership. Every protected route validates the session through Auth, while domain authorization belongs to the owning service. Public URLs, cookie rules and response schemas are shared browser contracts, not a shared backend deployment or database. See `workspace.yml`, Auth and User Service Boundary.
 
     Every non-empty success is `{ "data": value }`. `204 No Content` has no body. Every error is `{ "error": { "code": string, "message": string, "details": object } }`; `details` is always an object and may be empty.
 
@@ -47,7 +47,6 @@ docs:
     | `POST` | `/api/v1/users/me/avatar` | Upload/replace avatar | yes | active session, valid image |
     | `GET` | `/api/v1/users/me/matches` | Own match history (paginated) | yes | active session |
     | `GET` | `/api/v1/users/{user_id}` | Public persistent profile | yes | user exists |
-    | `POST` | `/api/v1/users/{user_id}/reports` | Report another user | yes | target exists, not self |
     | `GET` | `/api/v1/users/search?q=&limit=&offset=` | Offset-paginated username search for friend discovery | yes | active session |
     | `POST` | `/api/v1/rooms` | Create and host a room | yes | not in active room |
     | `POST` | `/api/v1/rooms/{room_id}/members` | Join a room | yes | `WAITING`, not in active room |
@@ -55,18 +54,16 @@ docs:
     | `DELETE` | `/api/v1/rooms/{room_id}/members/me` | Leave room (forfeits if `IN_GAME`) | yes | room member |
     | `GET` | `/api/v1/rooms/lookup/{room_code}` | Resolve room code to room ID | yes | active room with that code |
     | `GET` | `/api/v1/friends?limit=&offset=` | Offset-paginated friends with snapshot presence | yes | active session |
-    | `POST` | `/api/v1/friends/requests` | Send a friend request | yes | target exists, not self, no block, no friendship or pending request |
+    | `POST` | `/api/v1/friends/requests` | Send a friend request | yes | target exists, not self, no friendship or pending request |
     | `GET` | `/api/v1/friends/requests` | Pending incoming and outgoing friend requests | yes | active session |
     | `POST` | `/api/v1/friends/requests/{request_id}/accept` | Accept a request; become friends | yes | request pending for the caller |
     | `POST` | `/api/v1/friends/requests/{request_id}/decline` | Decline a request | yes | request pending for the caller |
     | `DELETE` | `/api/v1/friends/requests/{request_id}` | Cancel the caller's own pending request | yes | request pending, sent by the caller |
     | `DELETE` | `/api/v1/friends/{user_id}` | Remove a friend | yes | active friendship exists |
-    | `PUT` | `/api/v1/users/{user_id}/block` | Block a user (idempotent) | yes | target exists, not self |
-    | `DELETE` | `/api/v1/users/{user_id}/block` | Lift own block (idempotent) | yes | target exists, not self |
 
     ## Status conventions
 
-    `200` reads/updates/accept/block; `201` creation/join/friend request; `204` session or account deletion, leave/remove; `302` OAuth redirects; `400` malformed syntax; `401` authentication (`UNAUTHORIZED` for a bad access credential, `SESSION_EXPIRED` for a bad refresh credential); `403` access; `404` missing entity; `409` uniqueness/lifecycle conflict; `422` field validation; `429` throttling.
+    `200` reads/updates/accept; `201` creation/join/friend request; `204` session or account deletion, leave/remove; `302` OAuth redirects; `400` malformed syntax; `401` authentication (`UNAUTHORIZED` for a bad access credential, `SESSION_EXPIRED` for a bad refresh credential); `403` access; `404` missing entity; `409` uniqueness/lifecycle conflict; `422` field validation; `429` throttling.
 
     ## Domain and lifetime
 

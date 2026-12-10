@@ -43,7 +43,7 @@ docs: |-
   | `data.results[].user_id` | integer | yes | no | positive | Matched user |
   | `data.results[].username` | string | yes | no | username rule | Matched username |
   | `data.results[].avatar_url` | string | yes | no | URL | Avatar |
-  | `data.results[].relationship` | string enum | yes | no | `NONE`, `REQUEST_SENT`, `REQUEST_RECEIVED`, `FRIENDS`, `BLOCKED` | The requester's relationship to this user (`workspace.yml`, Relationship model); a block by the other user reads as `NONE` |
+  | `data.results[].relationship` | string enum | yes | no | `NONE`, `REQUEST_SENT`, `REQUEST_RECEIVED`, `FRIENDS` | The requester's relationship to this user (`workspace.yml`, Relationship model) |
   | `data.results[].friend_request_id` | integer or null | yes | yes | positive or `null` | The pending request between the two users while `relationship` is `REQUEST_SENT` or `REQUEST_RECEIVED`; otherwise `null` |
 
   No email, credentials, or session data is ever exposed by this endpoint — same privacy boundary as `Get public profile`.

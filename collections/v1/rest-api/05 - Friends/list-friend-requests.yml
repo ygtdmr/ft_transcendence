@@ -14,7 +14,7 @@ docs: |-
 
   ## Purpose
 
-  Returns the caller's pending friend requests: `incoming` ones wait for the caller's Accept or Decline, `outgoing` ones wait for the other user. Resolved requests are never listed. Requests between users where either blocks the other are cancelled by the block and are never listed.
+  Returns the caller's pending friend requests: `incoming` ones wait for the caller's Accept or Decline, `outgoing` ones wait for the other user. Resolved requests are never listed.
 
   ## Request parameters
 
