@@ -6,8 +6,8 @@ require (
 	github.com/gin-gonic/gin v1.12.0
 	github.com/golang-migrate/migrate/v4 v4.19.0
 	github.com/jackc/pgx/v5 v5.13.0
-	github.com/ygtdmr/ft_transcendence/backend/shared v0.0.0
 	github.com/rabbitmq/amqp091-go v1.17.0
+	github.com/ygtdmr/ft_transcendence/backend/shared v0.0.0
 	gorm.io/driver/postgres v1.6.3
 	gorm.io/gorm v1.31.2
 )
