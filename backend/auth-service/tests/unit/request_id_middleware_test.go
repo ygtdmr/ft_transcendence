@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"github.com/gin-gonic/gin"
-	"github.com/melmut-42/ft_transcendence/backend/auth-service/internal/middleware/requestid"
+	"github.com/ygtdmr/ft_transcendence/backend/auth-service/internal/middleware/requestid"
 )
 
 // TestRequestIDMiddleware checks request-ID selection and context preservation.

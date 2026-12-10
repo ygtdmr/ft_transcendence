@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/melmut-42/ft_transcendence/backend/stats-service/internal/config"
+	"github.com/ygtdmr/ft_transcendence/backend/stats-service/internal/config"
 )
 
 const validDatabaseURL = "postgres://stats:secret@localhost:5432/stats?sslmode=disable"

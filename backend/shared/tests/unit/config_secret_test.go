@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/melmut-42/ft_transcendence/backend/shared/config"
+	"github.com/ygtdmr/ft_transcendence/backend/shared/config"
 )
 
 const secretValue = "super-secret-signing-key-0123456789"

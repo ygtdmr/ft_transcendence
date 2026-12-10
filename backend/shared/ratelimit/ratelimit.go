@@ -23,9 +23,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/melmut-42/ft_transcendence/backend/shared/httpresponse"
-	"github.com/melmut-42/ft_transcendence/backend/shared/identity"
-	"github.com/melmut-42/ft_transcendence/backend/shared/serviceauth"
+	"github.com/ygtdmr/ft_transcendence/backend/shared/httpresponse"
+	"github.com/ygtdmr/ft_transcendence/backend/shared/identity"
+	"github.com/ygtdmr/ft_transcendence/backend/shared/serviceauth"
 )
 
 // DefaultMaxKeys is the table size when Config.MaxKeys is zero.

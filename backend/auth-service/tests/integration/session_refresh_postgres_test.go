@@ -12,10 +12,10 @@ import (
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgxpool"
-	repository "github.com/melmut-42/ft_transcendence/backend/auth-service/internal/repository/postgres"
-	"github.com/melmut-42/ft_transcendence/backend/auth-service/internal/security"
-	"github.com/melmut-42/ft_transcendence/backend/auth-service/internal/service"
-	"github.com/melmut-42/ft_transcendence/backend/auth-service/internal/testutil"
+	repository "github.com/ygtdmr/ft_transcendence/backend/auth-service/internal/repository/postgres"
+	"github.com/ygtdmr/ft_transcendence/backend/auth-service/internal/security"
+	"github.com/ygtdmr/ft_transcendence/backend/auth-service/internal/service"
+	"github.com/ygtdmr/ft_transcendence/backend/auth-service/internal/testutil"
 )
 
 // TestSessionRefreshLogoutRacePostgres runs refresh and logout of the same session

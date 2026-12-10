@@ -17,17 +17,17 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
-	"github.com/melmut-42/ft_transcendence/backend/shared/ginhttp"
-	"github.com/melmut-42/ft_transcendence/backend/shared/httpresponse"
-	"github.com/melmut-42/ft_transcendence/backend/shared/identity"
-	"github.com/melmut-42/ft_transcendence/backend/shared/lifecycle"
-	"github.com/melmut-42/ft_transcendence/backend/shared/originguard"
-	"github.com/melmut-42/ft_transcendence/backend/shared/privateclient"
-	"github.com/melmut-42/ft_transcendence/backend/shared/sessionclient"
-	"github.com/melmut-42/ft_transcendence/backend/web-bff/internal/config"
-	"github.com/melmut-42/ft_transcendence/backend/web-bff/internal/presence"
-	"github.com/melmut-42/ft_transcendence/backend/web-bff/internal/proxy"
-	"github.com/melmut-42/ft_transcendence/backend/web-bff/internal/routes"
+	"github.com/ygtdmr/ft_transcendence/backend/shared/ginhttp"
+	"github.com/ygtdmr/ft_transcendence/backend/shared/httpresponse"
+	"github.com/ygtdmr/ft_transcendence/backend/shared/identity"
+	"github.com/ygtdmr/ft_transcendence/backend/shared/lifecycle"
+	"github.com/ygtdmr/ft_transcendence/backend/shared/originguard"
+	"github.com/ygtdmr/ft_transcendence/backend/shared/privateclient"
+	"github.com/ygtdmr/ft_transcendence/backend/shared/sessionclient"
+	"github.com/ygtdmr/ft_transcendence/backend/web-bff/internal/config"
+	"github.com/ygtdmr/ft_transcendence/backend/web-bff/internal/presence"
+	"github.com/ygtdmr/ft_transcendence/backend/web-bff/internal/proxy"
+	"github.com/ygtdmr/ft_transcendence/backend/web-bff/internal/routes"
 )
 
 // ContractVersion is the REST API v1 contract revision GET /api/v1/health

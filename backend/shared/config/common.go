@@ -1,6 +1,6 @@
 package config
 
-import "github.com/melmut-42/ft_transcendence/backend/shared/logging"
+import "github.com/ygtdmr/ft_transcendence/backend/shared/logging"
 
 // Environment names the deployment tier a service runs in.
 type Environment string

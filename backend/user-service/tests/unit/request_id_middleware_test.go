@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/gin-gonic/gin"
-	"github.com/melmut-42/ft_transcendence/backend/user-service/internal/middleware/requestid"
+	"github.com/ygtdmr/ft_transcendence/backend/user-service/internal/middleware/requestid"
 )
 
 // requestIDEngine returns a router that echoes the request ID seen by a handler.

@@ -29,12 +29,12 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
-	"github.com/melmut-42/ft_transcendence/backend/shared/config"
-	"github.com/melmut-42/ft_transcendence/backend/shared/ginhttp"
-	"github.com/melmut-42/ft_transcendence/backend/shared/httpresponse"
-	"github.com/melmut-42/ft_transcendence/backend/shared/lifecycle"
-	"github.com/melmut-42/ft_transcendence/backend/shared/logging"
-	"github.com/melmut-42/ft_transcendence/backend/shared/serviceauth"
+	"github.com/ygtdmr/ft_transcendence/backend/shared/config"
+	"github.com/ygtdmr/ft_transcendence/backend/shared/ginhttp"
+	"github.com/ygtdmr/ft_transcendence/backend/shared/httpresponse"
+	"github.com/ygtdmr/ft_transcendence/backend/shared/lifecycle"
+	"github.com/ygtdmr/ft_transcendence/backend/shared/logging"
+	"github.com/ygtdmr/ft_transcendence/backend/shared/serviceauth"
 )
 
 // ServiceName is the fixed service attribute of every log record. A real

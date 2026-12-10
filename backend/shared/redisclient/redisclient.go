@@ -18,7 +18,7 @@ import (
 
 	"github.com/redis/go-redis/v9"
 
-	"github.com/melmut-42/ft_transcendence/backend/shared/config"
+	"github.com/ygtdmr/ft_transcendence/backend/shared/config"
 )
 
 const (

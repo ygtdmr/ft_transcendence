@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/melmut-42/ft_transcendence/backend/shared/config"
+	"github.com/ygtdmr/ft_transcendence/backend/shared/config"
 )
 
 const fileVarSecret = "postgres://svc:s3cret-password@postgres:5432/app"

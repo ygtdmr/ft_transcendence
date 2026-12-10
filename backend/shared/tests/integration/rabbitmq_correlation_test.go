@@ -5,10 +5,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/melmut-42/ft_transcendence/backend/shared/rabbitmq"
-	"github.com/melmut-42/ft_transcendence/backend/shared/requestid"
-	"github.com/melmut-42/ft_transcendence/backend/shared/tracecontext"
 	amqp "github.com/rabbitmq/amqp091-go"
+	"github.com/ygtdmr/ft_transcendence/backend/shared/rabbitmq"
+	"github.com/ygtdmr/ft_transcendence/backend/shared/requestid"
+	"github.com/ygtdmr/ft_transcendence/backend/shared/tracecontext"
 )
 
 // TestCorrelationSurvivesARealBroker publishes a message with a request's

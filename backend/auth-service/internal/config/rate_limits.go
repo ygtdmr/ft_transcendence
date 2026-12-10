@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/melmut-42/ft_transcendence/backend/shared/ratelimit"
+	"github.com/ygtdmr/ft_transcendence/backend/shared/ratelimit"
 )
 
 // RateLimit allows at most Count requests per Window for one key.

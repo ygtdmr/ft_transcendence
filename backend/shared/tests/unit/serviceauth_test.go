@@ -9,9 +9,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/melmut-42/ft_transcendence/backend/shared/config"
-	"github.com/melmut-42/ft_transcendence/backend/shared/httpresponse"
-	"github.com/melmut-42/ft_transcendence/backend/shared/serviceauth"
+	"github.com/ygtdmr/ft_transcendence/backend/shared/config"
+	"github.com/ygtdmr/ft_transcendence/backend/shared/httpresponse"
+	"github.com/ygtdmr/ft_transcendence/backend/shared/serviceauth"
 )
 
 const (

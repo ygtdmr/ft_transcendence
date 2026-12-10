@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/melmut-42/ft_transcendence/backend/shared/logging"
+	"github.com/ygtdmr/ft_transcendence/backend/shared/logging"
 )
 
 const (

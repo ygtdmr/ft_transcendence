@@ -4,8 +4,8 @@ import (
 	"testing"
 	"time"
 
-	repository "github.com/melmut-42/ft_transcendence/backend/auth-service/internal/repository/postgres"
-	"github.com/melmut-42/ft_transcendence/backend/auth-service/internal/service"
+	repository "github.com/ygtdmr/ft_transcendence/backend/auth-service/internal/repository/postgres"
+	"github.com/ygtdmr/ft_transcendence/backend/auth-service/internal/service"
 )
 
 func TestSessionRevocationRetryPostgres(t *testing.T) {

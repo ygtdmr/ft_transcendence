@@ -19,8 +19,8 @@ import (
 	"time"
 
 	"github.com/gorilla/websocket"
-	"github.com/melmut-42/ft_transcendence/backend/game-gateway/internal/app"
-	"github.com/melmut-42/ft_transcendence/backend/game-gateway/internal/config"
+	"github.com/ygtdmr/ft_transcendence/backend/game-gateway/internal/app"
+	"github.com/ygtdmr/ft_transcendence/backend/game-gateway/internal/config"
 )
 
 const (

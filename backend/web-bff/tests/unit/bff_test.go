@@ -15,10 +15,10 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
-	sharedconfig "github.com/melmut-42/ft_transcendence/backend/shared/config"
-	"github.com/melmut-42/ft_transcendence/backend/shared/identity"
-	"github.com/melmut-42/ft_transcendence/backend/web-bff/internal/app"
-	"github.com/melmut-42/ft_transcendence/backend/web-bff/internal/config"
+	sharedconfig "github.com/ygtdmr/ft_transcendence/backend/shared/config"
+	"github.com/ygtdmr/ft_transcendence/backend/shared/identity"
+	"github.com/ygtdmr/ft_transcendence/backend/web-bff/internal/app"
+	"github.com/ygtdmr/ft_transcendence/backend/web-bff/internal/config"
 )
 
 const (

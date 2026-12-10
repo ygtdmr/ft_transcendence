@@ -11,10 +11,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/melmut-42/ft_transcendence/backend/user-service/internal/client/authclient"
-	"github.com/melmut-42/ft_transcendence/backend/user-service/internal/client/gameclient"
-	"github.com/melmut-42/ft_transcendence/backend/user-service/internal/client/statsclient"
-	"github.com/melmut-42/ft_transcendence/backend/user-service/internal/service"
+	"github.com/ygtdmr/ft_transcendence/backend/user-service/internal/client/authclient"
+	"github.com/ygtdmr/ft_transcendence/backend/user-service/internal/client/gameclient"
+	"github.com/ygtdmr/ft_transcendence/backend/user-service/internal/client/statsclient"
+	"github.com/ygtdmr/ft_transcendence/backend/user-service/internal/service"
 )
 
 const deletionOperation = "3f9b2c71-5d4e-4a86-9c1b-7e2a6d0f8b53"

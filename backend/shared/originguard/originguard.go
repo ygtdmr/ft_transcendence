@@ -27,7 +27,7 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/melmut-42/ft_transcendence/backend/shared/httpresponse"
+	"github.com/ygtdmr/ft_transcendence/backend/shared/httpresponse"
 )
 
 // Guard knows the one origin the deployment serves.

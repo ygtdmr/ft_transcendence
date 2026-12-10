@@ -10,8 +10,8 @@ import (
 	"strings"
 	"time"
 
-	sharedconfig "github.com/melmut-42/ft_transcendence/backend/shared/config"
-	"github.com/melmut-42/ft_transcendence/backend/shared/lifecycle"
+	sharedconfig "github.com/ygtdmr/ft_transcendence/backend/shared/config"
+	"github.com/ygtdmr/ft_transcendence/backend/shared/lifecycle"
 )
 
 // ServiceName is the fixed service attribute of every log record.

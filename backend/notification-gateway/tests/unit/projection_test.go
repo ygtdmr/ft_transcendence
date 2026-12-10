@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/melmut-42/ft_transcendence/backend/notification-gateway/internal/events"
+	"github.com/ygtdmr/ft_transcendence/backend/notification-gateway/internal/events"
 )
 
 func envelope(eventID, eventType, occurredAt, payload string) []byte {

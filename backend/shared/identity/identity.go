@@ -20,7 +20,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/melmut-42/ft_transcendence/backend/shared/httpresponse"
+	"github.com/ygtdmr/ft_transcendence/backend/shared/httpresponse"
 )
 
 // SessionCookie is the only carrier of the browser access credential.

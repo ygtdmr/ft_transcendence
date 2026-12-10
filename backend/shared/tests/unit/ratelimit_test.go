@@ -10,9 +10,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/melmut-42/ft_transcendence/backend/shared/identity"
-	"github.com/melmut-42/ft_transcendence/backend/shared/ratelimit"
-	"github.com/melmut-42/ft_transcendence/backend/shared/serviceauth"
+	"github.com/ygtdmr/ft_transcendence/backend/shared/identity"
+	"github.com/ygtdmr/ft_transcendence/backend/shared/ratelimit"
+	"github.com/ygtdmr/ft_transcendence/backend/shared/serviceauth"
 )
 
 type fakeClock struct {

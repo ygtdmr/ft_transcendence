@@ -1,12 +1,12 @@
-module github.com/melmut-42/ft_transcendence/backend/game-gateway
+module github.com/ygtdmr/ft_transcendence/backend/game-gateway
 
 go 1.27.4
 
 require (
 	github.com/gin-gonic/gin v1.12.0
 	github.com/gorilla/websocket v1.5.3
-	github.com/melmut-42/ft_transcendence/backend/shared v0.0.0
 	github.com/rabbitmq/amqp091-go v1.17.0
+	github.com/ygtdmr/ft_transcendence/backend/shared v0.0.0
 )
 
 require (
@@ -41,4 +41,4 @@ require (
 	google.golang.org/protobuf v1.36.12 // indirect
 )
 
-replace github.com/melmut-42/ft_transcendence/backend/shared => ../shared
+replace github.com/ygtdmr/ft_transcendence/backend/shared => ../shared

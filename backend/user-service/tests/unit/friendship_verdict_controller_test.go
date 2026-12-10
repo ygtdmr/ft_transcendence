@@ -10,9 +10,9 @@ import (
 	"testing"
 
 	"github.com/gin-gonic/gin"
-	"github.com/melmut-42/ft_transcendence/backend/user-service/internal/controller"
-	"github.com/melmut-42/ft_transcendence/backend/user-service/internal/middleware/serviceauth"
-	"github.com/melmut-42/ft_transcendence/backend/user-service/internal/service"
+	"github.com/ygtdmr/ft_transcendence/backend/user-service/internal/controller"
+	"github.com/ygtdmr/ft_transcendence/backend/user-service/internal/middleware/serviceauth"
+	"github.com/ygtdmr/ft_transcendence/backend/user-service/internal/service"
 )
 
 type verdictReaderStub struct {

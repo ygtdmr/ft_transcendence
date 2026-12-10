@@ -5,8 +5,8 @@ import (
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgconn"
-	"github.com/melmut-42/ft_transcendence/backend/auth-service/internal/security"
-	"github.com/melmut-42/ft_transcendence/backend/auth-service/internal/service"
+	"github.com/ygtdmr/ft_transcendence/backend/auth-service/internal/security"
+	"github.com/ygtdmr/ft_transcendence/backend/auth-service/internal/service"
 )
 
 func TestSessionLoginPostgres(t *testing.T) {

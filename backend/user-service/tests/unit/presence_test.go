@@ -7,7 +7,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/melmut-42/ft_transcendence/backend/user-service/internal/service"
+	"github.com/ygtdmr/ft_transcendence/backend/user-service/internal/service"
 )
 
 // instanceStub is one Gateway instance holding sockets for its users.

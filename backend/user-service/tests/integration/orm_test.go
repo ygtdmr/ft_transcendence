@@ -4,7 +4,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"gorm.io/gorm"
 
-	userpostgres "github.com/melmut-42/ft_transcendence/backend/user-service/internal/repository/postgres"
+	userpostgres "github.com/ygtdmr/ft_transcendence/backend/user-service/internal/repository/postgres"
 )
 
 // testORM returns the GORM handle the repositories use, on the test's pool.

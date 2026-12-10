@@ -9,10 +9,10 @@ import (
 	"syscall"
 
 	"github.com/gin-gonic/gin"
-	"github.com/melmut-42/ft_transcendence/backend/game-gateway/internal/app"
-	"github.com/melmut-42/ft_transcendence/backend/game-gateway/internal/config"
-	sharedconfig "github.com/melmut-42/ft_transcendence/backend/shared/config"
-	"github.com/melmut-42/ft_transcendence/backend/shared/logging"
+	"github.com/ygtdmr/ft_transcendence/backend/game-gateway/internal/app"
+	"github.com/ygtdmr/ft_transcendence/backend/game-gateway/internal/config"
+	sharedconfig "github.com/ygtdmr/ft_transcendence/backend/shared/config"
+	"github.com/ygtdmr/ft_transcendence/backend/shared/logging"
 )
 
 func main() {

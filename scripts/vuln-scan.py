@@ -30,7 +30,7 @@ import urllib.request
 OSV = "https://api.osv.dev/v1"
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BACKEND = os.path.join(ROOT, "backend")
-OWN = "github.com/melmut-42/ft_transcendence/"
+OWN = "github.com/ygtdmr/ft_transcendence/"
 
 
 def allowlist():

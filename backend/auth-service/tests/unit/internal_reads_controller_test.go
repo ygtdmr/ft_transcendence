@@ -11,11 +11,11 @@ import (
 	"testing"
 
 	"github.com/gin-gonic/gin"
-	"github.com/melmut-42/ft_transcendence/backend/auth-service/internal/controller"
-	"github.com/melmut-42/ft_transcendence/backend/auth-service/internal/middleware/serviceauth"
-	"github.com/melmut-42/ft_transcendence/backend/auth-service/internal/model"
-	"github.com/melmut-42/ft_transcendence/backend/auth-service/internal/server"
-	"github.com/melmut-42/ft_transcendence/backend/auth-service/internal/service"
+	"github.com/ygtdmr/ft_transcendence/backend/auth-service/internal/controller"
+	"github.com/ygtdmr/ft_transcendence/backend/auth-service/internal/middleware/serviceauth"
+	"github.com/ygtdmr/ft_transcendence/backend/auth-service/internal/model"
+	"github.com/ygtdmr/ft_transcendence/backend/auth-service/internal/server"
+	"github.com/ygtdmr/ft_transcendence/backend/auth-service/internal/service"
 )
 
 // failingReader fails every read with err.

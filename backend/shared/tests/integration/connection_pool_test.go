@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/melmut-42/ft_transcendence/backend/shared/postgres"
+	"github.com/ygtdmr/ft_transcendence/backend/shared/postgres"
 )
 
 // TestOpenTimeout checks bounded startup against an unresponsive TCP listener.

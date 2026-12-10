@@ -12,10 +12,10 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
-	"github.com/melmut-42/ft_transcendence/backend/auth-service/internal/controller"
-	"github.com/melmut-42/ft_transcendence/backend/auth-service/internal/security"
-	"github.com/melmut-42/ft_transcendence/backend/auth-service/internal/service"
-	"github.com/melmut-42/ft_transcendence/backend/auth-service/internal/testutil"
+	"github.com/ygtdmr/ft_transcendence/backend/auth-service/internal/controller"
+	"github.com/ygtdmr/ft_transcendence/backend/auth-service/internal/security"
+	"github.com/ygtdmr/ft_transcendence/backend/auth-service/internal/service"
+	"github.com/ygtdmr/ft_transcendence/backend/auth-service/internal/testutil"
 )
 
 // TestOAuthStateSealer checks the sealed ft_oauth cookie value.

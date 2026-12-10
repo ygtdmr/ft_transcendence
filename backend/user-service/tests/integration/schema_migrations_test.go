@@ -8,8 +8,8 @@ import (
 	"github.com/golang-migrate/migrate/v4"
 	"github.com/golang-migrate/migrate/v4/source/iofs"
 	"github.com/jackc/pgx/v5/pgxpool"
-	userpostgres "github.com/melmut-42/ft_transcendence/backend/user-service/internal/repository/postgres"
-	"github.com/melmut-42/ft_transcendence/backend/user-service/migrations"
+	userpostgres "github.com/ygtdmr/ft_transcendence/backend/user-service/internal/repository/postgres"
+	"github.com/ygtdmr/ft_transcendence/backend/user-service/migrations"
 )
 
 // TestMigrationsUpAndDownAreClean checks every down file against an empty database.

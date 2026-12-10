@@ -10,10 +10,10 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
-	"github.com/melmut-42/ft_transcendence/backend/shared/ratelimit"
-	"github.com/melmut-42/ft_transcendence/backend/user-service/internal/client/authclient"
-	"github.com/melmut-42/ft_transcendence/backend/user-service/internal/controller"
-	"github.com/melmut-42/ft_transcendence/backend/user-service/internal/service"
+	"github.com/ygtdmr/ft_transcendence/backend/shared/ratelimit"
+	"github.com/ygtdmr/ft_transcendence/backend/user-service/internal/client/authclient"
+	"github.com/ygtdmr/ft_transcendence/backend/user-service/internal/controller"
+	"github.com/ygtdmr/ft_transcendence/backend/user-service/internal/service"
 )
 
 // twoUserSessions accepts "alice" as user 42 and "bob" as user 43.

@@ -17,8 +17,8 @@ import (
 
 	amqp "github.com/rabbitmq/amqp091-go"
 
-	"github.com/melmut-42/ft_transcendence/backend/shared/rabbitmq"
-	"github.com/melmut-42/ft_transcendence/backend/stats-service/internal/consumer"
+	"github.com/ygtdmr/ft_transcendence/backend/shared/rabbitmq"
+	"github.com/ygtdmr/ft_transcendence/backend/stats-service/internal/consumer"
 )
 
 // accountRow reads the stats-service row of deploy/rabbitmq/accounts.tsv, the

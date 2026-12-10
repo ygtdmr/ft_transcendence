@@ -22,7 +22,7 @@ import (
 	"errors"
 	"net/http"
 
-	"github.com/melmut-42/ft_transcendence/backend/shared/httpresponse"
+	"github.com/ygtdmr/ft_transcendence/backend/shared/httpresponse"
 )
 
 // FieldError reports that the named field's value violates a constraint.

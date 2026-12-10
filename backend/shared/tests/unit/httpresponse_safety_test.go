@@ -13,10 +13,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/melmut-42/ft_transcendence/backend/shared/httpresponse"
-	"github.com/melmut-42/ft_transcendence/backend/shared/logging"
-	"github.com/melmut-42/ft_transcendence/backend/shared/requestid"
-	"github.com/melmut-42/ft_transcendence/backend/shared/validate"
+	"github.com/ygtdmr/ft_transcendence/backend/shared/httpresponse"
+	"github.com/ygtdmr/ft_transcendence/backend/shared/logging"
+	"github.com/ygtdmr/ft_transcendence/backend/shared/requestid"
+	"github.com/ygtdmr/ft_transcendence/backend/shared/validate"
 )
 
 func TestEveryAPIResponseCarriesTheSafetyHeaders(t *testing.T) {

@@ -8,7 +8,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/melmut-42/ft_transcendence/backend/status-service/internal/config"
+	"github.com/ygtdmr/ft_transcendence/backend/status-service/internal/config"
 )
 
 // Prober checks targets with a fixed timeout per probe.

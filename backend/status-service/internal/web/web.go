@@ -13,8 +13,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"github.com/melmut-42/ft_transcendence/backend/status-service/internal/backups"
-	"github.com/melmut-42/ft_transcendence/backend/status-service/internal/monitor"
+	"github.com/ygtdmr/ft_transcendence/backend/status-service/internal/backups"
+	"github.com/ygtdmr/ft_transcendence/backend/status-service/internal/monitor"
 )
 
 //go:embed assets/status.html assets/status.css

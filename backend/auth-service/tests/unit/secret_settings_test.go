@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/melmut-42/ft_transcendence/backend/auth-service/internal/config"
-	"github.com/melmut-42/ft_transcendence/backend/auth-service/internal/testutil"
+	"github.com/ygtdmr/ft_transcendence/backend/auth-service/internal/config"
+	"github.com/ygtdmr/ft_transcendence/backend/auth-service/internal/testutil"
 )
 
 // setAuthBaseline sets the settings config.Load needs and clears the ones these

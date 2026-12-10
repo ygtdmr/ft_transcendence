@@ -13,10 +13,10 @@ import (
 
 	amqp "github.com/rabbitmq/amqp091-go"
 
-	"github.com/melmut-42/ft_transcendence/backend/shared/rabbitmq"
-	"github.com/melmut-42/ft_transcendence/backend/stats-service/internal/consumer"
-	statspostgres "github.com/melmut-42/ft_transcendence/backend/stats-service/internal/repository/postgres"
-	"github.com/melmut-42/ft_transcendence/backend/stats-service/internal/service"
+	"github.com/ygtdmr/ft_transcendence/backend/shared/rabbitmq"
+	"github.com/ygtdmr/ft_transcendence/backend/stats-service/internal/consumer"
+	statspostgres "github.com/ygtdmr/ft_transcendence/backend/stats-service/internal/repository/postgres"
+	"github.com/ygtdmr/ft_transcendence/backend/stats-service/internal/service"
 )
 
 // testQueue declares a fresh queue on the broker in STATS_TEST_RABBITMQ_URL

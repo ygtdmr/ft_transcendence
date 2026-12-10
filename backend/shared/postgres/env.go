@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/melmut-42/ft_transcendence/backend/shared/config"
+	"github.com/ygtdmr/ft_transcendence/backend/shared/config"
 )
 
 // ConfigFromEnv reads the service's own PostgreSQL settings through r.

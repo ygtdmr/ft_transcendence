@@ -7,7 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 
-	"github.com/melmut-42/ft_transcendence/backend/stats-service/internal/service"
+	"github.com/ygtdmr/ft_transcendence/backend/stats-service/internal/service"
 )
 
 // Event types this service applies or deliberately ignores.

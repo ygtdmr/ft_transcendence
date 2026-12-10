@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	userpostgres "github.com/melmut-42/ft_transcendence/backend/user-service/internal/repository/postgres"
-	"github.com/melmut-42/ft_transcendence/backend/user-service/internal/service"
+	userpostgres "github.com/ygtdmr/ft_transcendence/backend/user-service/internal/repository/postgres"
+	"github.com/ygtdmr/ft_transcendence/backend/user-service/internal/service"
 )
 
 type friendListData struct {

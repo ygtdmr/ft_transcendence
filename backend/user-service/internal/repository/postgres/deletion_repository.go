@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/melmut-42/ft_transcendence/backend/user-service/internal/service"
+	"github.com/ygtdmr/ft_transcendence/backend/user-service/internal/service"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )

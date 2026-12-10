@@ -3,7 +3,7 @@ package httpresponse
 import (
 	"net/http"
 
-	"github.com/melmut-42/ft_transcendence/backend/shared/sensitive"
+	"github.com/ygtdmr/ft_transcendence/backend/shared/sensitive"
 )
 
 // setAPIHeaders adds the headers every API response carries. API bodies can hold

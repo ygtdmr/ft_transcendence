@@ -3,8 +3,8 @@ package events
 import (
 	"log/slog"
 
-	"github.com/melmut-42/ft_transcendence/backend/shared/eventqueue"
-	"github.com/melmut-42/ft_transcendence/backend/shared/rabbitmq"
+	"github.com/ygtdmr/ft_transcendence/backend/shared/eventqueue"
+	"github.com/ygtdmr/ft_transcendence/backend/shared/rabbitmq"
 )
 
 // Sender delivers one frame to every open socket of a user on this instance

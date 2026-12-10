@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/melmut-42/ft_transcendence/backend/shared/postgres"
-	"github.com/melmut-42/ft_transcendence/backend/shared/rabbitmq"
-	"github.com/melmut-42/ft_transcendence/backend/shared/redisclient"
+	"github.com/ygtdmr/ft_transcendence/backend/shared/postgres"
+	"github.com/ygtdmr/ft_transcendence/backend/shared/rabbitmq"
+	"github.com/ygtdmr/ft_transcendence/backend/shared/redisclient"
 )
 
 // These tests need real dependencies and skip when their variables are unset:

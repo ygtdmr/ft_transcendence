@@ -9,11 +9,11 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
-	"github.com/melmut-42/ft_transcendence/backend/shared/httpresponse"
-	"github.com/melmut-42/ft_transcendence/backend/stats-service/internal/middleware/serviceauth"
-	"github.com/melmut-42/ft_transcendence/backend/stats-service/internal/middleware/sessionauth"
-	"github.com/melmut-42/ft_transcendence/backend/stats-service/internal/router"
-	"github.com/melmut-42/ft_transcendence/backend/stats-service/internal/service"
+	"github.com/ygtdmr/ft_transcendence/backend/shared/httpresponse"
+	"github.com/ygtdmr/ft_transcendence/backend/stats-service/internal/middleware/serviceauth"
+	"github.com/ygtdmr/ft_transcendence/backend/stats-service/internal/middleware/sessionauth"
+	"github.com/ygtdmr/ft_transcendence/backend/stats-service/internal/router"
+	"github.com/ygtdmr/ft_transcendence/backend/stats-service/internal/service"
 )
 
 const (

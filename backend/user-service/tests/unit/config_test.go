@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/melmut-42/ft_transcendence/backend/user-service/internal/config"
+	"github.com/ygtdmr/ft_transcendence/backend/user-service/internal/config"
 )
 
 const validDatabaseURL = "postgres://user:secret@localhost:5432/user?sslmode=disable"

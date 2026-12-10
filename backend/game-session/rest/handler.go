@@ -11,7 +11,7 @@ import (
 	"game-session/websocketprotocol"
 
 	"github.com/gin-gonic/gin"
-	"github.com/melmut-42/ft_transcendence/backend/shared/ginhttp"
+	"github.com/ygtdmr/ft_transcendence/backend/shared/ginhttp"
 )
 
 type Store interface {

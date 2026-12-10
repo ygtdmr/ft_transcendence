@@ -1,4 +1,4 @@
-module github.com/melmut-42/ft_transcendence/backend/shared
+module github.com/ygtdmr/ft_transcendence/backend/shared
 
 go 1.27.4
 

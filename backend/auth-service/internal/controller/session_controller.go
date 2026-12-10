@@ -7,12 +7,12 @@ import (
 	"net/http"
 
 	"github.com/gin-gonic/gin"
-	"github.com/melmut-42/ft_transcendence/backend/auth-service/internal/middleware/authentication"
-	"github.com/melmut-42/ft_transcendence/backend/auth-service/internal/middleware/throttle"
-	"github.com/melmut-42/ft_transcendence/backend/auth-service/internal/middleware/validation"
-	"github.com/melmut-42/ft_transcendence/backend/auth-service/internal/router"
-	"github.com/melmut-42/ft_transcendence/backend/auth-service/internal/security"
-	"github.com/melmut-42/ft_transcendence/backend/auth-service/internal/service"
+	"github.com/ygtdmr/ft_transcendence/backend/auth-service/internal/middleware/authentication"
+	"github.com/ygtdmr/ft_transcendence/backend/auth-service/internal/middleware/throttle"
+	"github.com/ygtdmr/ft_transcendence/backend/auth-service/internal/middleware/validation"
+	"github.com/ygtdmr/ft_transcendence/backend/auth-service/internal/router"
+	"github.com/ygtdmr/ft_transcendence/backend/auth-service/internal/security"
+	"github.com/ygtdmr/ft_transcendence/backend/auth-service/internal/service"
 )
 
 // SessionService provides cookie-backed authentication and session operations.

@@ -13,15 +13,15 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
-	sharedconfig "github.com/melmut-42/ft_transcendence/backend/shared/config"
-	"github.com/melmut-42/ft_transcendence/backend/shared/lifecycle"
-	"github.com/melmut-42/ft_transcendence/backend/shared/logging"
+	sharedconfig "github.com/ygtdmr/ft_transcendence/backend/shared/config"
+	"github.com/ygtdmr/ft_transcendence/backend/shared/lifecycle"
+	"github.com/ygtdmr/ft_transcendence/backend/shared/logging"
 
-	"github.com/melmut-42/ft_transcendence/backend/status-service/internal/backups"
-	"github.com/melmut-42/ft_transcendence/backend/status-service/internal/config"
-	"github.com/melmut-42/ft_transcendence/backend/status-service/internal/monitor"
-	"github.com/melmut-42/ft_transcendence/backend/status-service/internal/probe"
-	"github.com/melmut-42/ft_transcendence/backend/status-service/internal/web"
+	"github.com/ygtdmr/ft_transcendence/backend/status-service/internal/backups"
+	"github.com/ygtdmr/ft_transcendence/backend/status-service/internal/config"
+	"github.com/ygtdmr/ft_transcendence/backend/status-service/internal/monitor"
+	"github.com/ygtdmr/ft_transcendence/backend/status-service/internal/probe"
+	"github.com/ygtdmr/ft_transcendence/backend/status-service/internal/web"
 )
 
 func main() {

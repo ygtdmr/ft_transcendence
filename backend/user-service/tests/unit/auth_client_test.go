@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/melmut-42/ft_transcendence/backend/user-service/internal/client/authclient"
+	"github.com/ygtdmr/ft_transcendence/backend/user-service/internal/client/authclient"
 )
 
 const userToAuthCredential = "user-to-auth-credential-0123456789abcdef"

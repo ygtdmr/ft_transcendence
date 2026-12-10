@@ -9,7 +9,7 @@ import (
 	"slices"
 
 	"github.com/jackc/pgx/v5/pgconn"
-	"github.com/melmut-42/ft_transcendence/backend/stats-service/internal/service"
+	"github.com/ygtdmr/ft_transcendence/backend/stats-service/internal/service"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )

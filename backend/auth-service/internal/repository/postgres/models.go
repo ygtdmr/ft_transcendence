@@ -3,7 +3,7 @@ package postgres
 import (
 	"time"
 
-	"github.com/melmut-42/ft_transcendence/backend/auth-service/internal/model"
+	"github.com/ygtdmr/ft_transcendence/backend/auth-service/internal/model"
 )
 
 // The GORM models of the Auth schema. Migrations under migrations/ own the
