@@ -212,7 +212,7 @@ func Test_InLobbyWithLastGameSnapshot(t *testing.T) {
 	r, input := newRoomWithGameAndPlayers(t)
 	endResult := finishGameWithAssassin(t, r, &input)
 
-	ret, err := r.ReturnToLobby(input, 2, flowNow)
+	ret, err := r.ReturnToLobby(input, 2)
 	mustOK(t, "return to lobby", err)
 	input.Members = replaceMember(input.Members, ret.Member)
 	input.LastGame = endResult.LastGame

@@ -29,18 +29,17 @@ type errorKind struct {
 
 var (
 	// room errors
-	errorRoomNotFound            = errorKind{"ROOM_NOT_FOUND", "The room was not found.", 4404}
-	errorNotRoomMember           = errorKind{"NOT_ROOM_MEMBER", "The user is not a member of this room.", 4403}
-	errorPostGameDeadlineExpired = errorKind{"POST_GAME_DEADLINE_EXPIRED", "The post-game decision deadline has passed.", 4403}
-	errorTargetNotRoomMember     = errorKind{"TARGET_NOT_ROOM_MEMBER", "The target user is not a member of this room.", 0}
-	errorInvalidRoomState        = errorKind{"INVALID_ROOM_STATE", "This action is not allowed in the current room state.", 0}
-	errorNotHost                 = errorKind{"NOT_HOST", "Only the host may do this.", 0}
-	errorCannotKickSelf          = errorKind{"CANNOT_KICK_SELF", "The host cannot kick themselves.", 0}
-	errorPostGamePending         = errorKind{"POST_GAME_PENDING", "A member is still deciding after the last game.", 0}
-	errorTeamRequired            = errorKind{"TEAM_REQUIRED", "Select a team first.", 0}
-	errorRoleRequired            = errorKind{"ROLE_REQUIRED", "Select a role first.", 0}
-	errorRoleConflict            = errorKind{"ROLE_CONFLICT", "That team already has a Spymaster.", 0}
-	errorInvalidPayload          = errorKind{"INVALID_PAYLOAD", "The payload has an invalid value.", 0}
+	errorRoomNotFound        = errorKind{"ROOM_NOT_FOUND", "The room was not found.", 4404}
+	errorNotRoomMember       = errorKind{"NOT_ROOM_MEMBER", "The user is not a member of this room.", 4403}
+	errorTargetNotRoomMember = errorKind{"TARGET_NOT_ROOM_MEMBER", "The target user is not a member of this room.", 0}
+	errorInvalidRoomState    = errorKind{"INVALID_ROOM_STATE", "This action is not allowed in the current room state.", 0}
+	errorNotHost             = errorKind{"NOT_HOST", "Only the host may do this.", 0}
+	errorCannotKickSelf      = errorKind{"CANNOT_KICK_SELF", "The host cannot kick themselves.", 0}
+	errorPostGamePending     = errorKind{"POST_GAME_PENDING", "A member is still deciding after the last game.", 0}
+	errorTeamRequired        = errorKind{"TEAM_REQUIRED", "Select a team first.", 0}
+	errorRoleRequired        = errorKind{"ROLE_REQUIRED", "Select a role first.", 0}
+	errorRoleConflict        = errorKind{"ROLE_CONFLICT", "That team already has a Spymaster.", 0}
+	errorInvalidPayload      = errorKind{"INVALID_PAYLOAD", "The payload has an invalid value.", 0}
 
 	// game errors
 	errorRoleForbidden       = errorKind{"ROLE_FORBIDDEN", "Your role may not perform this action.", 0}
@@ -104,8 +103,6 @@ func roomErrorKind(err error, roomID int64, userID int64) (errorKind, map[string
 		return errorRoomNotFound, map[string]any{"room_id": roomID}, true
 	case errors.Is(err, room.ErrNotRoomMember):
 		return errorNotRoomMember, map[string]any{"room_id": roomID, "user_id": userID}, true
-	case errors.Is(err, room.ErrPostGameDeadlineExpired):
-		return errorPostGameDeadlineExpired, nil, true
 	case errors.Is(err, room.ErrTargetNotRoomMember):
 		return errorTargetNotRoomMember, nil, true
 	case errors.Is(err, room.ErrInvalidRoomState), errors.Is(err, room.ErrGameNotFound):

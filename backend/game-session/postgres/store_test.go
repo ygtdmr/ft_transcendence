@@ -179,30 +179,26 @@ func TestSaveRoomPersistsSettings(t *testing.T) {
 		t.Fatalf("settings not persisted: %+v", got)
 	}
 }
-
-func TestSaveExpiredPostGameRemovesMembers(t *testing.T) {
+func TestSaveExpiredPostGameReturnsMembersToLobby(t *testing.T) {
 	s := openTestStore(t)
 	r := seedRoom(t, s, "CODE07", 42)
-	now := time.Date(2026, 11, 5, 12, 3, 0, 0, time.UTC)
-	for _, id := range []int64{43, 44} {
-		_, members, _ := s.RoomByID(r.RoomID)
-		m, err := r.Join(room.RoomInput{Members: members}, id, now)
-		if err != nil {
-			t.Fatalf("join %d: %v", id, err)
-		}
-		if err := s.SaveJoin(r, m); err != nil {
-			t.Fatalf("save join %d: %v", id, err)
-		}
+	_, members, _ := s.RoomByID(r.RoomID)
+	host := members[0]
+	team, role := game.TeamRed, game.RoleOperative
+	host.Team, host.Role = &team, &role
+	host.State = room.StatePostGame
+	host.Ready = true
+	if err := s.SaveMember(r, host); err != nil {
+		t.Fatalf("save post-game member: %v", err)
 	}
 
-	if err := s.SaveExpiredPostGame(r, []int64{43, 44}); err != nil {
+	host.State = room.StateInLobby
+	host.Ready = false
+	if err := s.SaveExpiredPostGame(r, []room.RoomMember{host}); err != nil {
 		t.Fatalf("expire: %v", err)
 	}
-	_, members, _ := s.RoomByID(r.RoomID)
-	if len(members) != 1 || members[0].UserID != 42 {
-		t.Fatalf("only host should remain, got %+v", members)
-	}
-	if _, ok, _ := s.ActiveRoomOf(43); ok {
-		t.Fatal("removed member must have no active room")
+	_, members, _ = s.RoomByID(r.RoomID)
+	if len(members) != 1 || members[0].State != room.StateInLobby || members[0].Ready {
+		t.Fatalf("host should stay, back in the lobby and not ready: %+v", members)
 	}
 }

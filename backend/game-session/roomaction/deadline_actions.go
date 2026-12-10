@@ -148,26 +148,21 @@ func (handler *Handler) expirePostGame(tx service.RoomStore, roomID int64, now t
 	if err != nil {
 		return Outcome{}, err
 	}
-	if len(expired.RemovedUserIDs) == 0 {
+	if len(expired.ReturnedMembers) == 0 {
 		return Outcome{}, nil
-	}
-	var closures []SocketClosure
-	for _, removedUserID := range expired.RemovedUserIDs {
-		closures = append(closures, SocketClosure{UserID: removedUserID, Code: 4403, Reason: string(room.DeparturePostGameTimeout)})
 	}
 	after, afterView, err := handler.afterAction(tx, context)
 	if err != nil {
 		return Outcome{}, err
 	}
-	if len(after.input.Members) == 0 {
-		return handler.complete(tx, context, actionResult{closures: closures})
-	}
 	var events []eventDraft
-	for _, removedUserID := range expired.RemovedUserIDs {
-		events = append(events, playerLeftEvent(afterView, findPlayer(context.before, removedUserID), room.DeparturePostGameTimeout, 0))
+	for _, member := range expired.ReturnedMembers {
+		returned := room.ReturnResult{Member: member}
+		_, memberEvents := buildReturnReplyAndEvents(afterView, member.UserID, returned)
+		events = append(events, memberEvents...)
 	}
 	events = append(events, postGameCompletedEvent(afterView))
-	return handler.complete(tx, context, actionResult{events: events, closures: closures, after: after, afterView: afterView})
+	return handler.complete(tx, context, actionResult{events: events, after: after, afterView: afterView})
 }
 
 func (handler *Handler) RunDeadline(tx service.RoomStore, kind DeadlineKind, roomID int64, userID int64, now time.Time) (Outcome, error) {

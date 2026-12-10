@@ -300,6 +300,14 @@ func TestGiveClueErrors(t *testing.T) {
 	}
 	checkGameUnchanged(t, before, game)
 
+	clue = &Clue{Word: "ice...cream", Number: 3}
+	before = cloneTestGame(game)
+	_, err = game.GiveClue(player, clue, testNow)
+	if err == nil || !errors.Is(err, ErrInvalidClue) || !errors.Is(err, ErrClueInvalidFormat) {
+		t.Fatalf("expected ErrInvalidClue with ErrClueInvalidFormat for punctuation but got: %v", err)
+	}
+	checkGameUnchanged(t, before, game)
+
 	clue = &Clue{Word: "", Number: 3}
 	before = cloneTestGame(game)
 	_, err = game.GiveClue(player, clue, testNow)

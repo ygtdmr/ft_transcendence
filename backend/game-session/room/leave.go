@@ -10,12 +10,11 @@ const emptyRoomTimeout = 300 * time.Second
 type DepartureReason string
 
 const (
-	DepartureExited          DepartureReason = "EXITED"
-	DepartureSessionEnded    DepartureReason = "SESSION_ENDED"
-	DepartureDisconnected    DepartureReason = "DISCONNECTED"
-	DepartureKickedByHost    DepartureReason = "KICKED_BY_HOST"
-	DepartureAccountDeleted  DepartureReason = "ACCOUNT_DELETED"
-	DeparturePostGameTimeout DepartureReason = "POST_GAME_TIMEOUT"
+	DepartureExited         DepartureReason = "EXITED"
+	DepartureSessionEnded   DepartureReason = "SESSION_ENDED"
+	DepartureDisconnected   DepartureReason = "DISCONNECTED"
+	DepartureKickedByHost   DepartureReason = "KICKED_BY_HOST"
+	DepartureAccountDeleted DepartureReason = "ACCOUNT_DELETED"
 )
 
 type Penalty struct {
