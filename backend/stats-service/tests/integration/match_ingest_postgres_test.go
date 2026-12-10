@@ -15,9 +15,9 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
-	statspostgres "github.com/melmut-42/ft_transcendence/backend/stats-service/internal/repository/postgres"
-	"github.com/melmut-42/ft_transcendence/backend/stats-service/internal/service"
-	"github.com/melmut-42/ft_transcendence/backend/stats-service/migrations"
+	statspostgres "github.com/ygtdmr/ft_transcendence/backend/stats-service/internal/repository/postgres"
+	"github.com/ygtdmr/ft_transcendence/backend/stats-service/internal/service"
+	"github.com/ygtdmr/ft_transcendence/backend/stats-service/migrations"
 )
 
 // freshDatabase creates an empty database, dropped when the test ends. The test

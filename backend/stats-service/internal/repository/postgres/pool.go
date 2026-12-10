@@ -4,7 +4,7 @@ import (
 	"context"
 
 	"github.com/jackc/pgx/v5/pgxpool"
-	sharedpostgres "github.com/melmut-42/ft_transcendence/backend/shared/postgres"
+	sharedpostgres "github.com/ygtdmr/ft_transcendence/backend/shared/postgres"
 )
 
 // OpenPool opens a connection pool whose every connection is limited to Schema.

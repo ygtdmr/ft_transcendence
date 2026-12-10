@@ -9,9 +9,9 @@ import (
 
 	amqp "github.com/rabbitmq/amqp091-go"
 
-	"github.com/melmut-42/ft_transcendence/backend/user-service/internal/publisher"
-	userpostgres "github.com/melmut-42/ft_transcendence/backend/user-service/internal/repository/postgres"
-	"github.com/melmut-42/ft_transcendence/backend/user-service/internal/service"
+	"github.com/ygtdmr/ft_transcendence/backend/user-service/internal/publisher"
+	userpostgres "github.com/ygtdmr/ft_transcendence/backend/user-service/internal/repository/postgres"
+	"github.com/ygtdmr/ft_transcendence/backend/user-service/internal/service"
 )
 
 // dialTestBroker skips if USER_TEST_RABBITMQ_URL is not set.

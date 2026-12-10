@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/melmut-42/ft_transcendence/backend/auth-service/internal/testutil"
+	"github.com/ygtdmr/ft_transcendence/backend/auth-service/internal/testutil"
 )
 
 func requestAuth(handler http.Handler, method, path, body string, cookies ...*http.Cookie) *httptest.ResponseRecorder {

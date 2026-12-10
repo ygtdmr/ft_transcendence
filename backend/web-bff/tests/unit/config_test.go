@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/melmut-42/ft_transcendence/backend/web-bff/internal/config"
+	"github.com/ygtdmr/ft_transcendence/backend/web-bff/internal/config"
 )
 
 func lookup(values map[string]string) func(string) (string, bool) {

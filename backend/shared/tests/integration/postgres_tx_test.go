@@ -14,7 +14,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/melmut-42/ft_transcendence/backend/shared/postgres"
+	"github.com/ygtdmr/ft_transcendence/backend/shared/postgres"
 )
 
 var tableSeq atomic.Int32

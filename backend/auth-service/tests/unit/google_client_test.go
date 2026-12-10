@@ -15,8 +15,8 @@ import (
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
-	"github.com/melmut-42/ft_transcendence/backend/auth-service/internal/client/googleclient"
-	"github.com/melmut-42/ft_transcendence/backend/auth-service/internal/service"
+	"github.com/ygtdmr/ft_transcendence/backend/auth-service/internal/client/googleclient"
+	"github.com/ygtdmr/ft_transcendence/backend/auth-service/internal/service"
 )
 
 const testGoogleClientID = "client-123.apps.googleusercontent.com"

@@ -9,10 +9,10 @@ import (
 	"strconv"
 
 	"github.com/gin-gonic/gin"
-	"github.com/melmut-42/ft_transcendence/backend/shared/httpresponse"
-	"github.com/melmut-42/ft_transcendence/backend/user-service/internal/middleware/sessionauth"
-	"github.com/melmut-42/ft_transcendence/backend/user-service/internal/router"
-	"github.com/melmut-42/ft_transcendence/backend/user-service/internal/service"
+	"github.com/ygtdmr/ft_transcendence/backend/shared/httpresponse"
+	"github.com/ygtdmr/ft_transcendence/backend/user-service/internal/middleware/sessionauth"
+	"github.com/ygtdmr/ft_transcendence/backend/user-service/internal/router"
+	"github.com/ygtdmr/ft_transcendence/backend/user-service/internal/service"
 )
 
 // FriendService answers the friend list and removal routes.

@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/melmut-42/ft_transcendence/backend/user-service/internal/repository/avatarfiles"
-	userpostgres "github.com/melmut-42/ft_transcendence/backend/user-service/internal/repository/postgres"
-	"github.com/melmut-42/ft_transcendence/backend/user-service/internal/service"
+	"github.com/ygtdmr/ft_transcendence/backend/user-service/internal/repository/avatarfiles"
+	userpostgres "github.com/ygtdmr/ft_transcendence/backend/user-service/internal/repository/postgres"
+	"github.com/ygtdmr/ft_transcendence/backend/user-service/internal/service"
 )
 
 // TestAvatarSweepPostgres checks which files the sweep removes.

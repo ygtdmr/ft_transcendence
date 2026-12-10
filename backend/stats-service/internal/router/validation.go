@@ -3,7 +3,7 @@ package router
 import (
 	"net/http"
 
-	"github.com/melmut-42/ft_transcendence/backend/shared/httpresponse"
+	"github.com/ygtdmr/ft_transcendence/backend/shared/httpresponse"
 )
 
 // ValidationError builds the public 400 response for invalid client input.

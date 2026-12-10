@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/melmut-42/ft_transcendence/backend/shared/requestid"
+	"github.com/ygtdmr/ft_transcendence/backend/shared/requestid"
 )
 
 func TestRequestIDValidation(t *testing.T) {

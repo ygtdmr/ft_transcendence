@@ -12,8 +12,8 @@ import (
 	"time"
 
 	"github.com/gorilla/websocket"
-	"github.com/melmut-42/ft_transcendence/backend/notification-gateway/internal/app"
-	"github.com/melmut-42/ft_transcendence/backend/notification-gateway/internal/config"
+	"github.com/ygtdmr/ft_transcendence/backend/notification-gateway/internal/app"
+	"github.com/ygtdmr/ft_transcendence/backend/notification-gateway/internal/config"
 )
 
 const (

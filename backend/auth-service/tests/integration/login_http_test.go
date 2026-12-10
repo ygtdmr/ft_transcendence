@@ -10,10 +10,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/melmut-42/ft_transcendence/backend/auth-service/internal/controller"
-	"github.com/melmut-42/ft_transcendence/backend/auth-service/internal/server"
-	"github.com/melmut-42/ft_transcendence/backend/auth-service/internal/service"
-	"github.com/melmut-42/ft_transcendence/backend/auth-service/internal/testutil"
+	"github.com/ygtdmr/ft_transcendence/backend/auth-service/internal/controller"
+	"github.com/ygtdmr/ft_transcendence/backend/auth-service/internal/server"
+	"github.com/ygtdmr/ft_transcendence/backend/auth-service/internal/service"
+	"github.com/ygtdmr/ft_transcendence/backend/auth-service/internal/testutil"
 )
 
 func TestLoginHTTP(t *testing.T) {

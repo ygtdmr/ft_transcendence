@@ -13,11 +13,11 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/melmut-42/ft_transcendence/backend/stats-service/internal/controller"
-	"github.com/melmut-42/ft_transcendence/backend/stats-service/internal/middleware/serviceauth"
-	statspostgres "github.com/melmut-42/ft_transcendence/backend/stats-service/internal/repository/postgres"
-	"github.com/melmut-42/ft_transcendence/backend/stats-service/internal/server"
-	"github.com/melmut-42/ft_transcendence/backend/stats-service/internal/service"
+	"github.com/ygtdmr/ft_transcendence/backend/stats-service/internal/controller"
+	"github.com/ygtdmr/ft_transcendence/backend/stats-service/internal/middleware/serviceauth"
+	statspostgres "github.com/ygtdmr/ft_transcendence/backend/stats-service/internal/repository/postgres"
+	"github.com/ygtdmr/ft_transcendence/backend/stats-service/internal/server"
+	"github.com/ygtdmr/ft_transcendence/backend/stats-service/internal/service"
 )
 
 const (

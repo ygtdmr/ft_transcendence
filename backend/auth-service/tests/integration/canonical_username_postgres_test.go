@@ -6,10 +6,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/melmut-42/ft_transcendence/backend/auth-service/internal/client/userclient"
-	repository "github.com/melmut-42/ft_transcendence/backend/auth-service/internal/repository/postgres"
-	"github.com/melmut-42/ft_transcendence/backend/auth-service/internal/service"
-	"github.com/melmut-42/ft_transcendence/backend/auth-service/internal/testutil"
+	"github.com/ygtdmr/ft_transcendence/backend/auth-service/internal/client/userclient"
+	repository "github.com/ygtdmr/ft_transcendence/backend/auth-service/internal/repository/postgres"
+	"github.com/ygtdmr/ft_transcendence/backend/auth-service/internal/service"
+	"github.com/ygtdmr/ft_transcendence/backend/auth-service/internal/testutil"
 )
 
 // TestCanonicalUsernameAfterRenamePostgres follows a username change made in User Service.

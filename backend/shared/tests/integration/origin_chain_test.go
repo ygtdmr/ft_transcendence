@@ -9,10 +9,10 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"github.com/melmut-42/ft_transcendence/backend/shared/ginhttp"
-	"github.com/melmut-42/ft_transcendence/backend/shared/httpresponse"
-	"github.com/melmut-42/ft_transcendence/backend/shared/identity"
-	"github.com/melmut-42/ft_transcendence/backend/shared/originguard"
+	"github.com/ygtdmr/ft_transcendence/backend/shared/ginhttp"
+	"github.com/ygtdmr/ft_transcendence/backend/shared/httpresponse"
+	"github.com/ygtdmr/ft_transcendence/backend/shared/identity"
+	"github.com/ygtdmr/ft_transcendence/backend/shared/originguard"
 )
 
 const chainOrigin = "https://play.example.com"

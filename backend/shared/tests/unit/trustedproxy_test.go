@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/melmut-42/ft_transcendence/backend/shared/config"
-	"github.com/melmut-42/ft_transcendence/backend/shared/ratelimit"
+	"github.com/ygtdmr/ft_transcendence/backend/shared/config"
+	"github.com/ygtdmr/ft_transcendence/backend/shared/ratelimit"
 )
 
 func proxies(t *testing.T, entries ...string) *ratelimit.TrustedProxies {

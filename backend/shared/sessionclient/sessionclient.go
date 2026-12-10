@@ -22,8 +22,8 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/melmut-42/ft_transcendence/backend/shared/identity"
-	"github.com/melmut-42/ft_transcendence/backend/shared/privateclient"
+	"github.com/ygtdmr/ft_transcendence/backend/shared/identity"
+	"github.com/ygtdmr/ft_transcendence/backend/shared/privateclient"
 )
 
 const path = "/internal/v1/sessions/current"

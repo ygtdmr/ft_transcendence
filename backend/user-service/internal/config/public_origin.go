@@ -5,7 +5,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/melmut-42/ft_transcendence/backend/shared/originguard"
+	"github.com/ygtdmr/ft_transcendence/backend/shared/originguard"
 )
 
 // loadPublicOrigin reads PUBLIC_ORIGIN, the deployment's single public origin.

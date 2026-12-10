@@ -19,7 +19,7 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 
-	"github.com/melmut-42/ft_transcendence/backend/shared/ginhttp"
+	"github.com/ygtdmr/ft_transcendence/backend/shared/ginhttp"
 )
 
 var (

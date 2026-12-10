@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/melmut-42/ft_transcendence/backend/user-service/internal/service"
+	"github.com/ygtdmr/ft_transcendence/backend/user-service/internal/service"
 )
 
 // TestExponentialBackoff checks the retry delays: 1s doubling to a 5 minute cap.

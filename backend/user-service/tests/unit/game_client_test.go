@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/melmut-42/ft_transcendence/backend/user-service/internal/client/gameclient"
-	"github.com/melmut-42/ft_transcendence/backend/user-service/internal/service"
+	"github.com/ygtdmr/ft_transcendence/backend/user-service/internal/client/gameclient"
+	"github.com/ygtdmr/ft_transcendence/backend/user-service/internal/service"
 )
 
 const userToGameCredential = "user-to-game-credential-0123456789abcdef"

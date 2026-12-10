@@ -3,7 +3,7 @@ package config
 import (
 	"net"
 
-	sharedconfig "github.com/melmut-42/ft_transcendence/backend/shared/config"
+	sharedconfig "github.com/ygtdmr/ft_transcendence/backend/shared/config"
 )
 
 // InternalAddress returns the private listener address, INTERNAL_HOST joined

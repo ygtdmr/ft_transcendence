@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/melmut-42/ft_transcendence/backend/auth-service/internal/model"
+	"github.com/ygtdmr/ft_transcendence/backend/auth-service/internal/model"
 )
 
 // Errors for Google account linking.

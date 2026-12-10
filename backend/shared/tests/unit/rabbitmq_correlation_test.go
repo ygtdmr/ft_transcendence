@@ -5,11 +5,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/melmut-42/ft_transcendence/backend/shared/logging"
-	"github.com/melmut-42/ft_transcendence/backend/shared/rabbitmq"
-	"github.com/melmut-42/ft_transcendence/backend/shared/requestid"
-	"github.com/melmut-42/ft_transcendence/backend/shared/tracecontext"
 	amqp "github.com/rabbitmq/amqp091-go"
+	"github.com/ygtdmr/ft_transcendence/backend/shared/logging"
+	"github.com/ygtdmr/ft_transcendence/backend/shared/rabbitmq"
+	"github.com/ygtdmr/ft_transcendence/backend/shared/requestid"
+	"github.com/ygtdmr/ft_transcendence/backend/shared/tracecontext"
 )
 
 func correlatedContext(t *testing.T) (context.Context, tracecontext.Context) {

@@ -9,7 +9,7 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/melmut-42/ft_transcendence/backend/auth-service/internal/security"
+	"github.com/ygtdmr/ft_transcendence/backend/auth-service/internal/security"
 )
 
 const (

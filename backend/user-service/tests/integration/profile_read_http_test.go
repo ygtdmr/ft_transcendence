@@ -10,11 +10,11 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/melmut-42/ft_transcendence/backend/user-service/internal/controller"
-	"github.com/melmut-42/ft_transcendence/backend/user-service/internal/middleware/serviceauth"
-	userpostgres "github.com/melmut-42/ft_transcendence/backend/user-service/internal/repository/postgres"
-	"github.com/melmut-42/ft_transcendence/backend/user-service/internal/server"
-	"github.com/melmut-42/ft_transcendence/backend/user-service/internal/service"
+	"github.com/ygtdmr/ft_transcendence/backend/user-service/internal/controller"
+	"github.com/ygtdmr/ft_transcendence/backend/user-service/internal/middleware/serviceauth"
+	userpostgres "github.com/ygtdmr/ft_transcendence/backend/user-service/internal/repository/postgres"
+	"github.com/ygtdmr/ft_transcendence/backend/user-service/internal/server"
+	"github.com/ygtdmr/ft_transcendence/backend/user-service/internal/service"
 )
 
 // profileHandler wires provisioning and profile reads on one private listener.

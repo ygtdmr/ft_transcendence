@@ -8,11 +8,11 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
-	"github.com/melmut-42/ft_transcendence/backend/auth-service/internal/middleware/serviceauth"
-	"github.com/melmut-42/ft_transcendence/backend/auth-service/internal/model"
-	authrouter "github.com/melmut-42/ft_transcendence/backend/auth-service/internal/router"
-	"github.com/melmut-42/ft_transcendence/backend/auth-service/internal/service"
-	"github.com/melmut-42/ft_transcendence/backend/shared/httpresponse"
+	"github.com/ygtdmr/ft_transcendence/backend/auth-service/internal/middleware/serviceauth"
+	"github.com/ygtdmr/ft_transcendence/backend/auth-service/internal/model"
+	authrouter "github.com/ygtdmr/ft_transcendence/backend/auth-service/internal/router"
+	"github.com/ygtdmr/ft_transcendence/backend/auth-service/internal/service"
+	"github.com/ygtdmr/ft_transcendence/backend/shared/httpresponse"
 )
 
 // InternalReader answers the private Auth reads.

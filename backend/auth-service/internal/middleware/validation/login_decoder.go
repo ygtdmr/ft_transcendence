@@ -9,7 +9,7 @@ import (
 	"net/mail"
 	"strings"
 
-	"github.com/melmut-42/ft_transcendence/backend/auth-service/internal/service"
+	"github.com/ygtdmr/ft_transcendence/backend/auth-service/internal/service"
 )
 
 // ErrInvalidLoginRequest identifies invalid login JSON or a forbidden session body.

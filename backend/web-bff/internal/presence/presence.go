@@ -24,10 +24,10 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/melmut-42/ft_transcendence/backend/shared/httpresponse"
-	"github.com/melmut-42/ft_transcendence/backend/shared/identity"
-	"github.com/melmut-42/ft_transcendence/backend/shared/privateclient"
-	"github.com/melmut-42/ft_transcendence/backend/shared/requestcontext"
+	"github.com/ygtdmr/ft_transcendence/backend/shared/httpresponse"
+	"github.com/ygtdmr/ft_transcendence/backend/shared/identity"
+	"github.com/ygtdmr/ft_transcendence/backend/shared/privateclient"
+	"github.com/ygtdmr/ft_transcendence/backend/shared/requestcontext"
 )
 
 // maxSnapshotBytes bounds the room snapshot read from Game Session. A room has

@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/melmut-42/ft_transcendence/backend/shared/socketregistry"
+	"github.com/ygtdmr/ft_transcendence/backend/shared/socketregistry"
 )
 
 func mustAdd(t *testing.T, r *socketregistry.Registry, userID int64, sessionID string) *socketregistry.Socket {

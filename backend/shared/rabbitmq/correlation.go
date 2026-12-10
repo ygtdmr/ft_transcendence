@@ -3,9 +3,9 @@ package rabbitmq
 import (
 	"context"
 
-	"github.com/melmut-42/ft_transcendence/backend/shared/requestid"
-	"github.com/melmut-42/ft_transcendence/backend/shared/tracecontext"
 	amqp "github.com/rabbitmq/amqp091-go"
+	"github.com/ygtdmr/ft_transcendence/backend/shared/requestid"
+	"github.com/ygtdmr/ft_transcendence/backend/shared/tracecontext"
 )
 
 // Message header names carrying correlation. They are the HTTP names in

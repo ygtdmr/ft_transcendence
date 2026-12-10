@@ -17,8 +17,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/melmut-42/ft_transcendence/backend/shared/lifecycle"
-	"github.com/melmut-42/ft_transcendence/backend/shared/postgres"
+	"github.com/ygtdmr/ft_transcendence/backend/shared/lifecycle"
+	"github.com/ygtdmr/ft_transcendence/backend/shared/postgres"
 )
 
 var quiet = slog.New(slog.NewTextHandler(io.Discard, nil))

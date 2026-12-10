@@ -16,13 +16,13 @@ import (
 	"strings"
 
 	"github.com/gin-gonic/gin"
-	"github.com/melmut-42/ft_transcendence/backend/notification-gateway/internal/config"
-	"github.com/melmut-42/ft_transcendence/backend/notification-gateway/internal/socket"
-	"github.com/melmut-42/ft_transcendence/backend/shared/ginhttp"
-	"github.com/melmut-42/ft_transcendence/backend/shared/httpresponse"
-	"github.com/melmut-42/ft_transcendence/backend/shared/serviceauth"
-	"github.com/melmut-42/ft_transcendence/backend/shared/socketregistry"
-	"github.com/melmut-42/ft_transcendence/backend/shared/validate"
+	"github.com/ygtdmr/ft_transcendence/backend/notification-gateway/internal/config"
+	"github.com/ygtdmr/ft_transcendence/backend/notification-gateway/internal/socket"
+	"github.com/ygtdmr/ft_transcendence/backend/shared/ginhttp"
+	"github.com/ygtdmr/ft_transcendence/backend/shared/httpresponse"
+	"github.com/ygtdmr/ft_transcendence/backend/shared/serviceauth"
+	"github.com/ygtdmr/ft_transcendence/backend/shared/socketregistry"
+	"github.com/ygtdmr/ft_transcendence/backend/shared/validate"
 )
 
 // MaxUsersPerRead is the most distinct user ids one connections read accepts.

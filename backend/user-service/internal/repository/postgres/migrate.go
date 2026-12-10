@@ -10,8 +10,8 @@ import (
 	_ "github.com/golang-migrate/migrate/v4/database/pgx/v5" // registers the pgx5 driver
 	"github.com/golang-migrate/migrate/v4/source/iofs"
 	"github.com/jackc/pgx/v5"
-	sharedpostgres "github.com/melmut-42/ft_transcendence/backend/shared/postgres"
-	"github.com/melmut-42/ft_transcendence/backend/user-service/migrations"
+	sharedpostgres "github.com/ygtdmr/ft_transcendence/backend/shared/postgres"
+	"github.com/ygtdmr/ft_transcendence/backend/user-service/migrations"
 )
 
 // ErrMigrationSetup reports that migrations could not be prepared or the database

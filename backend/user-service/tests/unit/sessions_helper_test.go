@@ -3,7 +3,7 @@ package unit_test
 import (
 	"context"
 
-	"github.com/melmut-42/ft_transcendence/backend/user-service/internal/client/authclient"
+	"github.com/ygtdmr/ft_transcendence/backend/user-service/internal/client/authclient"
 )
 
 // testSessions accepts only "valid", as user 42.

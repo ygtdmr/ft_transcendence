@@ -4,9 +4,9 @@ import (
 	"context"
 	"log/slog"
 
-	"github.com/melmut-42/ft_transcendence/backend/shared/requestid"
-	"github.com/melmut-42/ft_transcendence/backend/shared/sensitive"
-	"github.com/melmut-42/ft_transcendence/backend/shared/tracecontext"
+	"github.com/ygtdmr/ft_transcendence/backend/shared/requestid"
+	"github.com/ygtdmr/ft_transcendence/backend/shared/sensitive"
+	"github.com/ygtdmr/ft_transcendence/backend/shared/tracecontext"
 )
 
 // Redacted replaces the value of a sensitive attribute.

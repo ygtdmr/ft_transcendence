@@ -12,9 +12,9 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
-	"github.com/melmut-42/ft_transcendence/backend/auth-service/internal/middleware/authentication"
-	"github.com/melmut-42/ft_transcendence/backend/auth-service/internal/model"
-	"github.com/melmut-42/ft_transcendence/backend/auth-service/internal/service"
+	"github.com/ygtdmr/ft_transcendence/backend/auth-service/internal/middleware/authentication"
+	"github.com/ygtdmr/ft_transcendence/backend/auth-service/internal/model"
+	"github.com/ygtdmr/ft_transcendence/backend/auth-service/internal/service"
 )
 
 type fakeAuthenticator struct {

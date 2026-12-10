@@ -1,4 +1,4 @@
-module github.com/melmut-42/ft_transcendence/tests/integration/gateway-auth
+module github.com/ygtdmr/ft_transcendence/tests/integration/gateway-auth
 
 go 1.27.4
 

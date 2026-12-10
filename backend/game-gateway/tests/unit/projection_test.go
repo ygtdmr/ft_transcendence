@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/melmut-42/ft_transcendence/backend/game-gateway/internal/events"
+	"github.com/ygtdmr/ft_transcendence/backend/game-gateway/internal/events"
 )
 
 func message(eventID, eventType, occurredAt string, room, sequence, recipient int64, payload string) []byte {

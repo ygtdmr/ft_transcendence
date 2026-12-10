@@ -7,7 +7,7 @@ import (
 	"net"
 
 	"github.com/jackc/pgx/v5/pgconn"
-	"github.com/melmut-42/ft_transcendence/backend/auth-service/internal/service"
+	"github.com/ygtdmr/ft_transcendence/backend/auth-service/internal/service"
 )
 
 // classifyUnavailable marks connectivity failures with service.ErrUnavailable

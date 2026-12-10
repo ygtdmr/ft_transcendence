@@ -20,7 +20,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/melmut-42/ft_transcendence/backend/shared/privateclient"
+	"github.com/ygtdmr/ft_transcendence/backend/shared/privateclient"
 )
 
 // Verdicts of Report socket opened that refuse the handshake with the same

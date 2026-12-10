@@ -5,7 +5,7 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/melmut-42/ft_transcendence/backend/auth-service/internal/security"
+	"github.com/ygtdmr/ft_transcendence/backend/auth-service/internal/security"
 )
 
 // signedInCookie tells the SPA that a session may exist, so a signed-out visitor

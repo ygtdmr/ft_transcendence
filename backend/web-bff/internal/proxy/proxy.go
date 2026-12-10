@@ -28,10 +28,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/melmut-42/ft_transcendence/backend/shared/httpresponse"
-	"github.com/melmut-42/ft_transcendence/backend/shared/identity"
-	"github.com/melmut-42/ft_transcendence/backend/shared/requestcontext"
-	"github.com/melmut-42/ft_transcendence/backend/shared/requestid"
+	"github.com/ygtdmr/ft_transcendence/backend/shared/httpresponse"
+	"github.com/ygtdmr/ft_transcendence/backend/shared/identity"
+	"github.com/ygtdmr/ft_transcendence/backend/shared/requestcontext"
+	"github.com/ygtdmr/ft_transcendence/backend/shared/requestid"
 )
 
 // UserIDHeader carries the validated user to Game Session.

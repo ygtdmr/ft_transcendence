@@ -11,9 +11,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/melmut-42/ft_transcendence/backend/shared/config"
-	"github.com/melmut-42/ft_transcendence/backend/shared/privateclient"
-	"github.com/melmut-42/ft_transcendence/backend/web-bff/internal/presence"
+	"github.com/ygtdmr/ft_transcendence/backend/shared/config"
+	"github.com/ygtdmr/ft_transcendence/backend/shared/privateclient"
+	"github.com/ygtdmr/ft_transcendence/backend/web-bff/internal/presence"
 )
 
 // fakePresence answers from online, or fails with err. It records the ids it

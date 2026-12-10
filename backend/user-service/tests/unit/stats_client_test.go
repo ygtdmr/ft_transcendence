@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/melmut-42/ft_transcendence/backend/user-service/internal/client/statsclient"
+	"github.com/ygtdmr/ft_transcendence/backend/user-service/internal/client/statsclient"
 )
 
 // TestStatsClientUserStats checks the request and each response outcome.

@@ -11,10 +11,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/melmut-42/ft_transcendence/backend/shared/logging"
-	"github.com/melmut-42/ft_transcendence/backend/shared/requestcontext"
-	"github.com/melmut-42/ft_transcendence/backend/shared/requestid"
-	"github.com/melmut-42/ft_transcendence/backend/shared/tracecontext"
+	"github.com/ygtdmr/ft_transcendence/backend/shared/logging"
+	"github.com/ygtdmr/ft_transcendence/backend/shared/requestcontext"
+	"github.com/ygtdmr/ft_transcendence/backend/shared/requestid"
+	"github.com/ygtdmr/ft_transcendence/backend/shared/tracecontext"
 )
 
 func TestEveryRequestGetsAUniqueID(t *testing.T) {

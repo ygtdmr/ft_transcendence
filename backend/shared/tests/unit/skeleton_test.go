@@ -16,8 +16,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/melmut-42/ft_transcendence/backend/shared/config"
-	"github.com/melmut-42/ft_transcendence/backend/shared/skeleton"
+	"github.com/ygtdmr/ft_transcendence/backend/shared/config"
+	"github.com/ygtdmr/ft_transcendence/backend/shared/skeleton"
 )
 
 // skCredential is a 32+ byte caller credential, as `openssl rand -hex 32` makes.

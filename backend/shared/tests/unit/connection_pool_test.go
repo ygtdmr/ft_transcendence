@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/melmut-42/ft_transcendence/backend/shared/postgres"
+	"github.com/ygtdmr/ft_transcendence/backend/shared/postgres"
 )
 
 const testDSN = "postgres://test_user:private-password@127.0.0.1/test_db?sslmode=disable"

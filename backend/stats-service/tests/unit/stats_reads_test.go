@@ -6,7 +6,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/melmut-42/ft_transcendence/backend/stats-service/internal/service"
+	"github.com/ygtdmr/ft_transcendence/backend/stats-service/internal/service"
 )
 
 // TestLevelMatchesContractFixtures checks the formula against the Bruno examples.

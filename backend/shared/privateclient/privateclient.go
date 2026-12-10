@@ -38,8 +38,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/melmut-42/ft_transcendence/backend/shared/config"
-	"github.com/melmut-42/ft_transcendence/backend/shared/requestcontext"
+	"github.com/ygtdmr/ft_transcendence/backend/shared/config"
+	"github.com/ygtdmr/ft_transcendence/backend/shared/requestcontext"
 )
 
 // DefaultMaxResponseBytes caps how much of an answer is read.

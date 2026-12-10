@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/melmut-42/ft_transcendence/backend/user-service/internal/client/gatewayclient"
+	"github.com/ygtdmr/ft_transcendence/backend/user-service/internal/client/gatewayclient"
 )
 
 // TestGatewayConnected checks the request shape and each response outcome.

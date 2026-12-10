@@ -5,7 +5,7 @@ package sessionlifecycle
 import (
 	"context"
 
-	"github.com/melmut-42/ft_transcendence/backend/auth-service/internal/service"
+	"github.com/ygtdmr/ft_transcendence/backend/auth-service/internal/service"
 )
 
 // DepartureRecorder records a logout as a Game Session departure.

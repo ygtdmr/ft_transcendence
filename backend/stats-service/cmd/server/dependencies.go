@@ -5,16 +5,16 @@ import (
 	"log/slog"
 	"net/http"
 
-	"github.com/melmut-42/ft_transcendence/backend/shared/originguard"
-	"github.com/melmut-42/ft_transcendence/backend/shared/rabbitmq"
-	"github.com/melmut-42/ft_transcendence/backend/stats-service/internal/client/authclient"
-	"github.com/melmut-42/ft_transcendence/backend/stats-service/internal/config"
-	"github.com/melmut-42/ft_transcendence/backend/stats-service/internal/consumer"
-	"github.com/melmut-42/ft_transcendence/backend/stats-service/internal/controller"
-	"github.com/melmut-42/ft_transcendence/backend/stats-service/internal/middleware/serviceauth"
-	statspostgres "github.com/melmut-42/ft_transcendence/backend/stats-service/internal/repository/postgres"
-	"github.com/melmut-42/ft_transcendence/backend/stats-service/internal/server"
-	"github.com/melmut-42/ft_transcendence/backend/stats-service/internal/service"
+	"github.com/ygtdmr/ft_transcendence/backend/shared/originguard"
+	"github.com/ygtdmr/ft_transcendence/backend/shared/rabbitmq"
+	"github.com/ygtdmr/ft_transcendence/backend/stats-service/internal/client/authclient"
+	"github.com/ygtdmr/ft_transcendence/backend/stats-service/internal/config"
+	"github.com/ygtdmr/ft_transcendence/backend/stats-service/internal/consumer"
+	"github.com/ygtdmr/ft_transcendence/backend/stats-service/internal/controller"
+	"github.com/ygtdmr/ft_transcendence/backend/stats-service/internal/middleware/serviceauth"
+	statspostgres "github.com/ygtdmr/ft_transcendence/backend/stats-service/internal/repository/postgres"
+	"github.com/ygtdmr/ft_transcendence/backend/stats-service/internal/server"
+	"github.com/ygtdmr/ft_transcendence/backend/stats-service/internal/service"
 )
 
 // setup applies pending migrations when cfg.MigrateOnStart is set, opens the

@@ -11,10 +11,10 @@ import (
 	"testing"
 
 	"github.com/gin-gonic/gin"
-	"github.com/melmut-42/ft_transcendence/backend/auth-service/internal/controller"
-	"github.com/melmut-42/ft_transcendence/backend/auth-service/internal/server"
-	"github.com/melmut-42/ft_transcendence/backend/auth-service/internal/service"
-	"github.com/melmut-42/ft_transcendence/backend/shared/logging"
+	"github.com/ygtdmr/ft_transcendence/backend/auth-service/internal/controller"
+	"github.com/ygtdmr/ft_transcendence/backend/auth-service/internal/server"
+	"github.com/ygtdmr/ft_transcendence/backend/auth-service/internal/service"
+	"github.com/ygtdmr/ft_transcendence/backend/shared/logging"
 )
 
 // testLogger creates a logger for auth-service tests.

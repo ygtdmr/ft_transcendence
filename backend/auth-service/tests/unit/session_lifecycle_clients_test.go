@@ -13,9 +13,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/melmut-42/ft_transcendence/backend/auth-service/internal/client/gameclient"
-	"github.com/melmut-42/ft_transcendence/backend/auth-service/internal/client/gatewayclient"
-	"github.com/melmut-42/ft_transcendence/backend/auth-service/internal/service"
+	"github.com/ygtdmr/ft_transcendence/backend/auth-service/internal/client/gameclient"
+	"github.com/ygtdmr/ft_transcendence/backend/auth-service/internal/client/gatewayclient"
+	"github.com/ygtdmr/ft_transcendence/backend/auth-service/internal/service"
 )
 
 const departureSession = "3F9B2C71-5D4E-4A86-9C1B-7E2A6D0F8B53"

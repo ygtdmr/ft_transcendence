@@ -5,7 +5,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/melmut-42/ft_transcendence/backend/shared/rabbitmq"
+	"github.com/ygtdmr/ft_transcendence/backend/shared/rabbitmq"
 )
 
 // maxQueueName is the AMQP limit for a queue name.

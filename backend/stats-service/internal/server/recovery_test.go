@@ -10,7 +10,7 @@ import (
 	"testing"
 
 	"github.com/gin-gonic/gin"
-	"github.com/melmut-42/ft_transcendence/backend/stats-service/internal/controller"
+	"github.com/ygtdmr/ft_transcendence/backend/stats-service/internal/controller"
 )
 
 // TestPanicRecovery checks that a panicking handler becomes a clean 500.

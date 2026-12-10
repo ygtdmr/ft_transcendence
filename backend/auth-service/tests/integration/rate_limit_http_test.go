@@ -12,13 +12,13 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
-	"github.com/melmut-42/ft_transcendence/backend/auth-service/internal/controller"
-	"github.com/melmut-42/ft_transcendence/backend/auth-service/internal/middleware/throttle"
-	"github.com/melmut-42/ft_transcendence/backend/auth-service/internal/model"
-	"github.com/melmut-42/ft_transcendence/backend/auth-service/internal/security"
-	"github.com/melmut-42/ft_transcendence/backend/auth-service/internal/server"
-	"github.com/melmut-42/ft_transcendence/backend/auth-service/internal/service"
-	"github.com/melmut-42/ft_transcendence/backend/shared/ratelimit"
+	"github.com/ygtdmr/ft_transcendence/backend/auth-service/internal/controller"
+	"github.com/ygtdmr/ft_transcendence/backend/auth-service/internal/middleware/throttle"
+	"github.com/ygtdmr/ft_transcendence/backend/auth-service/internal/model"
+	"github.com/ygtdmr/ft_transcendence/backend/auth-service/internal/security"
+	"github.com/ygtdmr/ft_transcendence/backend/auth-service/internal/server"
+	"github.com/ygtdmr/ft_transcendence/backend/auth-service/internal/service"
+	"github.com/ygtdmr/ft_transcendence/backend/shared/ratelimit"
 )
 
 // countingAuth answers every registration and login with INVALID_CREDENTIALS

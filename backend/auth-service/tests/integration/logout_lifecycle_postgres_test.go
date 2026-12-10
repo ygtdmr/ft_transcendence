@@ -12,12 +12,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/melmut-42/ft_transcendence/backend/auth-service/internal/client/gameclient"
-	"github.com/melmut-42/ft_transcendence/backend/auth-service/internal/client/gatewayclient"
-	"github.com/melmut-42/ft_transcendence/backend/auth-service/internal/client/sessionlifecycle"
-	repository "github.com/melmut-42/ft_transcendence/backend/auth-service/internal/repository/postgres"
-	"github.com/melmut-42/ft_transcendence/backend/auth-service/internal/service"
-	"github.com/melmut-42/ft_transcendence/backend/auth-service/internal/testutil"
+	"github.com/ygtdmr/ft_transcendence/backend/auth-service/internal/client/gameclient"
+	"github.com/ygtdmr/ft_transcendence/backend/auth-service/internal/client/gatewayclient"
+	"github.com/ygtdmr/ft_transcendence/backend/auth-service/internal/client/sessionlifecycle"
+	repository "github.com/ygtdmr/ft_transcendence/backend/auth-service/internal/repository/postgres"
+	"github.com/ygtdmr/ft_transcendence/backend/auth-service/internal/service"
+	"github.com/ygtdmr/ft_transcendence/backend/auth-service/internal/testutil"
 )
 
 const (
