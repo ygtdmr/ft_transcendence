@@ -22,10 +22,13 @@ export const list: string =
   '-mx-1 flex max-h-[246px] flex-col gap-[10px] overflow-y-auto overscroll-contain px-1 ' +
   'pb-1 md:max-h-[196px] md:gap-[8px]';
 
-/** Below 360px the opponents and details move under the badge and the score, to keep their width. */
+/**
+ * On phones the opponents and details take a line of their own under the badge and the score,
+ * so names stay readable instead of being cut; from `md:` all of it sits on one line.
+ */
 export const row: string =
   'flex shrink-0 items-center gap-[14px] rounded-[18px] bg-surface-muted px-[16px] ' +
-  'py-[12px] max-[359px]:flex-wrap max-[359px]:gap-y-[8px] md:gap-[11px] md:rounded-[14px] ' +
+  'py-[12px] max-md:flex-wrap max-md:gap-y-[8px] md:gap-[11px] md:rounded-[14px] ' +
   'md:px-[13px] md:py-[10px]';
 
 /**
@@ -48,18 +51,19 @@ export const result = {
 };
 
 export const info: string =
-  'flex min-w-0 flex-1 flex-col gap-[4px] max-[359px]:order-last max-[359px]:basis-full ' +
-  'md:gap-[3px]';
+  'flex min-w-0 flex-1 flex-col gap-[4px] max-md:order-last max-md:basis-full ' + 'md:gap-[3px]';
 
+/** Wraps on phones, where it has a line of its own; one cut line from `md:`. */
 export const opponents: string =
-  'truncate text-xl leading-[1.1] font-bold text-text-ink md:text-[16px]';
+  'text-xl leading-[1.1] font-bold [overflow-wrap:anywhere] text-text-ink md:truncate ' +
+  'md:text-[16px]';
 
 /** Wraps on phones, where the row is too narrow for it; one line from `md:`. */
 export const meta: string =
   'text-md leading-[1.1] font-regular text-text-muted md:truncate md:text-sm';
 
 export const scoreColumn: string =
-  'flex shrink-0 flex-col items-end gap-[4px] max-[359px]:ml-auto md:gap-[3px]';
+  'flex shrink-0 flex-col items-end gap-[4px] max-md:ml-auto md:gap-[3px]';
 
 export const score: string =
   'text-xl leading-[1.1] font-black whitespace-nowrap text-text-ink tabular-nums ' +

@@ -157,13 +157,14 @@ export const communityAvatar: string =
 export const onlineDot: string =
   'absolute size-[13px] rounded-pill bg-online outline-2 -outline-offset-1 outline-surface';
 
+/** The message and Join Now keep 24px clear of the avatar group's right edge. */
 export const communityMessage: string =
-  'absolute top-[888px] left-[919px] w-[380px] text-xl leading-[22px] font-bold ' +
+  'absolute top-[888px] left-[943px] w-[380px] text-xl leading-[22px] font-bold ' +
   'whitespace-pre-line text-text-ink';
 
 export const joinNow: string =
-  `${buttonInteraction} absolute top-[936px] left-[919px] flex h-[43px] w-[178px] ` +
-  'items-start gap-[9px] rounded-[22px] bg-surface pt-[10px] pl-[14px] text-lg leading-tight ' +
+  `${buttonInteraction} absolute top-[936px] left-[943px] flex h-[43px] min-w-[178px] ` +
+  'items-center gap-[9px] rounded-[22px] bg-surface px-[14px] text-lg leading-tight ' +
   'font-bold whitespace-nowrap text-text-ink shadow-button-icon-secondary ' +
   'not-disabled:hover:shadow-button-icon-secondary-hover';
 
@@ -173,13 +174,20 @@ export const footer: string =
   'flex flex-col items-center gap-[9px] text-center ' +
   'desktop:absolute desktop:inset-x-0 desktop:top-[1024px]';
 
+/** The links and the language switch: stacked on narrow screens, one centred row on desktop. */
+export const footerRow: string =
+  'flex flex-col items-center gap-[9px] desktop:flex-row desktop:gap-[28px]';
+
 export const footerLinks: string =
-  'flex flex-wrap justify-center text-lg leading-tight font-regular text-text-ink';
+  'flex flex-wrap justify-center gap-x-5 gap-y-2 text-lg leading-tight font-regular ' +
+  'text-text-ink desktop:gap-x-0';
 
 export const footerLink: string = 'text-text-ink hover:underline';
 
-/** Beside the legal links on desktop, above them on narrower screens. */
-export const language: string =
-  'desktop:absolute desktop:top-[-4px] desktop:left-[calc(50%_+_190px)]';
+/**
+ * The bullets between the links show only on the desktop row, where the links never wrap;
+ * on narrower screens a wrapped bullet would hang at the end of a line.
+ */
+export const footerSeparator: string = 'hidden whitespace-pre desktop:inline';
 
 export const copyright: string = 'text-md leading-tight font-medium text-text-black';

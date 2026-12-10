@@ -32,14 +32,16 @@ export const mascot: string =
   'pointer-events-none absolute top-[117px] left-[602px] hidden h-[221px] w-[389px] ' +
   'max-w-none desktop:block';
 
+/** On desktop the copy stops short of the mascot and wraps when a language runs longer. */
 export const headline: string =
   'mt-[14px] text-4xl leading-[34px] font-black text-text-ink normal-case md:mt-[20px] ' +
-  'desktop:mt-0 desktop:text-[48px] desktop:leading-[48px] desktop:tracking-[-0.8px]';
+  'desktop:mt-0 desktop:max-w-[640px] desktop:text-[48px] desktop:text-balance desktop:leading-[48px] ' +
+  'desktop:tracking-[-0.8px]';
 
 export const subtitle: string =
   'mt-[14px] text-lg leading-[29px] font-regular text-text-muted md:mt-[20px] ' +
-  'desktop:mt-[11px] desktop:text-[26px] desktop:leading-[26px] desktop:font-medium ' +
-  'desktop:text-text-ink';
+  'desktop:mt-[11px] desktop:max-w-[640px] desktop:text-[26px] desktop:text-balance desktop:leading-[30px] ' +
+  'desktop:font-medium desktop:text-text-ink';
 
 // ---- Create Room and Join Room ----
 
@@ -104,10 +106,10 @@ export const cardButton: string =
 export const cardButtonPlacement: string =
   'w-full desktop:absolute desktop:top-[182px] desktop:left-[23px] desktop:w-[418px]';
 
-/** The label is centred on the whole button; the icon sits after it, as the design places it. */
+/** The icon follows the label, so a longer translation pushes it along instead of under it. */
 export const cardButtonIcon: string =
-  'absolute top-[20px] left-[286px] hidden size-[24px] items-center justify-center ' +
-  'rounded-pill bg-surface text-[14px] desktop:inline-flex';
+  'hidden size-[24px] shrink-0 items-center justify-center rounded-pill bg-surface ' +
+  'text-[14px] desktop:inline-flex';
 
 export const cardButtonIconTone = {
   create: 'text-primary-sky',

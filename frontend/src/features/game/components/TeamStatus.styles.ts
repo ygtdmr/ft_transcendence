@@ -20,20 +20,22 @@ export const cardTitle: string = 'text-[22px] leading-none font-black uppercase'
 export const roleLabel: string =
   'mt-[13px] text-[9px] leading-none font-black tracking-[1px] uppercase';
 
-export const players: string = 'mt-[10px] flex flex-wrap justify-center gap-x-[18px] gap-y-[8px]';
+/** The column gap leaves room for a Kick button beside each avatar. */
+export const players: string = 'mt-[10px] flex flex-wrap justify-center gap-x-[26px] gap-y-[8px]';
 
 export const player: string =
   'flex w-[56px] cursor-pointer flex-col items-center gap-[5px] rounded-md ' +
   'transition-[scale] duration-100 ease-in motion-safe:hover:scale-105 ' +
   'motion-safe:active:scale-95';
 
-/** Holds a player and, for the Room Owner, the Kick button on their avatar's corner. */
+/** Holds a player and, for the Room Owner, the Kick button beside their avatar. */
 export const kickable: string = 'relative';
 
-/** Kick: the shared coral outline `ButtonIcon`, raised on the player's corner. */
+/** Kick: the shared coral outline `ButtonIcon`. */
 export const kickSize: string = 'size-[22px] text-[10px]';
 
-export const kick: string = 'absolute -top-[4px] -right-[4px] z-10 bg-surface shadow-button-muted';
+/** Kick sits off the avatar's top-right edge, clear of the avatar and the name. */
+export const kick: string = 'absolute -top-[8px] -right-[12px] z-10 bg-surface shadow-button-muted';
 
 export const avatar: string =
   'flex h-[43px] w-[43px] items-center justify-center overflow-hidden rounded-pill ' +

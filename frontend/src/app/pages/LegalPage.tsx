@@ -117,13 +117,13 @@ export function LegalPage({ document }: { document: LegalDocument }) {
           <NavLink to={ROUTES.privacy} className={styles.footerLink}>
             {t('legal.privacyPolicy')}
           </NavLink>
-          <span aria-hidden="true" className="whitespace-pre">
+          <span aria-hidden="true" className={styles.footerSeparator}>
             {'   •   '}
           </span>
           <NavLink to={ROUTES.terms} className={styles.footerLink}>
             {t('legal.termsOfService')}
           </NavLink>
-          <span aria-hidden="true" className="whitespace-pre">
+          <span aria-hidden="true" className={styles.footerSeparator}>
             {'   •   '}
           </span>
           <a

@@ -111,15 +111,19 @@ export function PlayerCard({ member, avatarFor, selfId, presenceOf, onKick }: Me
               name={member.role === 'SPYMASTER' ? 'profile' : 'search'}
               className={styles.roleIcon}
             />
-            {t(`room.ready.role.${member.role}`)}
+            <span className={styles.roleLabel}>{t(`room.ready.role.${member.role}`)}</span>
           </span>
         </span>
 
-        <span aria-hidden="true" className={cn(styles.readyBadge, styles.readyTone[tone])}>
+        <span
+          aria-hidden="true"
+          title={t(`room.ready.status.${tone}`)}
+          className={cn(styles.readyBadge, styles.readyTone[tone])}
+        >
           <span className={cn(styles.readyMark, styles.readyMarkTone[tone])}>
             <Icon name={member.ready ? 'check' : 'timer'} />
           </span>
-          {t(`room.ready.status.${tone}`)}
+          <span className={styles.readyLabel}>{t(`room.ready.status.${tone}`)}</span>
         </span>
       </button>
       <KickButton member={member} selfId={selfId} onKick={onKick} />
