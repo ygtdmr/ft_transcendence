@@ -7,20 +7,13 @@ COMPOSE ?= docker compose
 # Set PARALLEL_BUILD=1 (for example `make up PARALLEL_BUILD=1`) to build them all at once on a machine with room for it.
 PARALLEL_BUILD ?= 0
 
-.PHONY: up deploy down restart build logs ps config secrets cert backup backups restore dr-drill security-test integration-test flows-test rotation-drill outage-drill sync-broker release-check concurrency-test prune-logs upgrade-test schema-doc schema-doc-check vuln-scan clean help
+.PHONY: up down restart build logs ps config secrets cert backup backups restore dr-drill security-test integration-test flows-test rotation-drill outage-drill sync-broker release-check concurrency-test prune-logs upgrade-test schema-doc schema-doc-check vuln-scan clean help
 
 up: secrets cert build ## Build and start the whole stack, bring the broker up to date with deploy/rabbitmq, then wait until it is ready
 	$(COMPOSE) up -d --no-build
 	@COMPOSE="$(COMPOSE)" sh scripts/sync-broker.sh
 	@COMPOSE="$(COMPOSE)" sh scripts/wait-ready.sh
 	@echo "backend: https://localhost:$${INGRESS_PORT:-8443} (self-signed certificate; see docs/DEPLOY.md)"
-
-deploy: secrets cert ## Start the stack from published images (IMAGE_PREFIX in .env): pull, never build
-	@grep -q '^IMAGE_PREFIX=.' .env 2>/dev/null || { echo "deploy: set IMAGE_PREFIX (and IMAGE_TAG) in .env, see .env.example" >&2; exit 1; }
-	$(COMPOSE) pull
-	$(COMPOSE) up -d --no-build
-	@COMPOSE="$(COMPOSE)" sh scripts/sync-broker.sh
-	@COMPOSE="$(COMPOSE)" sh scripts/wait-ready.sh
 
 down: ## Stop the stack and keep its data
 	$(COMPOSE) down
