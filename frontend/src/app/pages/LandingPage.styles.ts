@@ -6,34 +6,45 @@ import { buttonInteraction } from '@shared/ui';
  * The page has three designed layouts: mobile (390px) is the base, `md:` is the tablet
  * layout (834px) and `desktop:` is the 1920×1080 desktop composition. The desktop layout
  * places every block on a 1920px stage at the coordinates of the design, so the stage is
- * centred on the viewport and the page clips what falls outside it. Offsets and sizes on
- * the stage are the design's own geometry; colors, shadows and radii come from the theme.
+ * centred on the viewport and the page clips what falls outside it. On screens larger than
+ * the design the stage grows by `--landing-scale`, which the page sets to the largest factor
+ * at which the whole composition still fits, and any height left over is split above and
+ * below it. Offsets and sizes on the stage are the design's own geometry; colors, shadows
+ * and radii come from the theme.
  */
 
 export const page: string =
   'relative min-h-screen overflow-hidden bg-background ' +
-  'desktop:min-h-[max(100vh,1080px)] desktop:bg-surface-raised';
+  'desktop:min-h-[max(100vh,1080px)] desktop:bg-surface-raised ' +
+  'desktop:[--landing-top:max(0px,calc((100vh_-_1080px*var(--landing-scale,1))/2))]';
 
 export const stage: string =
   'mx-auto flex flex-col gap-[14px] px-3 pt-3 pb-[20px] ' +
   'md:max-w-[834px] md:gap-4 md:px-6 md:pb-3 ' +
-  'desktop:relative desktop:ml-[calc(50%_-_960px)] desktop:block desktop:h-[1080px] ' +
-  'desktop:w-[1920px] desktop:max-w-none desktop:p-0';
+  'desktop:relative desktop:mt-(--landing-top) desktop:ml-[calc(50%_-_960px*var(--landing-scale,1))] ' +
+  'desktop:block desktop:h-[1080px] desktop:w-[1920px] desktop:max-w-none desktop:origin-top-left ' +
+  'desktop:scale-(--landing-scale) desktop:p-0';
 
 /** Groups that stack on mobile and tablet and hand their children to the stage on desktop. */
 export const stack: string = 'flex flex-col gap-[14px] md:gap-4 desktop:block';
 
 /*
- * The edge decorations bleed off the page. Below 1920px they stay on the stage, which the
- * page clips; above it they follow the viewport edges so their cut sides stay off-screen.
+ * The edge decorations bleed off the page and grow with the stage. Below 1920px they stay
+ * on the stage, which the page clips; above it they follow the viewport edges so their cut
+ * sides stay off-screen. They keep the design's offsets from the top of the page and run
+ * down to its bottom, stretching a little on screens taller than 16:9.
  */
 export const edgeLeft: string =
-  'pointer-events-none absolute top-[-52px] left-[calc(min(0px,50%_-_960px)_-_84px)] ' +
-  'hidden h-[1141px] w-[467px] max-w-none desktop:block';
+  'pointer-events-none absolute hidden max-w-none desktop:block ' +
+  'top-[calc(-52px*var(--landing-scale,1))] h-[calc(100%_+_61px*var(--landing-scale,1))] ' +
+  'left-[calc(min(0px,50%_-_960px*var(--landing-scale,1))_-_84px*var(--landing-scale,1))] ' +
+  'w-[calc(467px*var(--landing-scale,1))]';
 
 export const edgeRight: string =
-  'pointer-events-none absolute top-[33px] right-[calc(min(0px,50%_-_960px)_-_148px)] ' +
-  'hidden h-[1047px] w-[484px] max-w-none desktop:block';
+  'pointer-events-none absolute hidden max-w-none desktop:block ' +
+  'top-[calc(33px*var(--landing-scale,1))] h-[calc(100%_-_33px*var(--landing-scale,1))] ' +
+  'right-[calc(min(0px,50%_-_960px*var(--landing-scale,1))_-_148px*var(--landing-scale,1))] ' +
+  'w-[calc(484px*var(--landing-scale,1))]';
 
 // ---- Header ----
 

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import type { CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 
@@ -29,6 +30,29 @@ import { cn } from '@shared/utils';
 import * as styles from './LandingPage.styles';
 
 const HOW_TO_PLAY_ID = 'how-to-play';
+
+/** The desktop composition's design size. */
+const STAGE_WIDTH = 1920;
+const STAGE_HEIGHT = 1080;
+
+/**
+ * How much the desktop stage grows to fill the viewport: the largest factor at which the
+ * whole 1920×1080 composition still fits, never below its design size.
+ */
+function stageScale(): number {
+  const { clientWidth, clientHeight } = document.documentElement;
+  return Math.max(1, Math.min(clientWidth / STAGE_WIDTH, clientHeight / STAGE_HEIGHT));
+}
+
+function useStageScale(): number {
+  const [scale, setScale] = useState(stageScale);
+  useEffect(() => {
+    const update = () => setScale(stageScale());
+    window.addEventListener('resize', update);
+    return () => window.removeEventListener('resize', update);
+  }, []);
+  return scale;
+}
 
 interface Step {
   key: 'giveClue' | 'guessTogether' | 'beatOtherTeam';
@@ -104,6 +128,7 @@ export function LandingPage({ authMode: linkedAuthMode }: { authMode?: AuthMode 
   const accountDeleted = useSessionStore((state) => state.accountDeleted);
   const sessionExpired = useSessionStore((state) => state.sessionExpired);
   const [searchParams, setSearchParams] = useSearchParams();
+  const scale = useStageScale();
   // A Google sign-in that failed or was cancelled comes back as `?oauth_error=<code>`.
   const [oauthNotice] = useState(() => oauthFailure(searchParams.get('oauth_error')));
   const [authMode, setAuthMode] = useState<AuthMode | null>(
@@ -135,7 +160,7 @@ export function LandingPage({ authMode: linkedAuthMode }: { authMode?: AuthMode 
   }, [linkedAuthMode, navigate]);
 
   return (
-    <div className={styles.page}>
+    <div className={styles.page} style={{ '--landing-scale': scale } as CSSProperties}>
       <div className={styles.stage}>
         <header>
           <nav aria-label={t('landing.primaryNavigation')} className={styles.header}>
