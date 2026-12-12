@@ -21,7 +21,7 @@ The first service built this way is `notification-gateway`.
    ```
    module github.com/ygtdmr/ft_transcendence/backend/<service>
 
-   go 1.27.4
+   go 1.27.5
 
    require github.com/ygtdmr/ft_transcendence/backend/shared v0.0.0
 

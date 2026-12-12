@@ -3,7 +3,7 @@
 #
 # A real service's Dockerfile is the same with its own directory copied and
 # built (see backend/shared/SKELETON.md).
-FROM golang:1.27.4 AS build
+FROM golang:1.27.5 AS build
 
 WORKDIR /src
 COPY shared ./shared
