@@ -3,10 +3,14 @@
 
 COMPOSE ?= docker compose
 
+# Images build one at a time, so a first `make up` does not load every core and the memory with ten builds at once.
+# Set PARALLEL_BUILD=1 (for example `make up PARALLEL_BUILD=1`) to build them all at once on a machine with room for it.
+PARALLEL_BUILD ?= 0
+
 .PHONY: up deploy down restart build logs ps config secrets cert backup backups restore dr-drill security-test integration-test flows-test rotation-drill outage-drill sync-broker release-check concurrency-test prune-logs upgrade-test schema-doc schema-doc-check vuln-scan clean help
 
-up: secrets cert ## Build and start the whole stack, bring the broker up to date with deploy/rabbitmq, then wait until it is ready
-	$(COMPOSE) up -d --build
+up: secrets cert build ## Build and start the whole stack, bring the broker up to date with deploy/rabbitmq, then wait until it is ready
+	$(COMPOSE) up -d --no-build
 	@COMPOSE="$(COMPOSE)" sh scripts/sync-broker.sh
 	@COMPOSE="$(COMPOSE)" sh scripts/wait-ready.sh
 	@echo "backend: https://localhost:$${INGRESS_PORT:-8443} (self-signed certificate; see docs/DEPLOY.md)"
@@ -21,12 +25,18 @@ deploy: secrets cert ## Start the stack from published images (IMAGE_PREFIX in .
 down: ## Stop the stack and keep its data
 	$(COMPOSE) down
 
-restart: ## Rebuild and recreate the services, keeping data
-	$(COMPOSE) up -d --build --force-recreate
+restart: build ## Rebuild and recreate the services, keeping data
+	$(COMPOSE) up -d --no-build --force-recreate
 	@COMPOSE="$(COMPOSE)" sh scripts/wait-ready.sh
 
-build: ## Build the service images without starting anything
+build: ## Build the service images one at a time (PARALLEL_BUILD=1: all at once) without starting anything
+ifeq ($(PARALLEL_BUILD),1)
 	$(COMPOSE) build
+else
+	@for service in $$($(COMPOSE) config --services); do \
+		$(COMPOSE) build $$service || exit 1; \
+	done
+endif
 
 logs: ## Follow every service's log
 	$(COMPOSE) logs -f

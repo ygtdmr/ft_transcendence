@@ -9,7 +9,8 @@ make down    # stops, keeps data          make clean   # stops and DELETES data
 make help    # every target
 ```
 
-Requirements: Docker with Compose v2, `make`, `openssl`. The first build takes a few minutes.
+Requirements: Docker with Compose v2, `make`, `openssl`. The first build takes a few minutes: the images build one at a
+time to keep the machine's load down, and `make up PARALLEL_BUILD=1` builds them all at once instead.
 The backend answers on `https://localhost:8443` (`INGRESS_PORT` in `.env` changes the port).
 
 ## What runs
@@ -329,7 +330,8 @@ packages are private, run `docker login ghcr.io` once with a token that has `rea
 
 The running stack uses about 240 MB of memory (RabbitMQ about 100 MB, PostgreSQL about 45 MB, each Go service
 10 to 15 MB, nginx about 12 MB), measured after the integration and flow tests. With the operating system and
-Docker, plan at least 1 GB of memory.
+Docker, plan at least 1 GB of memory. Building the images needs more than running them, which is one reason they build
+one at a time.
 
 ## Real certificates
 
