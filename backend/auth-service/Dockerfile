@@ -1,6 +1,6 @@
 # Build with the backend directory as context so the shared module is available:
 #   docker build -f auth-service/Dockerfile .   (run from backend/)
-FROM golang:1.27.4 AS build
+FROM golang:1.27.5 AS build
 
 WORKDIR /src
 COPY shared ./shared
