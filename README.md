@@ -36,7 +36,8 @@ The server is authoritative for everything that matters. It generates the board,
 and decides the winner. Each player receives only what their role may see: Spymasters see every card's color, while
 Operatives see a card's color only after it is revealed. A dropped connection does not end a match. The player
 reconnects into the same seat, and a team that loses a player pauses the match until the seat is filled or a deadline
-ends it. After a match, the members see the result and are back in the room's lobby a few seconds later, ready for the next game.
+ends it. After a match, the members see the result and return to the room's lobby, ready for the next game: each
+member returns when they choose, and the rest return automatically 60 seconds after the end.
 
 ### Key Features
 
@@ -163,10 +164,10 @@ Two former members contributed before leaving the project:
 | Layer | Technology |
 | --- | --- |
 | Frontend | React 19, TypeScript, Vite, React Router, Zustand, Tailwind CSS v4 with design tokens, i18next, Font Awesome |
-| Backend | Go 1.27 with the Gin framework, in seven services |
+| Backend | Go 1.27 with the Gin framework, in seven application services and a Status Service |
 | Real time | WebSockets with `gorilla/websocket`, served by two gateways |
 | Messaging | RabbitMQ with publisher confirms, fed by transactional outboxes |
-| Database | PostgreSQL 17, one database and one login role per service |
+| Database | PostgreSQL 17, one database and one login role for each service that stores data |
 | Database access | GORM in every service that owns a database, on a `pgx` connection pool; SQL migrations with golang-migrate |
 | Entry point | nginx (unprivileged image) for TLS, static files and routing |
 | Containers | Docker and Docker Compose, started with one command |
@@ -226,7 +227,8 @@ flowchart LR
 
 ## Database Schema
 
-Every service owns one PostgreSQL database and one login role, and each role is refused on every other database.
+Each of the four services that store data owns one PostgreSQL database and one login role, and each role is refused on
+every other database.
 Services refer to each other's data by id (a user id, a room id), never by foreign key. The complete, generated
 description of every table, column, type and key is in [`docs/SCHEMA.md`](docs/SCHEMA.md) (`make schema-doc`
 rebuilds it from the migrations).
@@ -413,7 +415,7 @@ The diagrams show the key fields; [`docs/SCHEMA.md`](docs/SCHEMA.md) lists every
 | Game | 25-card board from the word pack, clues, guesses, pass, turn timer, win and assassin endings | Berçem, Yiğit |
 | Role-safe state | Card colors are filtered per recipient; Operatives see only revealed colors | Berçem, Furkan |
 | Reconnection and pauses | Reconnect into the same seat; a deficient team pauses the match until a seat is filled or a deadline ends it; leave penalties | Berçem, Furkan, Yiğit, Beşir |
-| Post-game | Results screen with every card revealed; each member returns to the reusable room's lobby, by choice or automatically 10 seconds after the end | Berçem, Yiğit |
+| Post-game | Results screen with every card revealed; each member returns to the reusable room's lobby, by choice or automatically 60 seconds after the end | Berçem, Yiğit |
 | Profiles | Own and public profiles, username changes, avatar presets and uploads, levels, wins and losses, and the own leave penalty points | Yiğit, Beşir |
 | Match history | Each player's finished matches, with team, role, opponents, result and score | Yiğit |
 | Friends | Friend requests, accept, decline, cancel and remove, all live on both sides | Yiğit |
@@ -449,7 +451,7 @@ is not validated.
 | 10 | Multiple languages (at least three) | Minor | 1 | Yiğit |
 | 11 | Custom-made design system | Minor | 1 | Yiğit |
 | 12 | Support for additional browsers (Firefox, Safari) | Minor | 1 | Berçem, Furkan, Yiğit |
-| 13 | Health check and status page with automated backups and disaster recovery | Minor | 1 | Yiğit |
+| 13 | Health check and status page system with automated backups and disaster recovery | Minor | 1 | Yiğit |
 | | **Total** | **7 Major + 6 Minor** | **20** (19 counted at most) | |
 
 ### Module Details
@@ -493,9 +495,10 @@ is not validated.
 7. **Backend as microservices**
    - *Why:* authentication, social data, statistics and live games change at different rates and fail in different
      ways; separate services keep each one small, owned by one member and replaceable.
-   - *How:* seven Go services, each with a single responsibility, its own database and login role, its own
-     migrations and its own README. They talk over private REST APIs, where each caller holds its own service
-     credential with limited scopes, and over RabbitMQ events. No service reads another service's tables.
+   - *How:* seven Go application services, each with a single responsibility, plus a Status Service. The four that
+     store data (Auth, User, Stats and Game Session) each own their database, login role and migrations. They talk
+     over private REST APIs, where each caller holds its own service credential with limited scopes, and over
+     RabbitMQ events. No service reads another service's tables.
 8. **Remote authentication with OAuth 2.0 (Google)**
    - *Why:* signing in with an existing Google account removes the need for a new password.
    - *How:* Google sign-in uses the authorization-code flow with PKCE (`S256`) and a single-use `state`. The first
@@ -676,7 +679,7 @@ before the team relied on it.
 | Path | Contents |
 | --- | --- |
 | `frontend/` | The React application; [`ARCHITECTURE.md`](frontend/ARCHITECTURE.md) and [`README.md`](frontend/README.md) |
-| `backend/<service>/` | One Go service each, with its routes, configuration and tests in its own `README.md` |
+| `backend/<service>/` | One Go service each; most document their routes, configuration and tests in a `README.md` |
 | `backend/shared/` | Shared Go libraries: configuration, logging, health, private-API credentials, event queues |
 | `deploy/` | Ingress, PostgreSQL initialization, RabbitMQ topology and broker accounts, the backup job |
 | `scripts/` | Secret and certificate generation, readiness checks, restore and recovery drill, release check |
