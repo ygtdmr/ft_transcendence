@@ -161,7 +161,7 @@ services:
   auth-service:
     <<: *hardened
     build: {context: ./backend, dockerfile: auth-service/Dockerfile}
-    image: ${IMAGE_PREFIX:-ft-transcendence}/auth-service:${IMAGE_TAG:-local}
+    image: ft-transcendence/auth-service:local
     environment:
       DATABASE_URL_FILE: /run/secrets/auth-service-database-url
       APP_ENV: production
@@ -223,7 +223,7 @@ services:
   user-service:
     <<: *hardened
     build: {context: ./backend, dockerfile: user-service/Dockerfile}
-    image: ${IMAGE_PREFIX:-ft-transcendence}/user-service:${IMAGE_TAG:-local}
+    image: ft-transcendence/user-service:local
     environment:
       DATABASE_URL_FILE: /run/secrets/user-service-database-url
       RABBITMQ_URL_FILE: /run/secrets/user-service-rabbitmq-url
@@ -277,7 +277,7 @@ services:
   stats-service:
     <<: *hardened
     build: {context: ./backend, dockerfile: stats-service/Dockerfile}
-    image: ${IMAGE_PREFIX:-ft-transcendence}/stats-service:${IMAGE_TAG:-local}
+    image: ft-transcendence/stats-service:local
     environment:
       DATABASE_URL_FILE: /run/secrets/stats-service-database-url
       RABBITMQ_URL_FILE: /run/secrets/stats-service-rabbitmq-url
@@ -312,7 +312,7 @@ services:
   game-session:
     <<: *hardened
     build: {context: ./backend, dockerfile: game-session/Dockerfile}
-    image: ${IMAGE_PREFIX:-ft-transcendence}/game-session:${IMAGE_TAG:-local}
+    image: ft-transcendence/game-session:local
     environment:
       DATABASE_URL_FILE: /run/secrets/game-session-database-url
       RABBITMQ_URL_FILE: /run/secrets/game-session-rabbitmq-url
@@ -363,7 +363,7 @@ services:
   web-bff:
     <<: *hardened
     build: {context: ./backend, dockerfile: web-bff/Dockerfile}
-    image: ${IMAGE_PREFIX:-ft-transcendence}/web-bff:${IMAGE_TAG:-local}
+    image: ft-transcendence/web-bff:local
     environment:
       APP_ENV: production
       PORT: "8080"
@@ -401,7 +401,7 @@ services:
   game-gateway:
     <<: *hardened
     build: {context: ./backend, dockerfile: game-gateway/Dockerfile}
-    image: ${IMAGE_PREFIX:-ft-transcendence}/game-gateway:${IMAGE_TAG:-local}
+    image: ft-transcendence/game-gateway:local
     environment:
       RABBITMQ_URL_FILE: /run/secrets/game-gateway-rabbitmq-url
       APP_ENV: production
@@ -437,7 +437,7 @@ services:
   notification-gateway:
     <<: *hardened
     build: {context: ./backend, dockerfile: notification-gateway/Dockerfile}
-    image: ${IMAGE_PREFIX:-ft-transcendence}/notification-gateway:${IMAGE_TAG:-local}
+    image: ft-transcendence/notification-gateway:local
     environment:
       RABBITMQ_URL_FILE: /run/secrets/notification-gateway-rabbitmq-url
       APP_ENV: production
@@ -471,7 +471,7 @@ services:
   status-service:
     <<: *hardened
     build: {context: ./backend, dockerfile: status-service/Dockerfile}
-    image: ${IMAGE_PREFIX:-ft-transcendence}/status-service:${IMAGE_TAG:-local}
+    image: ft-transcendence/status-service:local
     environment:
       APP_ENV: production
       PORT: "8080"
@@ -504,7 +504,7 @@ services:
   backup:
     <<: *hardened
     build: {context: ./deploy/backup}
-    image: ${IMAGE_PREFIX:-ft-transcendence}/backup:${IMAGE_TAG:-local}
+    image: ft-transcendence/backup:local
     user: "70:65532"
     environment:
       PGHOST: postgres
@@ -525,7 +525,7 @@ services:
     <<: *hardened
     # nginx with the frontend's production build in it (deploy/ingress/Dockerfile).
     build: {context: ./frontend, dockerfile: ../deploy/ingress/Dockerfile}
-    image: ${IMAGE_PREFIX:-ft-transcendence}/ingress:${IMAGE_TAG:-local}
+    image: ft-transcendence/ingress:local
     ports:
       - "${INGRESS_BIND:-127.0.0.1}:${INGRESS_PORT:-8443}:8443"
     volumes:

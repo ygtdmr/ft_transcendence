@@ -4,12 +4,12 @@ One command starts everything the backend needs:
 
 ```sh
 make up      # generates secrets and a local certificate, builds, starts, waits until ready
-make deploy  # the same from published images: pulls, never builds (see Server deployment)
 make down    # stops, keeps data          make clean   # stops and DELETES data
 make help    # every target
 ```
 
-Requirements: Docker with Compose v2, `make`, `openssl`. The first build takes a few minutes.
+Requirements: Docker with Compose v2, `make`, `openssl`. The first build takes a few minutes: the images build one at a
+time to keep the machine's load down, and `make up PARALLEL_BUILD=1` builds them all at once instead.
 The backend answers on `https://localhost:8443` (`INGRESS_PORT` in `.env` changes the port).
 
 ## What runs
@@ -303,33 +303,28 @@ instance or an upgrade with a new migration; the report says so.
 
 ## Server deployment
 
-A server does not build. The `images` workflow builds the eight images (`auth-service`, `user-service`,
-`stats-service`, `game-session`, `web-bff`, `game-gateway`, `notification-gateway`, `ingress`) for `linux/amd64` on
-every commit on `main` and publishes them to `ghcr.io/ygtdmr/ft_transcendence/<image>` with the tags `main` and
-`sha-<short>`. The images hold no secret: `secrets/`, `certs/` and `.env` are mounted at runtime.
-
-The server still needs the checkout, because Compose mounts files from it (the nginx and RabbitMQ configuration,
-and the Auth and Game Session migrations). On the server:
+A server runs the same `make up` as a development machine and builds the images from its checkout. The images hold
+no secret: `secrets/`, `certs/` and `.env` are mounted at runtime. Compose also mounts files from the checkout (the
+nginx and RabbitMQ configuration, and the Auth and Game Session migrations). On the server:
 
 ```sh
 git clone https://github.com/ygtdmr/ft_transcendence.git && cd ft_transcendence
 cp .env.example .env    # then set the values below
-make deploy             # creates secrets and a certificate if missing, pulls, starts, waits until ready
+make up                 # creates secrets and a certificate if missing, builds, starts, waits until ready
 ```
 
 | `.env` | Value on a server |
 | --- | --- |
-| `IMAGE_PREFIX` | `ghcr.io/ygtdmr/ft_transcendence` |
-| `IMAGE_TAG` | `main`, or `sha-<short>` to pin one commit |
 | `INGRESS_BIND`, `INGRESS_PORT` | `0.0.0.0` and `443`, so browsers reach the ingress; open TCP 443 in the host firewall |
 | `PUBLIC_BASE_URL` | the public origin, for example `https://<domain>`; it must match what browsers use |
 
-To update, `git pull` and run `make deploy` again: it pulls the new images and recreates only what changed. If the
-packages are private, run `docker login ghcr.io` once with a token that has `read:packages`.
+To update, `git pull` and run `make up` again: it rebuilds the images whose sources changed and recreates only the
+containers that changed.
 
 The running stack uses about 240 MB of memory (RabbitMQ about 100 MB, PostgreSQL about 45 MB, each Go service
 10 to 15 MB, nginx about 12 MB), measured after the integration and flow tests. With the operating system and
-Docker, plan at least 1 GB of memory.
+Docker, plan at least 1 GB of memory. Building the images needs more than running them, which is one reason they build
+one at a time.
 
 ## Real certificates
 
