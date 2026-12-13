@@ -67,6 +67,16 @@
       }
     },
     {
+      "name": "game-session.user-events",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-dead-letter-exchange": "user.events.dlx",
+        "x-queue-type": "classic"
+      }
+    },
+    {
       "name": "game.events.dead-letter",
       "vhost": "/",
       "durable": true,
@@ -117,6 +127,14 @@
       "destination": "stats.game-events",
       "destination_type": "queue",
       "routing_key": "game.cancelled",
+      "arguments": {}
+    },
+    {
+      "source": "user.events",
+      "vhost": "/",
+      "destination": "game-session.user-events",
+      "destination_type": "queue",
+      "routing_key": "user.profile.updated",
       "arguments": {}
     },
     {
