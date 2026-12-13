@@ -155,7 +155,8 @@ func TestAvatarLifecyclePostgres(t *testing.T) {
 	}
 	events := profileEvents(t, pool)
 	if len(events) != 1 || events[0]["user_id"] != float64(1) || events[0]["username"] != "player_1" || events[0]["avatar_url"] != first ||
-		payloadKeys(events[0]) != "avatar_url,recipient_user_ids,user_id,username" {
+		payloadKeys(events[0]) != "avatar_url,changed_fields,recipient_user_ids,user_id,username" ||
+		fmt.Sprint(events[0]["changed_fields"]) != "[avatar_url]" {
 		t.Fatalf("events = %v", events)
 	}
 	served := httptest.NewRecorder()

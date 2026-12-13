@@ -155,7 +155,9 @@ standard input, so it never shows in a process list); the operator account (`rab
 - The tests in `backend/stats-service`, `backend/notification-gateway` and `backend/game-gateway` log in with exactly the account the file
   describes and prove both halves: the consumer works, and every other operation is refused with `403`.
 - **The Game Gateway** has the same kind of account for `room.events` and `room.events.dlx`.
-- **Game Session** may publish to `game.events` and `room.events` only: it cannot declare, delete or consume.
+- **Game Session** may publish to `game.events` and `room.events`, and read the queue `game-session.user-events`
+  (`user.profile.updated` from `user.events`, so a member's new username or avatar reaches their room); it cannot
+  declare, delete or read another queue.
 - **User Service** may publish to `user.events` only: it cannot declare, delete or consume.
 - **Rotation:** change `secrets/rabbitmq/<service>.password`, run `make secrets` (it rewrites the service's
   `urls/<service>.rabbitmq_url` from the new password), then `make restart`.

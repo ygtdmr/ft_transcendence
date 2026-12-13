@@ -652,3 +652,53 @@ func TestLateReturnStillReturnsTheSender(t *testing.T) {
 		t.Fatalf("one return announced to all four: %+v", eventsAfter(t, h, roomID, 0))
 	}
 }
+
+// A username change reaches every member as room.player.updated, then room.state, and
+// leaves seats, readiness and a running countdown as they were.
+func TestProfileUpdateTellsTheRoomWithoutTouchingTheCountdown(t *testing.T) {
+	h := newHarness(t)
+	roomID := readyRoom(t, h, nil)
+	written := len(eventsAfter(t, h, roomID, 0))
+
+	if err := h.store.Transaction(func(tx service.RoomStore) error {
+		return h.actions.HandleProfileUpdated(tx, 2, []string{"username"}, now)
+	}); err != nil {
+		t.Fatalf("profile update: %v", err)
+	}
+	events := eventsAfter(t, h, roomID, written)
+	for _, member := range []int64{1, 2, 3, 4} {
+		if got := eventTypesFor(events, member); len(got) != 2 || got[0] != "room.player.updated" || got[1] != "room.state" {
+			t.Fatalf("member %d events = %v, want room.player.updated then room.state", member, got)
+		}
+	}
+	payload := payloadOf(t, events, "room.player.updated")
+	player := payload["player"].(map[string]any)
+	if player["user_id"] != float64(2) || player["username"] != "user-2" || player["ready"] != true {
+		t.Fatalf("player = %+v", player)
+	}
+	if fields := payload["changed_fields"].([]any); len(fields) != 1 || fields[0] != "username" {
+		t.Fatalf("changed_fields = %v", fields)
+	}
+	if payload["room_status"] != string(room.StatusCountDown) {
+		t.Fatalf("room_status = %v, want the running countdown", payload["room_status"])
+	}
+}
+
+// A user without an active room, or one whose room is gone, changes nothing.
+func TestProfileUpdateWithoutARoomChangesNothing(t *testing.T) {
+	h := newHarness(t)
+	capacity := 4
+	created, err := h.svc.Create(h.store, 1, &capacity, now)
+	if err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	written := len(eventsAfter(t, h, created.RoomID, 0))
+	if err := h.store.Transaction(func(tx service.RoomStore) error {
+		return h.actions.HandleProfileUpdated(tx, 9, []string{"avatar_url"}, now)
+	}); err != nil {
+		t.Fatalf("profile update of a user in no room: %v", err)
+	}
+	if events := eventsAfter(t, h, created.RoomID, written); len(events) != 0 {
+		t.Fatalf("events = %+v, want none", events)
+	}
+}

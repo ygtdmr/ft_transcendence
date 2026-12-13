@@ -57,15 +57,17 @@ func TestProfileUpdatePostgres(t *testing.T) {
 		t.Fatalf("rename = %d %s", response.status, response.raw)
 	}
 	var payload struct {
-		UserID     int64   `json:"user_id"`
-		Username   string  `json:"username"`
-		AvatarURL  string  `json:"avatar_url"`
-		Recipients []int64 `json:"recipient_user_ids"`
+		UserID     int64    `json:"user_id"`
+		Username   string   `json:"username"`
+		AvatarURL  string   `json:"avatar_url"`
+		Recipients []int64  `json:"recipient_user_ids"`
+		Changed    []string `json:"changed_fields"`
 	}
 	raw := queryString(t, pool, `SELECT payload::text FROM outbox WHERE event_type = 'user.profile.updated'`)
 	if err := json.Unmarshal([]byte(raw), &payload); err != nil || payload.UserID != 3 || payload.Username != "new_name" ||
 		payload.AvatarURL != "/static/avatars/default/3.svg" || len(payload.Recipients) != 3 ||
-		payload.Recipients[0] != 3 || payload.Recipients[1] != 7 || payload.Recipients[2] != 9 {
+		payload.Recipients[0] != 3 || payload.Recipients[1] != 7 || payload.Recipients[2] != 9 ||
+		len(payload.Changed) != 1 || payload.Changed[0] != "username" {
 		t.Fatalf("event = %s", raw)
 	}
 

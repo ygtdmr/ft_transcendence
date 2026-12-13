@@ -16,7 +16,8 @@
 stats-service	^$	^$	^stats\.game-events$
 # user-service publishes user events to user.events; never consumes.
 user-service	^$	^user\.events$	^$
-# game-session publishes broadcast events to game.events and recipient events to room.events; never consumes.
-game-session	^$	^(game\.events|room\.events)$	^$
+# game-session publishes broadcast events to game.events and recipient events to room.events, and
+#                          consumes the queue the topology declares for it (user.profile.updated from user.events).
+game-session	^$	^(game\.events|room\.events)$	^game-session\.user-events$
 notification-gateway	^amq\.gen-.*$	^(amq\.gen-.*|user\.events\.dlx)$	^(amq\.gen-.*|user\.events)$
 game-gateway	^amq\.gen-.*$	^(amq\.gen-.*|room\.events\.dlx)$	^(amq\.gen-.*|room\.events)$

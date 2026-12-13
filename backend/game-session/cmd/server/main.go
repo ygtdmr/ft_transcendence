@@ -13,6 +13,7 @@ import (
 	"game-session/config"
 	"game-session/outboxrelay"
 	"game-session/postgres"
+	"game-session/profileevents"
 	"game-session/publisher"
 	"game-session/rest"
 	"game-session/roomaction"
@@ -22,7 +23,12 @@ import (
 	"game-session/worker"
 	sharedconfig "github.com/ygtdmr/ft_transcendence/backend/shared/config"
 	"github.com/ygtdmr/ft_transcendence/backend/shared/logging"
+	"github.com/ygtdmr/ft_transcendence/backend/shared/rabbitmq"
 )
+
+// profileEventsQueue is the queue the broker topology declares for Game Session
+// (deploy/rabbitmq/definitions.json): user.profile.updated from user.events.
+const profileEventsQueue = "game-session.user-events"
 
 func createServers(cfg config.Config, handler *rest.Handler, log *slog.Logger) (*http.Server, *http.Server) {
 	serviceScopes := map[string][]string{
@@ -68,7 +74,7 @@ func shutdownServer(server *http.Server, name string, log *slog.Logger, shutdown
 	}
 }
 
-func shutdown(server, internalServer *http.Server, workerDone, relayDone <-chan struct{}, log *slog.Logger) {
+func shutdown(server, internalServer *http.Server, workerDone, relayDone, profilesDone <-chan struct{}, log *slog.Logger) {
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
@@ -87,6 +93,13 @@ func shutdown(server, internalServer *http.Server, workerDone, relayDone <-chan 
 		log.Info("outbox relay stopped")
 	case <-shutdownCtx.Done():
 		log.Error("outbox relay shutdown timed out")
+	}
+
+	select {
+	case <-profilesDone:
+		log.Info("profile event consumer stopped")
+	case <-shutdownCtx.Done():
+		log.Error("profile event consumer shutdown timed out")
 	}
 }
 
@@ -130,6 +143,13 @@ func main() {
 	roomPub := publisher.New(cfg.RabbitMQURL, "room.events")
 	defer roomPub.Close()
 	relay := outboxrelay.New(store, gamePub, roomPub, log)
+	profileEvents := profileevents.NewRunner(
+		rabbitmq.Config{URL: cfg.RabbitMQURL, Name: "game-session"}, profileEventsQueue,
+		func(change profileevents.Change) error {
+			return store.Transaction(func(tx service.RoomStore) error {
+				return actions.HandleProfileUpdated(tx, change.UserID, change.ChangedFields, time.Now().UTC())
+			})
+		}, log)
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
@@ -146,11 +166,17 @@ func main() {
 		relay.Run(ctx)
 	}()
 
+	profilesDone := make(chan struct{})
+	go func() {
+		defer close(profilesDone)
+		profileEvents.Run(ctx)
+	}()
+
 	server, internalServer := createServers(cfg, handler, log)
 	go startServer(server, "public", log, stop)
 	go startServer(internalServer, "internal", log, stop)
 
 	<-ctx.Done()
 	log.Info("shutting down")
-	shutdown(server, internalServer, workerDone, relayDone, log)
+	shutdown(server, internalServer, workerDone, relayDone, profilesDone, log)
 }

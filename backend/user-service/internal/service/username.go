@@ -49,12 +49,19 @@ func (s *Usernames) Rename(ctx context.Context, userID int64, raw string) error 
 }
 
 func (s *Usernames) event(profile StoredProfile, recipients []int64) OutboxEvent {
-	return profileUpdatedEvent(s.urls, profile, recipients)
+	return profileUpdatedEvent(s.urls, profile, recipients, ProfileFieldUsername)
 }
 
-// profileUpdatedEvent carries the socket fields plus who should receive them,
-// which only User Service knows.
-func profileUpdatedEvent(urls AvatarURLs, profile StoredProfile, recipients []int64) OutboxEvent {
+// The profile fields a user.profile.updated event names in changed_fields.
+const (
+	ProfileFieldUsername  = "username"
+	ProfileFieldAvatarURL = "avatar_url"
+)
+
+// profileUpdatedEvent carries the socket fields, the field that changed and
+// who should receive them, which only User Service knows. Game Session reads
+// changed_fields to tell the user's room which field changed.
+func profileUpdatedEvent(urls AvatarURLs, profile StoredProfile, recipients []int64, changed string) OutboxEvent {
 	return OutboxEvent{
 		AggregateType: "profile",
 		AggregateID:   strconv.FormatInt(profile.UserID, 10),
@@ -64,6 +71,7 @@ func profileUpdatedEvent(urls AvatarURLs, profile StoredProfile, recipients []in
 			"username":           profile.Username,
 			"avatar_url":         urls.URL(profile.AvatarKind, profile.AvatarRef, profile.UserID),
 			"recipient_user_ids": recipients,
+			"changed_fields":     []string{changed},
 		},
 	}
 }

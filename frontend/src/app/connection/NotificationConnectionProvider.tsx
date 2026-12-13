@@ -3,20 +3,23 @@ import { useEffect } from 'react';
 import { applySocialEvent } from '@features/friends/service/socialEvents';
 import { setPlayerAvatar } from '@features/profile/hooks/usePlayerAvatars';
 import { useOwnProfileStore } from '@features/profile/store/ownProfileStore';
+import { useRoomStore } from '@features/room/store/roomStore';
 import { useConnectionStore, useSessionStore } from '@shared/stores';
 import type { SocialEvent } from '@shared/types';
 import { NotificationConnection } from '@shared/websocket';
 
 /**
  * Friend and request changes go to the friends feature. A user's new username or avatar
- * also goes to every other place that shows them: the avatars of room members, and, when
- * it is the signed-in user's own change made in another tab, their own profile and session.
+ * also goes to every other place that shows them: their entry in the current room's member
+ * list, the avatars of room members, and, when it is the signed-in user's own change, their
+ * own profile and session.
  */
 function applySocial(event: SocialEvent): void {
   applySocialEvent(event);
   if (event.type !== 'user.profile.updated') return;
   const { user_id: userId, username, avatar_url: avatarUrl } = event.payload;
   setPlayerAvatar(userId, avatarUrl);
+  useRoomStore.getState().applyProfile(userId, username, avatarUrl);
   if (userId === useSessionStore.getState().user?.user_id) {
     useSessionStore.getState().setUsername(username);
     const own = useOwnProfileStore.getState();
