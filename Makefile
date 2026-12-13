@@ -3,9 +3,9 @@
 
 COMPOSE ?= docker compose
 
-# Images build one at a time, so a first `make up` does not load every core and the memory with ten builds at once.
-# Set PARALLEL_BUILD=1 (for example `make up PARALLEL_BUILD=1`) to build them all at once on a machine with room for it.
-PARALLEL_BUILD ?= 0
+# Images build all at once. Set PARALLEL_BUILD=0 (for example `make up PARALLEL_BUILD=0`) to build them one at a time,
+# so a first build on a small machine does not load every core and the memory with ten builds at once.
+PARALLEL_BUILD ?= 1
 
 .PHONY: up down restart build logs ps config secrets cert backup backups restore dr-drill security-test integration-test flows-test rotation-drill outage-drill sync-broker release-check concurrency-test prune-logs upgrade-test schema-doc schema-doc-check vuln-scan clean help
 
@@ -22,7 +22,7 @@ restart: build ## Rebuild and recreate the services, keeping data
 	$(COMPOSE) up -d --no-build --force-recreate
 	@COMPOSE="$(COMPOSE)" sh scripts/wait-ready.sh
 
-build: ## Build the service images one at a time (PARALLEL_BUILD=1: all at once) without starting anything
+build: ## Build the service images all at once (PARALLEL_BUILD=0: one at a time) without starting anything
 ifeq ($(PARALLEL_BUILD),1)
 	$(COMPOSE) build
 else
