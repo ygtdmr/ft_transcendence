@@ -1,9 +1,10 @@
 /**
  * Room domain store — temporary, room-scoped state only.
  *
- * It is written exclusively from authoritative server snapshots and events delivered by
- * the shared room connection. It never derives state the server already sends, and it
- * is cleared when the member leaves or the room closes.
+ * It is written from authoritative server snapshots and events delivered by the shared
+ * room connection, and from `user.profile.updated` on the notification connection, which
+ * carries a member's current username and avatar. It never derives state the server
+ * already sends, and it is cleared when the member leaves or the room closes.
  */
 
 import { create } from 'zustand';
@@ -49,6 +50,8 @@ interface RoomState {
   applySnapshot: (room: Room) => void;
   /** Apply one room-stream event. `game.*` deltas belong to the game store. */
   applyEvent: (event: RoomServerEvent) => void;
+  /** A member's new username and avatar from the notification socket; others stay as they are. */
+  applyProfile: (userId: number, username: string, avatarUrl: string) => void;
   requestKick: (userId: number | null) => void;
   clear: () => void;
 }
@@ -173,6 +176,19 @@ export const useRoomStore = create<RoomState>((set, get) => ({
       default:
         return;
     }
+  },
+
+  applyProfile: (userId, username, avatarUrl) => {
+    const { room } = get();
+    if (!room?.players.some((p) => p.user_id === userId)) return;
+    set({
+      room: {
+        ...room,
+        players: room.players.map((p) =>
+          p.user_id === userId ? { ...p, username, avatar_url: avatarUrl } : p,
+        ),
+      },
+    });
   },
 
   requestKick: (kickRequest) => set({ kickRequest }),
