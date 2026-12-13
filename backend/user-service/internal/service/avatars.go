@@ -177,7 +177,7 @@ func newAvatarKey(userID int64) (string, error) {
 }
 
 func (s *Avatars) profileEvent(profile StoredProfile, recipients []int64) OutboxEvent {
-	return profileUpdatedEvent(s.urls, profile, recipients)
+	return profileUpdatedEvent(s.urls, profile, recipients, ProfileFieldAvatarURL)
 }
 
 // DefaultAvatarSVG returns the deterministic default image for userID. It is

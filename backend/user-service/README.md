@@ -257,9 +257,11 @@ Friend changes record these payloads:
 Removing a friend records `friend.removed` in the same transaction that deletes
 the friendship.
 
-An avatar change records `user.profile.updated` with `user_id`, `username`,
-`avatar_url` and `recipient_user_ids`: the user, their friends and the other
-side of their pending requests.
+A username or avatar change records `user.profile.updated` with `user_id`,
+`username`, `avatar_url`, `changed_fields` (`["username"]` or `["avatar_url"]`)
+and `recipient_user_ids`: the user, their friends and the other side of their
+pending requests. Notification Gateway delivers it to those recipients; Game
+Session updates the user's active room.
 
 `service.OutboxRelay` publishes recorded events at least once:
 
@@ -279,7 +281,8 @@ The server starts the relay when `RABBITMQ_URL` is set. It publishes to the
 topic exchange `user.events` with the event type as routing key, persistent and
 with publisher confirms, and checks for due events every 500 ms (at once again
 after a full batch), so a notification reaches the sockets within about half a
-second of its commit. Notification Gateway consumes the exchange.
+second of its commit. Notification Gateway consumes the exchange, and Game
+Session consumes `user.profile.updated` from its own queue.
 
 Accepting a request: in one transaction, set the request to `accepted`, then
 insert the friendship. The database refuses a new pending request while a
