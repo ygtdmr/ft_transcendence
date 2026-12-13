@@ -8,8 +8,8 @@ make down    # stops, keeps data          make clean   # stops and DELETES data
 make help    # every target
 ```
 
-Requirements: Docker with Compose v2, `make`, `openssl`. The first build takes a few minutes: the images build one at a
-time to keep the machine's load down, and `make up PARALLEL_BUILD=1` builds them all at once instead.
+Requirements: Docker with Compose v2, `make`, `openssl`. The first build takes a few minutes. The images build all at
+once; `make up PARALLEL_BUILD=0` builds them one at a time to keep the machine's load down.
 The backend answers on `https://localhost:8443` (`INGRESS_PORT` in `.env` changes the port).
 
 ## What runs
@@ -323,8 +323,8 @@ containers that changed.
 
 The running stack uses about 240 MB of memory (RabbitMQ about 100 MB, PostgreSQL about 45 MB, each Go service
 10 to 15 MB, nginx about 12 MB), measured after the integration and flow tests. With the operating system and
-Docker, plan at least 1 GB of memory. Building the images needs more than running them, which is one reason they build
-one at a time.
+Docker, plan at least 1 GB of memory. Building the images needs more than running them; on a small server, build them one
+at a time with `make up PARALLEL_BUILD=0`.
 
 ## Real certificates
 
