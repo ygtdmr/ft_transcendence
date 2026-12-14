@@ -122,7 +122,7 @@ func (l *Limiter) sweep(now time.Time) {
 	}
 }
 
-// Len returns the number of tracked keys (for tests and metrics).
+// Len returns the number of tracked keys (for tests).
 func (l *Limiter) Len() int {
 	l.mu.Lock()
 	defer l.mu.Unlock()

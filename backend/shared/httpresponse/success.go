@@ -7,7 +7,7 @@ import (
 )
 
 // ErrorCodeRecorder is implemented by response writers that want to learn the
-// REST error code WriteError sends (access logs and metrics use it). Writers
+// REST error code WriteError sends (the access log uses it). Writers
 // that do not implement it are unaffected.
 type ErrorCodeRecorder interface {
 	RecordErrorCode(code string)

@@ -17,7 +17,6 @@ import (
 	"github.com/ygtdmr/ft_transcendence/backend/shared/ginhttp"
 	"github.com/ygtdmr/ft_transcendence/backend/shared/httpresponse"
 	"github.com/ygtdmr/ft_transcendence/backend/shared/logging"
-	"github.com/ygtdmr/ft_transcendence/backend/shared/metrics"
 	"github.com/ygtdmr/ft_transcendence/backend/shared/requestid"
 )
 
@@ -43,16 +42,12 @@ func (b *lockedBuffer) String() string {
 
 // newConventionsServer assembles a service the way an adopter would: shared
 // middleware, shared response helpers, the shared logger.
-//
-// Prometheus counters are process-global, so each server gets its own service
-// label (derived from the test name); otherwise counts leak between tests.
+
 // serviceSeq makes every service label unique within the test process.
 var serviceSeq atomic.Int64
 
-// uniqueService returns a service label for one test server. The Prometheus
-// counters in the metrics package are process-global, so a label that repeats
-// (for example under -count=2) would add to the previous run's counters and
-// break the exact values these tests assert.
+// uniqueService returns a service label for one test server, derived from the
+// test name, so log records from different test servers stay apart.
 func uniqueService(t *testing.T) string {
 	t.Helper()
 	name := strings.ToLower(strings.NewReplacer("/", "-", "_", "-").Replace(t.Name()))
@@ -70,9 +65,8 @@ func newConventionsServer(t *testing.T) (*httptest.Server, *lockedBuffer, string
 
 	gin.SetMode(gin.TestMode)
 	router := gin.New()
-	router.Use(ginhttp.Trace(), ginhttp.AccessLog(logger), metrics.Middleware(service))
+	router.Use(ginhttp.Trace(), ginhttp.AccessLog(logger))
 
-	router.GET("/metrics", metrics.Handler())
 	router.GET("/api/v1/things/:id", func(c *gin.Context) {
 		logger.InfoContext(c.Request.Context(), "loading thing", "thing_id", c.Param("id"),
 			"password", leakedSecret, "Authorization", c.GetHeader("Authorization"))
@@ -234,32 +228,6 @@ func TestAccessLogCarriesStatusLevelAndErrorCode(t *testing.T) {
 	}
 	if !sawError || !sawOK {
 		t.Errorf("access logs wrong (error ok=%v, success ok=%v):\n%s", sawError, sawOK, logs.String())
-	}
-}
-
-func TestMetricsRecordLatencyAndErrorCodes(t *testing.T) {
-	srv, _, service := newConventionsServer(t)
-	do(t, "GET", srv.URL+"/api/v1/things/abc", nil)
-	do(t, "GET", srv.URL+"/api/v1/things/def", nil)
-	do(t, "POST", srv.URL+"/api/v1/things", nil)
-	do(t, "GET", srv.URL+"/no/such/route", nil)
-
-	_, body := do(t, "GET", srv.URL+"/metrics", nil)
-	text := string(body)
-	for _, want := range []string{
-		`http_requests_total{method="GET",route="/api/v1/things/:id",service="` + service + `",status="200"} 2`,
-		`http_requests_total{method="POST",route="/api/v1/things",service="` + service + `",status="400"} 1`,
-		`http_requests_total{method="GET",route="unmatched",service="` + service + `",status="404"} 1`,
-		`http_request_duration_seconds_count{route="/api/v1/things/:id",service="` + service + `"} 2`,
-		`http_errors_total{code="VALIDATION_ERROR",service="` + service + `"} 1`,
-		`http_errors_total{code="NOT_FOUND",service="` + service + `"} 1`,
-	} {
-		if !strings.Contains(text, want) {
-			t.Errorf("metrics output missing %q", want)
-		}
-	}
-	if strings.Contains(text, `route="/api/v1/things/abc"`) {
-		t.Error("raw paths must not become route labels (unbounded cardinality)")
 	}
 }
 

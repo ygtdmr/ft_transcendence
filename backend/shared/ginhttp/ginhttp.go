@@ -5,7 +5,7 @@
 //
 // Order matters; register them in this order:
 //
-//	router.Use(ginhttp.Trace(), ginhttp.AccessLog(logger), metrics.Middleware(service))
+//	router.Use(ginhttp.Trace(), ginhttp.AccessLog(logger))
 //	api := router.Group("/api/v1", ginhttp.Timeout(10*time.Second)) // not on WebSocket routes
 package ginhttp
 
@@ -159,7 +159,7 @@ func Handle(fn func(*gin.Context) error, m *httpresponse.Mapper, logger *slog.Lo
 // request itself (a 401, 403, 429...) the Gin chain is aborted; if it lets the
 // request through, the possibly updated request (carrying the identity or caller
 // in its context) is what the rest of the chain sees. Errors are written through
-// c.Writer, so ErrorCode and the metrics still see them.
+// c.Writer, so ErrorCode and the access log still see them.
 func Wrap(mw func(http.Handler) http.Handler) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		passed := false
