@@ -74,7 +74,7 @@ func TestReaderFallbacksWhenUnset(t *testing.T) {
 	if r.String("A", "def") != "def" || r.Enum("B", "x", "x", "y") != "x" ||
 		r.Port("C", 8080) != 8080 || r.Bool("E", true) != true ||
 		r.Duration("D", time.Minute, 0, 0) != time.Minute || r.Address("F", ":80") != ":80" ||
-		r.OptionalURL("G", "redis") != "" {
+		r.OptionalURL("G", "amqp") != "" {
 		t.Fatal("unset optional settings must return their fallbacks")
 	}
 	if err := r.Err(); err != nil {

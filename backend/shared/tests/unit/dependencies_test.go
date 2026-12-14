@@ -14,7 +14,6 @@ import (
 	"github.com/ygtdmr/ft_transcendence/backend/shared/config"
 	"github.com/ygtdmr/ft_transcendence/backend/shared/postgres"
 	"github.com/ygtdmr/ft_transcendence/backend/shared/rabbitmq"
-	"github.com/ygtdmr/ft_transcendence/backend/shared/redisclient"
 )
 
 const depPassword = "p4ss-must-never-appear"
@@ -81,7 +80,6 @@ func TestConfigsRedactURLsWhenPrinted(t *testing.T) {
 	url := "amqp://svc:" + depPassword + "@broker:5672/"
 	configs := map[string]fmt.Stringer{
 		"rabbitmq": rabbitmq.Config{URL: url, Name: "svc"},
-		"redis":    redisclient.Config{URL: "redis://:" + depPassword + "@cache:6379/0"},
 		"postgres": postgres.Config{DSN: "postgres://svc:" + depPassword + "@db/app"},
 	}
 	for name, c := range configs {
@@ -95,24 +93,17 @@ func TestConfigsRedactURLsWhenPrinted(t *testing.T) {
 
 func TestDependencyConfigFromEnv(t *testing.T) {
 	r := config.NewReader(env(map[string]string{
-		"RABBITMQ_URL":      "amqp://u:p@broker:5672/",
-		"REDIS_URL":         "redis://cache:6379/1",
-		"REDIS_REQUIRE_AOF": "true",
-		"REDIS_POOL_SIZE":   "20",
-		"DATABASE_URL":      "postgres://u:p@db:5432/app",
-		"DB_MAX_CONNS":      "15",
+		"RABBITMQ_URL": "amqp://u:p@broker:5672/",
+		"DATABASE_URL": "postgres://u:p@db:5432/app",
+		"DB_MAX_CONNS": "15",
 	}))
 	mq := rabbitmq.ConfigFromEnv(r, "chat-service")
-	rc := redisclient.ConfigFromEnv(r)
 	pg := postgres.ConfigFromEnv(r)
 	if err := r.Err(); err != nil {
 		t.Fatal(err)
 	}
 	if mq.Name != "chat-service" || mq.ConnectTimeout != 5*time.Second || mq.Heartbeat != 10*time.Second {
 		t.Errorf("rabbitmq defaults: %v", mq)
-	}
-	if !rc.RequireAOF || rc.PoolSize != 20 || rc.OperationTimeout != 3*time.Second {
-		t.Errorf("redis config: %v", rc)
 	}
 	if pg.MaxConns != 15 || pg.ConnectTimeout != 5*time.Second {
 		t.Errorf("postgres config: %v", pg)
@@ -128,9 +119,7 @@ func TestServicesOnlyNeedTheDependenciesTheyRead(t *testing.T) {
 	}
 	// Reading a dependency that is not configured is a clear startup error.
 	rabbitmq.ConfigFromEnv(r, "svc")
-	redisclient.ConfigFromEnv(r)
-	if err := r.Err(); err == nil || !strings.Contains(err.Error(), "RABBITMQ_URL is required") ||
-		!strings.Contains(err.Error(), "REDIS_URL is required") {
+	if err := r.Err(); err == nil || !strings.Contains(err.Error(), "RABBITMQ_URL is required") {
 		t.Fatalf("missing dependency settings must be named: %v", err)
 	}
 }
@@ -193,49 +182,6 @@ func TestRabbitMQCheckOnClosedConnectionIsUnavailable(t *testing.T) {
 	}
 	if err := (&rabbitmq.Connection{}).Close(); err != nil {
 		t.Errorf("Close of an empty connection = %v", err)
-	}
-}
-
-func TestRedisRejectsInvalidConfigWithoutEchoingTheURL(t *testing.T) {
-	for _, cfg := range []redisclient.Config{
-		{},
-		{URL: "http://:" + depPassword + "@cache/"},
-		{URL: "redis://:" + depPassword + "@cache/", PoolSize: 2, MinIdleConns: 5},
-		{URL: "redis://:" + depPassword + "@cache/", ConnectTimeout: -1},
-	} {
-		_, err := redisclient.Open(context.Background(), cfg)
-		if !errors.Is(err, redisclient.ErrInvalidConfig) {
-			t.Errorf("Open(%v) = %v, want ErrInvalidConfig", cfg, err)
-		}
-		assertNoSecret(t, "redis invalid config", err)
-	}
-}
-
-func TestRedisConnectionFailuresAreClearAndCredentialSafe(t *testing.T) {
-	cfg := redisclient.Config{URL: "redis://:" + depPassword + "@" + closedAddr(t) + "/0", ConnectTimeout: time.Second}
-	_, err := redisclient.Open(context.Background(), cfg)
-	if !errors.Is(err, redisclient.ErrConnect) {
-		t.Fatalf("Open = %v, want ErrConnect", err)
-	}
-	assertNoSecret(t, "redis connect failure", err)
-}
-
-func TestRedisPingTimeoutIsEnforced(t *testing.T) {
-	cfg := redisclient.Config{URL: "redis://:" + depPassword + "@" + silentAddr(t) + "/0", ConnectTimeout: time.Second}
-	start := time.Now()
-	_, err := redisclient.Open(context.Background(), cfg)
-	if !errors.Is(err, redisclient.ErrConnect) {
-		t.Fatalf("Open = %v, want ErrConnect", err)
-	}
-	if elapsed := time.Since(start); elapsed > 3*time.Second {
-		t.Errorf("Open hung for %s against a silent server; timeout is 1s", elapsed)
-	}
-	assertNoSecret(t, "redis ping timeout", err)
-}
-
-func TestRedisCheckWithoutClientIsUnavailable(t *testing.T) {
-	if err := redisclient.Check(context.Background(), nil); !errors.Is(err, redisclient.ErrUnavailable) {
-		t.Errorf("Check(nil) = %v", err)
 	}
 }
 

@@ -2,7 +2,7 @@
 # Release check: one command that produces the evidence the release proof asks for.
 #
 #   scripts/release-check.sh            every backend module: gofmt, build, vet, `go mod tidy -diff`,
-#                                       and `go test -race` against REAL PostgreSQL, RabbitMQ and Redis
+#                                       and `go test -race` against REAL PostgreSQL and RabbitMQ
 #   scripts/release-check.sh --stack    the same, then `make up` and the stack suites
 #                                       (security-test, integration-test, flows-test, rotation-drill, outage-drill)
 #
@@ -39,9 +39,7 @@ fail() { FAILURES=$((FAILURES + 1)); }
 SUFFIX=$$
 PG=rc-pg-$SUFFIX
 MQ=rc-mq-$SUFFIX
-RD=rc-redis-$SUFFIX
-RP=rc-redis-plain-$SUFFIX
-cleanup() { docker rm -f "$PG" "$MQ" "$RD" "$RP" >/dev/null 2>&1; }
+cleanup() { docker rm -f "$PG" "$MQ" >/dev/null 2>&1; }
 trap cleanup EXIT
 
 # The ports are fixed for the whole run, not random: shared's outage drills stop and start these containers,
@@ -67,9 +65,7 @@ within() {
 wait_dependencies() {
 	i=0
 	until within 10 docker exec "$PG" pg_isready -U svc -d app -q 2>/dev/null &&
-		within 10 docker exec "$MQ" rabbitmq-diagnostics -q ping >/dev/null 2>&1 &&
-		within 10 docker exec "$RD" redis-cli -a itest-pass ping 2>/dev/null | grep -q PONG &&
-		within 10 docker exec "$RP" redis-cli ping 2>/dev/null | grep -q PONG; do
+		within 10 docker exec "$MQ" rabbitmq-diagnostics -q ping >/dev/null 2>&1; do
 		i=$((i + 1))
 		[ "$i" -lt 60 ] || return 1
 		sleep 1
@@ -77,15 +73,12 @@ wait_dependencies() {
 }
 
 start_dependencies() {
-	PGP=$(free_port) MQP=$(free_port) RDP=$(free_port) RPP=$(free_port)
+	PGP=$(free_port) MQP=$(free_port)
 	docker run -d --name "$PG" -p "127.0.0.1:$PGP:5432" -e POSTGRES_USER=svc -e POSTGRES_PASSWORD=itest-pass \
 		-e POSTGRES_DB=app postgres:17.12-alpine >/dev/null || return 1
 	# --user rabbitmq: as root the broker cannot read its own Erlang cookie on some hosts.
 	docker run -d --name "$MQ" --user rabbitmq -p "127.0.0.1:$MQP:5672" -e RABBITMQ_DEFAULT_USER=svc \
 		-e RABBITMQ_DEFAULT_PASS=itest-pass rabbitmq:4.4.1-alpine >/dev/null || return 1
-	docker run -d --name "$RD" -p "127.0.0.1:$RDP:6379" redis:7-alpine redis-server --appendonly yes \
-		--requirepass itest-pass >/dev/null || return 1
-	docker run -d --name "$RP" -p "127.0.0.1:$RPP:6379" redis:7-alpine redis-server --appendonly no >/dev/null || return 1
 
 	wait_dependencies || return 1
 
@@ -103,8 +96,6 @@ start_dependencies() {
 	export STATS_TEST_RABBITMQ_URL=$RABBITMQ_TEST_URL RABBITMQ_TEST_CONTAINER=$MQ
 	export GS_RABBITMQ=$RABBITMQ_TEST_URL
 	export USER_TEST_RABBITMQ_URL=$RABBITMQ_TEST_URL
-	export REDIS_TEST_URL="redis://:itest-pass@127.0.0.1:$RDP/0" REDIS_TEST_CONTAINER=$RD
-	export REDIS_TEST_URL_NO_AOF="redis://127.0.0.1:$RPP/0"
 }
 
 # --- Header ------------------------------------------------------------------------------------
@@ -120,7 +111,7 @@ say "- **Command:** \`scripts/release-check.sh$([ "$WITH_STACK" = 1 ] && echo ' 
 say ""
 
 # --- Modules -----------------------------------------------------------------------------------
-say "## Modules, against real PostgreSQL 17.12, RabbitMQ 4.4.1 and Redis 7"
+say "## Modules, against real PostgreSQL 17.12 and RabbitMQ 4.4.1"
 say ""
 if ! start_dependencies >"$LOGS/dependencies.log" 2>&1; then
 	say "**The throwaway dependencies did not start** (see \`$LOGS/dependencies.log\`). Nothing below can be trusted."
