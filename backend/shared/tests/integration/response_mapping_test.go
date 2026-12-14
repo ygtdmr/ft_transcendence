@@ -14,7 +14,6 @@ import (
 	"github.com/ygtdmr/ft_transcendence/backend/shared/ginhttp"
 	"github.com/ygtdmr/ft_transcendence/backend/shared/httpresponse"
 	"github.com/ygtdmr/ft_transcendence/backend/shared/logging"
-	"github.com/ygtdmr/ft_transcendence/backend/shared/metrics"
 	"github.com/ygtdmr/ft_transcendence/backend/shared/validate"
 )
 
@@ -55,7 +54,7 @@ func responseServer(t *testing.T) (*httptest.Server, *lockedBuffer, string) {
 
 	gin.SetMode(gin.TestMode)
 	router := gin.New()
-	router.Use(ginhttp.Trace(), ginhttp.AccessLog(logger), metrics.Middleware(service))
+	router.Use(ginhttp.Trace(), ginhttp.AccessLog(logger))
 	handle := func(fn func(*gin.Context) error) gin.HandlerFunc { return ginhttp.Handle(fn, mapper, logger) }
 
 	router.POST("/api/v1/auth/login", handle(func(c *gin.Context) error {
@@ -220,34 +219,6 @@ func TestAnUnexpectedErrorIsGenericInTheResponseAndLoggedByTypeOnly(t *testing.T
 	}
 	if !unhandled || !access {
 		t.Errorf("expected an unhandled_error record (type only, with the request id) and a 500 access record:\n%s", logs.String())
-	}
-}
-
-func TestErrorCodesReachTheMetricsThroughHandle(t *testing.T) {
-	// Build a second server that also exposes /metrics, because Handle must feed
-	// the error-code counter without any handler-side code.
-	service := uniqueService(t)
-	logger, _ := logging.New(logging.Config{Format: "json", Service: service}, newLockedBuffer())
-	mapper := httpresponse.NewMapper().Map(errNameTaken, httpresponse.Error{Status: 409, Code: "USERNAME_TAKEN", Message: "That username is taken."})
-	gin.SetMode(gin.TestMode)
-	router := gin.New()
-	router.Use(ginhttp.Trace(), metrics.Middleware(service))
-	router.GET("/metrics", metrics.Handler())
-	router.POST("/taken", ginhttp.Handle(func(*gin.Context) error { return errNameTaken }, mapper, logger))
-	router.GET("/boom", ginhttp.Handle(func(*gin.Context) error { return errors.New(internalDSNLeak) }, mapper, logger))
-	srv := httptest.NewServer(router)
-	defer srv.Close()
-
-	doS(t, "POST", srv.URL+"/taken", nil)
-	doS(t, "GET", srv.URL+"/boom", nil)
-	_, text := doS(t, "GET", srv.URL+"/metrics", nil)
-	for _, want := range []string{
-		`http_errors_total{code="USERNAME_TAKEN",service="` + service + `"} 1`,
-		`http_errors_total{code="INTERNAL_ERROR",service="` + service + `"} 1`,
-	} {
-		if !strings.Contains(text, want) {
-			t.Errorf("metrics missing %q", want)
-		}
 	}
 }
 

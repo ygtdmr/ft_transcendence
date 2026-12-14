@@ -26,8 +26,7 @@ The backend answers on `https://localhost:8443` (`INGRESS_PORT` in `.env` change
 | `status-service` | built from `backend/status-service` | The public status page (`/status`): every component's readiness and the newest backup's age. No database, no secret. |
 | `backup` | built from `deploy/backup` | A backup of the four databases and the avatar files at start and every `BACKUP_INTERVAL`, kept `BACKUP_RETENTION_DAYS`; restores and the drill are in [`DISASTER-RECOVERY.md`](DISASTER-RECOVERY.md). |
 
-User Service and Stats apply their embedded migrations when they start (`MIGRATE_ON_START`). Redis is
-left out: it is optional and never holds durable state. The tables, columns and keys of the four databases are in
+User Service and Stats apply their embedded migrations when they start (`MIGRATE_ON_START`). The tables, columns and keys of the four databases are in
 `docs/SCHEMA.md`, generated from the migrations by `make schema-doc` (`make schema-doc-check` fails when it is stale, and `make release-check` runs that check, so a migration without a regenerated document fails the release check).
 
 The frontend (`frontend/`, a React single-page app) is built into the ingress image: `deploy/ingress/Dockerfile`
@@ -286,7 +285,7 @@ tracked file. It restarts Auth first because rate-limit counters live in memory.
 ## Release check
 
 `make release-check` is the one command that produces the evidence a release proof needs. It starts
-throwaway PostgreSQL 17.12, RabbitMQ 4.4.1 and two Redis 7 containers on random loopback ports (the stack's data is
+throwaway PostgreSQL 17.12 and RabbitMQ 4.4.1 containers on random loopback ports (the stack's data is
 never touched), and for each of the eight backend modules runs `gofmt -l`, `GOWORK=off go build`, `go vet`,
 `go mod tidy -diff` and `go test -race -count=1 -v` with every real-dependency test enabled. It then brings the stack
 up and runs `make security-test`, `make integration-test`, `make flows-test`, `make rotation-drill` and

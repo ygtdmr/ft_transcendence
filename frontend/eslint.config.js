@@ -47,7 +47,7 @@ export default tseslint.config(
       ],
     },
   },
-  ...['auth', 'lobby', 'room', 'game', 'profile', 'friends', 'chat', 'stats'].map((feature) => ({
+  ...['auth', 'friends', 'game', 'profile', 'room', 'stats'].map((feature) => ({
     files: [`src/features/${feature}/**/*.{ts,tsx}`],
     rules: {
       'no-restricted-imports': [

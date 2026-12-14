@@ -16,7 +16,6 @@ import (
 	"github.com/ygtdmr/ft_transcendence/backend/shared/httpresponse"
 	"github.com/ygtdmr/ft_transcendence/backend/shared/identity"
 	"github.com/ygtdmr/ft_transcendence/backend/shared/logging"
-	"github.com/ygtdmr/ft_transcendence/backend/shared/metrics"
 	"github.com/ygtdmr/ft_transcendence/backend/shared/ratelimit"
 	"github.com/ygtdmr/ft_transcendence/backend/shared/serviceauth"
 )
@@ -63,8 +62,7 @@ func accessServer(t *testing.T, limit int) (srv *httptest.Server, logs *lockedBu
 
 	gin.SetMode(gin.TestMode)
 	router := gin.New()
-	router.Use(ginhttp.Trace(), ginhttp.AccessLog(logger), metrics.Middleware(service))
-	router.GET("/metrics", metrics.Handler())
+	router.Use(ginhttp.Trace(), ginhttp.AccessLog(logger))
 
 	router.GET("/internal/v1/ping", ginhttp.Wrap(auth.Require("session.validate")), func(c *gin.Context) {
 		handlerRuns.Add(1)
@@ -234,8 +232,8 @@ func TestAuthorizationAndRateLimitingOverRealHTTP(t *testing.T) {
 	}
 }
 
-func TestGuardRejectionsReachTheLogsAndMetricsWithTheirCodes(t *testing.T) {
-	srv, logs, service, _, _ := accessServer(t, 100)
+func TestGuardRejectionsReachTheLogsWithTheirCodes(t *testing.T) {
+	srv, logs, _, _, _ := accessServer(t, 100)
 	getWith(t, srv.URL+"/internal/v1/ping", nil)
 	getWith(t, srv.URL+"/internal/v1/other", map[string]string{"Authorization": "Bearer " + acGatewayCredential})
 	getWith(t, srv.URL+"/api/v1/me", nil)
@@ -252,13 +250,6 @@ func TestGuardRejectionsReachTheLogsAndMetricsWithTheirCodes(t *testing.T) {
 	for _, code := range []string{"SERVICE_UNAUTHENTICATED", "SERVICE_FORBIDDEN", "UNAUTHORIZED", "SERVICE_UNAVAILABLE"} {
 		if !seen[code] {
 			t.Errorf("no access-log record with error_code %s", code)
-		}
-	}
-
-	_, metricsBody := getWith(t, srv.URL+"/metrics", nil)
-	for _, code := range []string{"SERVICE_UNAUTHENTICATED", "SERVICE_FORBIDDEN", "UNAUTHORIZED", "SERVICE_UNAVAILABLE"} {
-		if !strings.Contains(metricsBody, `http_errors_total{code="`+code+`",service="`+service+`"}`) {
-			t.Errorf("metrics lack the %s error counter", code)
 		}
 	}
 }

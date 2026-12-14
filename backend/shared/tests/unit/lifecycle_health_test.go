@@ -79,9 +79,9 @@ func TestReadinessFailsWhenARequiredDependencyIsDown(t *testing.T) {
 
 func TestOptionalDependencyIsReportedButDoesNotFailReadiness(t *testing.T) {
 	h := lifecycle.NewHealth()
-	h.Add(lifecycle.Check{Name: "redis", Optional: true, Fn: func(context.Context) error { return errors.New("down") }})
+	h.Add(lifecycle.Check{Name: "optional-dependency", Optional: true, Fn: func(context.Context) error { return errors.New("down") }})
 	rec := get(t, h.Readiness())
-	if rec.Code != 200 || !strings.Contains(rec.Body.String(), `"degraded":["redis"]`) {
+	if rec.Code != 200 || !strings.Contains(rec.Body.String(), `"degraded":["optional-dependency"]`) {
 		t.Fatalf("got %d %s", rec.Code, rec.Body.String())
 	}
 	if err := h.Ready(context.Background()); err != nil {

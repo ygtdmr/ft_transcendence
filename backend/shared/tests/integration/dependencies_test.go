@@ -11,13 +11,11 @@ import (
 
 	"github.com/ygtdmr/ft_transcendence/backend/shared/postgres"
 	"github.com/ygtdmr/ft_transcendence/backend/shared/rabbitmq"
-	"github.com/ygtdmr/ft_transcendence/backend/shared/redisclient"
 )
 
 // These tests need real dependencies and skip when their variables are unset:
 //
-//	RABBITMQ_TEST_URL, REDIS_TEST_URL (AOF on), REDIS_TEST_URL_NO_AOF,
-//	POSTGRES_TEST_DATABASE_URL
+//	RABBITMQ_TEST_URL, POSTGRES_TEST_DATABASE_URL
 //
 // The *_TEST_CONTAINER variables name a disposable Docker container that the
 // outage tests may stop and start. Never point them at a shared stack.
@@ -135,75 +133,6 @@ func TestRabbitMQOutageIsDetectedAndRecovered(t *testing.T) {
 		return c.Check(context.Background())
 	}); err != nil {
 		t.Fatalf("a fresh connection could not be opened after the broker restarted: %v", err)
-	}
-}
-
-func TestRedisAgainstRealServer(t *testing.T) {
-	url := requireEnv(t, "REDIS_TEST_URL")
-	ctx := context.Background()
-
-	client, err := redisclient.Open(ctx, redisclient.Config{URL: url, RequireAOF: true, PoolSize: 4})
-	if err != nil {
-		t.Fatalf("Open with RequireAOF against an AOF server: %v", err)
-	}
-	if err := redisclient.Check(ctx, client); err != nil {
-		t.Fatalf("Check: %v", err)
-	}
-	if err := client.Set(ctx, "shared-itest", "ok", time.Minute).Err(); err != nil {
-		t.Fatalf("Set: %v", err)
-	}
-	if err := client.Close(); err != nil {
-		t.Fatalf("Close: %v", err)
-	}
-	if err := redisclient.Check(ctx, client); !errors.Is(err, redisclient.ErrUnavailable) {
-		t.Fatalf("Check after Close = %v, want ErrUnavailable", err)
-	}
-}
-
-func TestRedisRequireAOFRejectsServerWithoutAOF(t *testing.T) {
-	url := requireEnv(t, "REDIS_TEST_URL_NO_AOF")
-	if client, err := redisclient.Open(context.Background(), redisclient.Config{URL: url}); err != nil {
-		t.Fatalf("Open without RequireAOF must succeed: %v", err)
-	} else {
-		_ = client.Close()
-	}
-	_, err := redisclient.Open(context.Background(), redisclient.Config{URL: url, RequireAOF: true})
-	if !errors.Is(err, redisclient.ErrAOFRequired) {
-		t.Fatalf("Open = %v, want ErrAOFRequired", err)
-	}
-}
-
-func TestRedisWrongCredentialsDoNotLeak(t *testing.T) {
-	url := requireEnv(t, "REDIS_TEST_URL")
-	_, err := redisclient.Open(context.Background(), redisclient.Config{URL: wrongPassword(url)})
-	if !errors.Is(err, redisclient.ErrConnect) {
-		t.Fatalf("Open with a wrong password = %v, want ErrConnect", err)
-	}
-	if strings.Contains(err.Error(), "not-the-password") {
-		t.Fatalf("error leaked the password: %v", err)
-	}
-}
-
-func TestRedisOutageIsDetectedAndRecovered(t *testing.T) {
-	url := requireEnv(t, "REDIS_TEST_URL")
-	container := requireEnv(t, "REDIS_TEST_CONTAINER")
-	ctx := context.Background()
-
-	client, err := redisclient.Open(ctx, redisclient.Config{URL: url, ConnectTimeout: 2 * time.Second, OperationTimeout: time.Second})
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer client.Close()
-
-	docker(t, "stop", container)
-	t.Cleanup(func() { _ = exec.Command("docker", "start", container).Run() })
-	if err := redisclient.Check(ctx, client); !errors.Is(err, redisclient.ErrUnavailable) {
-		t.Fatalf("Check during outage = %v, want ErrUnavailable", err)
-	}
-
-	docker(t, "start", container)
-	if err := eventually(t, 30*time.Second, func() error { return redisclient.Check(ctx, client) }); err != nil {
-		t.Fatalf("the pooled client did not recover after the restart: %v", err)
 	}
 }
 

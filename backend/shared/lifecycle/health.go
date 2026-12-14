@@ -14,9 +14,6 @@
 //	health.Add(lifecycle.Check{Name: "postgres", Fn: func(ctx context.Context) error {
 //		return postgres.Check(ctx, pool, 0)
 //	}})
-//	health.Add(lifecycle.Check{Name: "redis", Optional: true, Fn: func(ctx context.Context) error {
-//		return redisclient.Check(ctx, cache)
-//	}})
 //	router.GET("/healthz", gin.WrapH(health.Liveness()))
 //	router.GET("/readyz", gin.WrapH(health.Readiness()))
 //
