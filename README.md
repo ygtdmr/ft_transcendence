@@ -135,7 +135,7 @@ The frontend can also run on its own with in-memory mocks for REST and both sock
 | Yiğit | `yidemir` | `ygtdmr` | Team Lead, Technical Lead and Architect, Backend Lead, Frontend Lead, Developer | System architecture and API contracts; Auth, User, Stats and Web BFF services; the whole frontend; integration and final verification; assigns and reviews backend work with Furkan |
 | Furkan | `fguryel` | `guryelf` | Project Manager and Scrum Master, Developer | Planning and follow-up; DevOps, Docker Compose and ingress; security policy; shared backend libraries; Game Gateway and Notification Gateway; the verification suites and CI |
 | Berçem | `bekinci-` | `BercemES` | Product Owner, Developer | Product scope and game rules; Game Session: game engine, rooms, board generator, the room WebSocket protocol and its persistence |
-| Ayşe | `aaydogdu` | `zehraxaa` | Developer | RabbitMQ topology; the outbox relays that publish Game Session and User Service events; independent QA test suites |
+| Ayşe | `aaydogdu` | `zehraxaa` | Developer | RabbitMQ topology; the outbox relays that publish Game Session and User Service events |
 
 Two former members contributed before leaving the project:
 
@@ -595,7 +595,6 @@ is not validated.
 - **Messaging.** The RabbitMQ topology: exchanges, queues, dead-letter routing and its operation guide.
 - **Outbox relays.** Game Session's relay to `game.events` and `room.events`, and User Service's publisher to
   `user.events`, both with publisher confirms.
-- **Quality assurance.** Independent QA test suites kept in a separate private repository.
 - **Challenge.** Delivering events at least once without losing or repeating side effects: rows are marked published
   only after the broker confirms them, and consumers deduplicate by `event_id`.
 
