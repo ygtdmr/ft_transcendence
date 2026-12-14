@@ -132,7 +132,7 @@ viewport, and the board keeps five columns at every width.
 takes a name from the project icon set in `Icon/icons.ts`:
 
 ```tsx
-<Icon name="chat" />
+<Icon name="game" />
 <Icon name="close" label="Close" />
 <Icon name="disconnected" spin className="text-primary" />
 ```
