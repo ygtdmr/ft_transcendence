@@ -209,7 +209,8 @@ func TestWebBFFOutages(t *testing.T) {
 		}
 
 		compose(t, "start", "auth-service")
-		eventually(t, "the same session to work again", 60*time.Second, ok)
+		// A restarted Auth can take more than a minute to answer on slower Docker hosts.
+		eventually(t, "the same session to work again", 3*time.Minute, ok)
 		status, body, _ := api("GET", "/api/v1/auth/session", alice.cookie(), nil, nil)
 		if status != 200 || !strings.Contains(body, `"active_room_id":null`) {
 			t.Errorf("after Auth returned: %d %s, want 200 and no room: the refused create must have had no effect", status, body)
