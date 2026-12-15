@@ -70,7 +70,7 @@ integration-test: ## Prove gateway and Auth admission and revocation on the runn
 	@COMPOSE="$(COMPOSE)" sh scripts/wait-ready.sh
 	cd tests/integration/gateway-auth && GOWORK=off go test -count=1 -v ./...
 
-flows-test: ## Prove the release user flows on the running stack: registration while User Service is down, friends and blocks, presence
+flows-test: ## Prove the release user flows on the running stack: registration while User Service is down, friends, presence, room presence and kicks
 	@# Rate-limit counters live in memory and the run sends five registrations, Auth's limit: start from empty ones.
 	$(COMPOSE) restart auth-service
 	@COMPOSE="$(COMPOSE)" sh scripts/wait-ready.sh
